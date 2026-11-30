@@ -416,16 +416,16 @@ func (s *spyStore) PreviewDelete(_ context.Context, id string, subj store.Subjec
 	return m, nil
 }
 
-func (s *spyStore) PreviewDeleteAll(_ context.Context, scope string, subj store.Subject) (uint64, error) {
+func (s *spyStore) PreviewDeleteAll(_ context.Context, scope string, subj store.Subject) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var n uint64
-	for _, m := range s.records {
+	var ids []string
+	for id, m := range s.records {
 		if m.Scope == scope && m.Owner == ownerOfSubject(subj) {
-			n++
+			ids = append(ids, id)
 		}
 	}
-	return n, nil
+	return ids, nil
 }
 
 func (s *spyStore) List(_ context.Context, scope string, subj store.Subject, opts store.ListOptions) ([]store.Memory, uint64, string, error) {

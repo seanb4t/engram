@@ -26,7 +26,7 @@ ask the user directly and make the gate hold for every client that supports it.
   form, and the skill's consent rule stays the only gate.
 - An answer that the server did not ask for, or an answer for a different call, never counts as
   consent. Examples are an `inputResponses` entry without a matching server-issued request, or a
-  request state for another tool, caller or argument set.
+  request state for another tool, caller, argument set or set of records to change.
 
 Out of scope:
 

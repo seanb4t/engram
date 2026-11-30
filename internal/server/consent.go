@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,7 +37,7 @@ const (
 )
 
 // consentSigner issues and verifies the request state that binds a consent
-// answer to one tool, caller and argument set.
+// answer to one tool, caller, argument set and set of records to change.
 type consentSigner struct {
 	key []byte
 	now func() time.Time
@@ -67,6 +68,8 @@ type consentBinding struct {
 	Tool     string `json:"tool"`
 	Owner    string `json:"owner"`
 	ArgsHash string `json:"args"`
+	// Targets hashes the ids the call would change when the form was built.
+	Targets string `json:"targets"`
 }
 
 type consentState struct {
@@ -87,12 +90,12 @@ const (
 	consentStateValid
 )
 
-// consentArgsHash hashes the tool arguments. json.Marshal of a typed argument
-// struct has a fixed field order, which makes the encoding canonical.
-func consentArgsHash(args any) (string, error) {
-	b, err := json.Marshal(args)
+// consentHash hashes a typed argument struct or an id list. json.Marshal has a
+// fixed field order, which makes the encoding canonical.
+func consentHash(v any) (string, error) {
+	b, err := json.Marshal(v)
 	if err != nil {
-		return "", fmt.Errorf("hash tool arguments: %w", err)
+		return "", fmt.Errorf("hash consent binding: %w", err)
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), nil
@@ -175,26 +178,40 @@ func legacySession(req *mcp.CallToolRequest) bool {
 }
 
 // consentCall describes one consent-gated tool call: field names the argument a
-// refusal attributes, args is what the answer is bound to.
+// refusal attributes, args and targets (the ids the call would change) are what
+// the answer is bound to.
 type consentCall struct {
 	tool, field, owner string
 	args               any
+	targets            []string
+}
+
+func (c consentCall) binding() (consentBinding, error) {
+	args, err := consentHash(c.args)
+	if err != nil {
+		return consentBinding{}, err
+	}
+	targets := slices.Clone(c.targets)
+	slices.Sort(targets)
+	set, err := consentHash(targets)
+	if err != nil {
+		return consentBinding{}, err
+	}
+	return consentBinding{Tool: c.tool, Owner: c.owner, ArgsHash: args, Targets: set}, nil
 }
 
 // ask runs the consent step. A nil result with a nil error means the user
 // accepted. A non-nil result is the form the client must answer. A refusal is
 // an error. Only an accepting answer to a current state issued for this exact
-// call passes; anything else gets a fresh form.
+// call and record set passes; anything else gets a fresh form.
 func (s *consentSigner) ask(req *mcp.CallToolRequest, call consentCall, message string) (*mcp.CallToolResult, error) {
-	hash, err := consentArgsHash(call.args)
+	binding, err := call.binding()
 	if err != nil {
 		return nil, err
 	}
-	binding := consentBinding{Tool: call.tool, Owner: call.owner, ArgsHash: hash}
 	if state := req.Params.RequestState; state != "" {
 		requestID, verdict := s.verify(state, binding)
-		switch verdict {
-		case consentStateValid:
+		if verdict == consentStateValid {
 			if answer, ok := req.Params.InputResponses[requestID].(*mcp.ElicitResult); ok {
 				switch answer.Action {
 				case "accept":
@@ -205,13 +222,15 @@ func (s *consentSigner) ask(req *mcp.CallToolRequest, call consentCall, message 
 					return nil, consentRefusal(call.field, "the user cancelled the request")
 				}
 			}
-		case consentStateExpired:
-			// A legacy session cannot be asked again within this call: a
-			// second form would reach the client as an empty success.
-			if legacySession(req) {
-				return nil, consentRefusal(call.field, "the consent request expired before the user answered")
+		}
+		// A legacy session cannot be asked again within this call: a second
+		// form would reach the client as an empty success.
+		if legacySession(req) {
+			why := "the answer does not match the records this call would change"
+			if verdict == consentStateExpired {
+				why = "the consent request expired before the user answered"
 			}
-		case consentStateInvalid:
+			return nil, consentRefusal(call.field, why)
 		}
 	}
 	requestID, state, err := s.issue(binding)
@@ -227,6 +246,17 @@ func (s *consentSigner) ask(req *mcp.CallToolRequest, call consentCall, message 
 		}},
 		RequestState: state,
 	}, nil
+}
+
+// nothingToConfirm lets a call that would change nothing through to its core
+// method, unless it answers a form with a refusal: a refused call never runs.
+func nothingToConfirm(req *mcp.CallToolRequest, field string) error {
+	for _, response := range req.Params.InputResponses {
+		if answer, ok := response.(*mcp.ElicitResult); ok && (answer.Action == "decline" || answer.Action == "cancel") {
+			return consentRefusal(field, "the user refused the request")
+		}
+	}
+	return nil
 }
 
 func consentRefusal(field, why string) error {
@@ -253,9 +283,10 @@ func consentFormMessage(head string, lines []string) string {
 // archivePreview is the shape of Store.PreviewArchive and PreviewRestore.
 type archivePreview func(context.Context, string, store.Subject) (store.ArchiveResult, store.Memory, error)
 
-// The four gates below decide whether a call needs consent. Each returns
-// (nil, nil) to let the handler call its core method: the client cannot show a
-// form, the call is invalid (the core rejects it), or it would change nothing.
+// The gates below decide whether a call needs consent. Each returns (nil, nil)
+// to let the handler call its core method: the client cannot show a form, the
+// call is invalid (the core rejects it), the user accepted, or the call would
+// change nothing.
 // A preview failure other than not-found stops the call, so an unreadable
 // store never skips the form.
 
@@ -263,7 +294,7 @@ func (d *deps) archiveConsent(ctx context.Context, req *mcp.CallToolRequest, c c
 	if !supportsFormElicitation(req.ClientCapabilities()) || validateArchiveIDs(a.IDs) != nil {
 		return nil, nil
 	}
-	var lines []string
+	var lines, targets []string
 	seen := map[string]bool{}
 	for _, token := range a.IDs {
 		id, err := d.st.ResolvePointID(ctx, token)
@@ -282,14 +313,15 @@ func (d *deps) archiveConsent(ctx context.Context, req *mcp.CallToolRequest, c c
 		}
 		if res.Outcome == store.ArchiveOutcomeChanged && !seen[id] {
 			seen[id] = true
+			targets = append(targets, id)
 			lines = append(lines, d.consentRecordLine(m))
 		}
 	}
-	if len(lines) == 0 {
-		return nil, nil
+	if len(targets) == 0 {
+		return nil, nothingToConfirm(req, "ids")
 	}
 	head := fmt.Sprintf("%s will %s these memories (%d):", tool, verb, len(lines))
-	return d.consent.ask(req, consentCall{tool: tool, field: "ids", owner: c.Subj.Owner(), args: a}, consentFormMessage(head, lines))
+	return d.consent.ask(req, consentCall{tool: tool, field: "ids", owner: c.Subj.Owner(), args: a, targets: targets}, consentFormMessage(head, lines))
 }
 
 func (d *deps) deleteConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, a idArgs) (*mcp.CallToolResult, error) {
@@ -298,30 +330,33 @@ func (d *deps) deleteConsent(ctx context.Context, req *mcp.CallToolRequest, c ca
 	}
 	id, err := d.st.ResolvePointID(ctx, a.ID)
 	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrAmbiguousShortID) {
-		return nil, nil
+		return nil, nothingToConfirm(req, "id")
 	}
 	if err != nil {
 		return nil, err
 	}
 	m, err := d.st.PreviewDelete(ctx, id, c.Subj)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, nil
+		return nil, nothingToConfirm(req, "id")
 	}
 	if err != nil {
 		return nil, err
 	}
 	message := consentFormMessage("delete_memory will permanently delete this memory:", []string{d.consentRecordLine(m)})
-	return d.consent.ask(req, consentCall{tool: "delete_memory", field: "id", owner: c.Subj.Owner(), args: a}, message)
+	return d.consent.ask(req, consentCall{tool: "delete_memory", field: "id", owner: c.Subj.Owner(), args: a, targets: []string{id}}, message)
 }
 
 func (d *deps) deleteAllConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, a scopeArgs) (*mcp.CallToolResult, error) {
 	if !supportsFormElicitation(req.ClientCapabilities()) || a.Scope == "" {
 		return nil, nil
 	}
-	n, err := d.st.PreviewDeleteAll(ctx, a.Scope, c.Subj)
-	if err != nil || n == 0 {
+	targets, err := d.st.PreviewDeleteAll(ctx, a.Scope, c.Subj)
+	if err != nil {
 		return nil, err
 	}
-	message := fmt.Sprintf("delete_all will permanently delete the %d memories you own in scope %s.", n, a.Scope)
-	return d.consent.ask(req, consentCall{tool: "delete_all", field: "scope", owner: c.Subj.Owner(), args: a}, message)
+	if len(targets) == 0 {
+		return nil, nothingToConfirm(req, "scope")
+	}
+	message := fmt.Sprintf("delete_all will permanently delete the %d memories you own in scope %s.", len(targets), a.Scope)
+	return d.consent.ask(req, consentCall{tool: "delete_all", field: "scope", owner: c.Subj.Owner(), args: a, targets: targets}, message)
 }

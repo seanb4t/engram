@@ -175,6 +175,32 @@ other answer, the server SHALL change nothing and SHALL send a new form request.
 - **WHEN** a client retries `restore_memory` with an accepted answer one second after ten minutes pass after the server issued the request
 - **THEN** no record changes, and the server sends a new form request
 
+### Requirement: A changed record set voids the answer
+
+An answer counts only while the call would change the same set of records as when the server built
+the form. If the set differs, the server SHALL change nothing. It SHALL send a new form, or on a
+legacy session fail the call with `hint=consent_declined`.
+
+#### Scenario: Records changed since the form
+
+- **WHEN** a caller gets a form for `archive_memory`, another record of the call stops being archived, and the caller then retries with an accepting answer
+- **THEN** no record changes, and the server sends a new form that covers both records
+
+#### Scenario: delete_all scope changed since the form
+
+- **WHEN** one owned record leaves the scope and another arrives while a `delete_all` form is open, and the caller then accepts
+- **THEN** no record is deleted, and the server sends a new form
+
+#### Scenario: Declined after the records stopped changing
+
+- **WHEN** a caller declines a `restore_memory` form after the named record was already restored
+- **THEN** the call fails with `field=ids hint=consent_declined`
+
+#### Scenario: Legacy session sees the records change
+
+- **WHEN** the set of records changes while a legacy session client holds the form open, and the client then accepts
+- **THEN** no record changes, and the call fails with `hint=consent_declined`
+
 ### Requirement: Consent works on both protocol generations
 
 The consent gate SHALL apply to a 2026-07-28 request and to a legacy session request. On 2026-07-28,

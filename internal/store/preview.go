@@ -74,8 +74,8 @@ func (s *Store) PreviewDelete(ctx context.Context, id string, subj Subject) (cur
 	return s.getWritable(ctx, id, subj, authz.ActionDelete)
 }
 
-// PreviewDeleteAll returns how many records DeleteAll would remove.
-func (s *Store) PreviewDeleteAll(ctx context.Context, scope string, subj Subject) (n uint64, err error) {
+// PreviewDeleteAll returns the ids of the records DeleteAll would remove.
+func (s *Store) PreviewDeleteAll(ctx context.Context, scope string, subj Subject) (ids []string, err error) {
 	ctx, span := tracer.Start(ctx, "store.PreviewDeleteAll", trace.WithAttributes(
 		attribute.String("engram.scope", scope),
 		attribute.String("engram.owner", ownerOf(subj)),
@@ -92,9 +92,15 @@ func (s *Store) PreviewDeleteAll(ctx context.Context, scope string, subj Subject
 
 	filter, err := s.deleteAllFilter(ctx, scope, subj)
 	if err != nil || filter == nil {
-		return 0, err
+		return nil, err
 	}
-	return s.client.Count(ctx, &qdrant.CountPoints{
-		CollectionName: s.collection, Filter: filter, Exact: qdrant.PtrOf(true),
+	// The identity view is the smallest budgeted one; only the id is read.
+	err = s.scrollAllPoints(ctx, s.collection, filter, nearDuplicateIdentityView(), func(p *qdrant.RetrievedPoint) error {
+		ids = append(ids, p.GetId().GetUuid())
+		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
 }

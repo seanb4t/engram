@@ -28,6 +28,7 @@ type consentRecord struct {
 }
 
 type consentModel struct {
+	st      *store.Store
 	clients map[string]*consentClient
 	scope   string
 	records []*consentRecord
@@ -87,6 +88,14 @@ func (m *consentModel) step(t *rapid.T) {
 	for id := range res.InputRequests {
 		requestID = id
 	}
+	// Another actor may archive or restore a record while the form is open.
+	stale := false
+	if rapid.Bool().Draw(t, "meanwhile") {
+		m.flip(t)
+		now := m.targets(tool, ids)
+		stale = !slices.Equal(targets, now)
+		targets = now
+	}
 	answer := rapid.SampledFrom([]string{"accept", "decline", "cancel", "forged", "unanswered"}).Draw(t, "answer")
 	action, state := answer, res.RequestState
 	switch answer {
@@ -100,10 +109,30 @@ func (m *consentModel) step(t *rapid.T) {
 		Name: tool, Arguments: args, RequestState: state,
 		InputResponses: mcp.InputResponseMap{requestID: &mcp.ElicitResult{Action: action}},
 	})
+	if stale && answer != "forged" {
+		// The answer is for records the call no longer would change: it never
+		// writes. With nothing left to change, a refusal still reads as one.
+		refused := answer != "accept"
+		switch {
+		case len(targets) > 0:
+			if !retry.NeedsInput() {
+				t.Fatalf("%s acted on a stale %s: %s", tool, answer, resultText(retry))
+			}
+		case refused:
+			if !retry.IsError || !strings.Contains(resultText(retry), "hint=consent_declined") {
+				t.Fatalf("%s stale %s with nothing left: %v %s", tool, answer, retry.IsError, resultText(retry))
+			}
+		case retry.NeedsInput():
+			t.Fatalf("%s asked again with nothing to change", tool)
+		}
+		return
+	}
 	switch answer {
 	case "forged":
-		if !retry.NeedsInput() {
-			t.Fatalf("%s accepted a forged state %q: %s", tool, state, resultText(retry))
+		// With nothing left to change there is no form to repeat; check
+		// proves that the call wrote nothing.
+		if retry.NeedsInput() != (len(targets) > 0) {
+			t.Fatalf("%s accepted a forged state %q: needsInput=%v %s", tool, state, retry.NeedsInput(), resultText(retry))
 		}
 	case "decline", "cancel":
 		if !retry.IsError || !strings.Contains(resultText(retry), "hint=consent_declined") {
@@ -124,6 +153,22 @@ func (m *consentModel) step(t *rapid.T) {
 			}
 		}
 	}
+}
+
+// flip archives or restores one record outside the gated tools.
+func (m *consentModel) flip(t *rapid.T) {
+	r := rapid.SampledFrom(m.records).Draw(t, "flipped")
+	if r.deleted {
+		return
+	}
+	write := m.st.Archive
+	if r.archived {
+		write = m.st.Restore
+	}
+	if _, err := write(context.Background(), r.id); err != nil {
+		t.Fatalf("flip %s: %v", r.id, err)
+	}
+	r.archived = !r.archived
 }
 
 // check reads every record by id with get_memory, as its owner, so
@@ -162,7 +207,7 @@ func TestModelConsentGate(t *testing.T) {
 	}
 	var checks atomic.Uint32
 	rapid.Check(t, func(t *rapid.T) {
-		m := &consentModel{clients: clients, scope: fmt.Sprintf("%s:%d", e.scope, checks.Add(1))}
+		m := &consentModel{st: e.st, clients: clients, scope: fmt.Sprintf("%s:%d", e.scope, checks.Add(1))}
 		ctx := context.Background()
 		defer func() {
 			for owner := range clients {

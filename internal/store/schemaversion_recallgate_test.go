@@ -570,7 +570,7 @@ var operatorMigrationEmitters = []recallEmissionClassification{
 	},
 	{
 		enclosingFunc: "Store.scrollAllPoints",
-		justification: "Emits ScrollAndOffset (spine.go:49). The package's ONE shared paginated whole-spine iterator, behind ScanSpine/EnumerateCitations/NearDuplicates/derivePurgeEligible/previewRevertWithSteps and, as of Phase 5, Store.Migrate's three former loops (DryRun projection, Manifest-limited apply, default sweep-mode pass), Store.revertWithSteps' own former pass-mode loop, Store.SummarizeMissing's former sweep, and Store.Reindex's former walk over its effective source collection — all operator-tier today. This entry buys something specific: if a future recall path ever routes through it, reachability pulls it into the reachable set, it stops matching this entry, and the suite goes RED.",
+		justification: "Emits ScrollAndOffset (spine.go:49). The package's ONE shared paginated whole-spine iterator, behind ScanSpine/EnumerateCitations/NearDuplicates/derivePurgeEligible/previewRevertWithSteps and, as of Phase 5, Store.Migrate's three former loops (DryRun projection, Manifest-limited apply, default sweep-mode pass), Store.revertWithSteps' own former pass-mode loop, Store.SummarizeMissing's former sweep, and Store.Reindex's former walk over its effective source collection — all operator-tier today. Store.PreviewDeleteAll also routes through it: it is caller-facing but not recall — it names every record, in every state, that Store.DeleteAll would remove for the MCP consent form, so narrowing it would understate the delete. This entry buys something specific: if a future recall path ever routes through it, reachability pulls it into the reachable set, it stops matching this entry, and the suite goes RED.",
 	},
 	{
 		enclosingFunc: "Store.CountExpired",
@@ -605,10 +605,6 @@ var otherNonRecallEmitters = []recallEmissionClassification{
 	{
 		enclosingFunc: "Store.MintShortID",
 		justification: "Emits Count (store.go:2705). A collision probe on a candidate short id during minting. It reads no caller-visible result set.",
-	},
-	{
-		enclosingFunc: "Store.PreviewDeleteAll",
-		justification: "Emits Count (preview.go), over deleteAllFilter. It sizes what Store.DeleteAll would remove from the caller's own records, in every state, for the MCP consent form. Narrowing it by schema_version or recall state would make the form undercount the delete.",
 	},
 }
 

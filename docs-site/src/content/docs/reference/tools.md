@@ -462,7 +462,9 @@ cannot answer a form must not declare form elicitation, or its call waits for an
 
 On protocol 2026-07-28 the form arrives as an `input_required` result. On an older session
 it arrives as an `elicitation/create` request during the call. An answer counts for ten
-minutes, and only for the same tool, caller and arguments. The Connect API and the CLI
+minutes, and only for the same tool, caller and arguments, and only while the call would
+change the same records. If those records change while the form is open, the server asks
+again, or on an older session fails the call with `hint=consent_declined`. The Connect API and the CLI
 send no form.
 
 ---

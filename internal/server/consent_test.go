@@ -28,6 +28,7 @@ func TestPropertyConsentRequestState(t *testing.T) {
 			Tool:     rapid.SampledFrom([]string{"archive_memory", "restore_memory", "delete_memory", "delete_all"}).Draw(t, "tool"),
 			Owner:    rapid.SampledFrom([]string{"", "alice", "bob"}).Draw(t, "owner"),
 			ArgsHash: rapid.SampledFrom([]string{"h1", "h2", "h3"}).Draw(t, "argsHash"),
+			Targets:  rapid.SampledFrom([]string{"t1", "t2"}).Draw(t, "targets"),
 		}
 	})
 	t.Run("binding and expiry", func(t *testing.T) { rapid.Check(t, checkConsentBindingAndExpiry(binding)) })
@@ -70,11 +71,11 @@ func checkConsentBindingAndExpiry(binding *rapid.Generator[consentBinding]) func
 func checkConsentArgsHash(t *rapid.T) {
 	ids := rapid.SliceOfN(rapid.String(), 0, 4)
 	a, b := ids.Draw(t, "a"), ids.Draw(t, "b")
-	ha, err := consentArgsHash(archiveArgs{IDs: a})
+	ha, err := consentHash(archiveArgs{IDs: a})
 	if err != nil {
 		t.Fatalf("hash: %v", err)
 	}
-	hb, err := consentArgsHash(archiveArgs{IDs: b})
+	hb, err := consentHash(archiveArgs{IDs: b})
 	if err != nil {
 		t.Fatalf("hash: %v", err)
 	}

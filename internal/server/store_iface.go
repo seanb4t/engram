@@ -61,7 +61,7 @@ type memStore interface {
 	// writing. The MCP consent gate (consent.go) reads them.
 	PreviewArchive(ctx context.Context, id string, subj store.Subject) (store.ArchiveResult, store.Memory, error)
 	PreviewDelete(ctx context.Context, id string, subj store.Subject) (store.Memory, error)
-	PreviewDeleteAll(ctx context.Context, scope string, subj store.Subject) (uint64, error)
+	PreviewDeleteAll(ctx context.Context, scope string, subj store.Subject) ([]string, error)
 	PreviewRestore(ctx context.Context, id string, subj store.Subject) (store.ArchiveResult, store.Memory, error)
 	// RestoreAs is ArchiveAs's owner-gated sibling — see the doc comment above.
 	RestoreAs(ctx context.Context, id string, subj store.Subject) (store.ArchiveResult, error)

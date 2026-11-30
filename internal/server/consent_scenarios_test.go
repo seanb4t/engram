@@ -487,6 +487,17 @@ func TestConsent(t *testing.T) {
 		e.wantStates(t, "archived", m)
 	})
 
+	t.Run("Legacy session sees the records change", func(t *testing.T) {
+		e := newConsentEnv(t)
+		named := e.seed(t, seedOpts{owner: "alice"})
+		later := e.seed(t, seedOpts{owner: "alice", archived: true})
+		c := e.connect(t, protocolLegacy, "alice")
+		c.onAsk = func() { e.restore(t, later) }
+		wantRefusal(t, c.tool(t, "archive_memory", ids(named, later)), "ids")
+		wantForms(t, c, 1)
+		e.wantStates(t, "live", named, later)
+	})
+
 	t.Run("Legacy session answers after expiry", func(t *testing.T) {
 		e := newConsentEnv(t)
 		m := e.seed(t, seedOpts{owner: "alice"})
@@ -496,6 +507,14 @@ func TestConsent(t *testing.T) {
 		wantForms(t, c, 1)
 		e.wantStates(t, "live", m)
 	})
+}
+
+// restore clears archived_at outside the gated tools.
+func (e *consentEnv) restore(t *testing.T, m store.Memory) {
+	t.Helper()
+	if _, err := e.st.Restore(context.Background(), m.ID); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
 }
 
 // manualRoundTrips makes the client return input-required results to the test
@@ -563,6 +582,47 @@ func TestConsentForgedState(t *testing.T) {
 		res := retry(t, e.connect(t, protocolCurrent, "bob", manualRoundTrips), "archive_memory", args, forX)
 		wantFreshForm(t, res, forX)
 		e.wantStates(t, "live", x, y)
+	})
+
+	t.Run("Records changed since the form", func(t *testing.T) {
+		e := newConsentEnv(t)
+		named := e.seed(t, seedOpts{owner: "alice"})
+		later := e.seed(t, seedOpts{owner: "alice", archived: true})
+		c := e.connect(t, protocolCurrent, "alice", manualRoundTrips)
+		first := c.tool(t, "archive_memory", ids(named, later))
+		e.restore(t, later)
+		res := retry(t, c, "archive_memory", ids(named, later), first)
+		wantFreshForm(t, res, first)
+		e.wantStates(t, "live", named, later)
+		wantOK(t, retry(t, c, "archive_memory", ids(named, later), res))
+		e.wantStates(t, "archived", named, later)
+	})
+
+	t.Run("delete_all scope changed since the form", func(t *testing.T) {
+		e := newConsentEnv(t)
+		gone := e.seed(t, seedOpts{owner: "alice"})
+		kept := e.seed(t, seedOpts{owner: "alice"})
+		c := e.connect(t, protocolCurrent, "alice", manualRoundTrips)
+		args := map[string]any{"scope": e.scope}
+		first := c.tool(t, "delete_all", args)
+		// One record leaves and one arrives, so the count is unchanged.
+		if err := e.st.Delete(context.Background(), gone.ID, store.Authenticated("alice")); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		added := e.seed(t, seedOpts{owner: "alice"})
+		wantFreshForm(t, retry(t, c, "delete_all", args, first), first)
+		e.wantStates(t, "live", kept, added)
+	})
+
+	t.Run("Declined after the records stopped changing", func(t *testing.T) {
+		e := newConsentEnv(t)
+		m := e.seed(t, seedOpts{owner: "alice", archived: true})
+		c := e.connect(t, protocolCurrent, "alice", manualRoundTrips)
+		first := c.tool(t, "restore_memory", ids(m))
+		e.restore(t, m)
+		res := c.call(t, &mcp.CallToolParams{Name: "restore_memory", Arguments: ids(m), RequestState: first.RequestState,
+			InputResponses: mcp.InputResponseMap{formID(t, first): &mcp.ElicitResult{Action: "decline"}}})
+		wantRefusal(t, res, "ids")
 	})
 
 	for _, tc := range []struct {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -71,29 +72,33 @@ func TestStorePreviewMatchesWrite(t *testing.T) {
 					t.Fatalf("delete %s: preview %v, write %v", id, perr, werr)
 				}
 			case "delete_all":
-				before := countStored(ctx, t, s, ids)
+				before := stored(ctx, t, s, ids)
 				want, perr := s.PreviewDeleteAll(ctx, scope, subj)
 				werr := s.DeleteAll(ctx, scope, subj)
 				if perr != nil || werr != nil {
 					t.Fatalf("delete_all: preview %v, write %v", perr, werr)
 				}
-				if got := before - countStored(ctx, t, s, ids); got != want {
-					t.Fatalf("delete_all: preview counted %d, write deleted %d", want, got)
+				after := stored(ctx, t, s, ids)
+				got := slices.DeleteFunc(before, func(id string) bool { return slices.Contains(after, id) })
+				slices.Sort(got)
+				slices.Sort(want)
+				if !slices.Equal(got, want) {
+					t.Fatalf("delete_all: preview named %v, write deleted %v", want, got)
 				}
 			}
 		}
 	})
 }
 
-func countStored(ctx context.Context, t *rapid.T, s *Store, ids []string) (n uint64) {
+func stored(ctx context.Context, t *rapid.T, s *Store, ids []string) (found []string) {
 	for _, id := range ids {
 		_, err := s.Get(ctx, id)
 		switch {
 		case err == nil:
-			n++
+			found = append(found, id)
 		case !errors.Is(err, ErrNotFound):
 			t.Fatalf("get %s: %v", id, err)
 		}
 	}
-	return n
+	return found
 }
