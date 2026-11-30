@@ -137,3 +137,51 @@ caching hints or validation.
 - A server can be registered through the plugin's `/engram-setup` while the plugin is also
   installed. Does Claude Code then show the engram skills? Test it by hand after the server ships.
   The answer changes only the docs wording.
+
+## Requirement map
+
+| Requirement | Decision |
+|---|---|
+| The server declares the skills extension | D2, D3 |
+| skills/list returns every embedded skill | D1, D2 |
+| skills/get returns one skill by URI | D1, D2 |
+| Skill files are readable as resources | D1, D4 |
+| The skills surface follows the bearer gate | D3 |
+| ENGRAM_MCP_SKILLS turns the skills surface off | D5 |
+| The plugin ships no skills | D6 |
+| The resources capability grants no notifications | D3 |
+
+## Reuse
+
+- The catalog builder follows the embed walk of `internal/skills/inventory.go` and its embed in
+  `internal/skills/embed.go`.
+- The capability set follows `newMCPServer` in `cmd/engram/serve.go`. The bearer gate is `withAuth`
+  in the same file, and the generation routing is `cmd/engram/mcpprotocol.go`.
+- The setting follows `ENGRAM_SUMMARY_ON_WRITE` in `internal/config/registry.go` and
+  `internal/config/validate.go`, with its chart value in `charts/engram/values.yaml` and its env
+  rendering in `charts/engram/templates/memory-mcp.yaml`.
+- The skill move updates `Taskfile.yaml` (`skills:vendor`), `.licenserc.yaml` and
+  `internal/skills/drift_test.go`. The canonical files move from `skill/engram/skills` (removed)
+  to `skills/engram` (new).
+- The docs follow `docs-site/src/content/docs/guides/configure.md`,
+  `docs-site/src/content/docs/guides/plugin.md` and
+  `docs-site/src/content/docs/reference/tools.md`.
+
+## Invariants
+
+- I1: Every digest in a `skills/list` entry equals the SHA-256 of the bytes that `resources/read`
+  returns for the same URI. Enforced: `cmd/engram/serve.go`. Test: `TestPropertySkillDigestsMatchReads`.
+- I2: The served skill bytes equal the embedded bytes of `skills.Inventory()` byte for byte.
+  Enforced: `internal/skills/inventory.go`. Test: `TestPropertySkillResourcesMatchInventory`.
+- I3: No `subscriptions/listen` call holds a connection open, with skills on or off. Enforced:
+  `cmd/engram/serve.go`. Test: `TestMCPResourceListenCompletesAtOnce`.
+- I4: The catalog is the same for every authenticated caller. Enforced: `cmd/engram/serve.go`.
+  Test: `TestMCPSkillsListSameForTwoOwners`.
+
+## Not covered
+
+- A runtime that installs native skills through `engram setup` and also supports Skills over MCP
+  can show each skill twice. No such runtime is confirmed yet, so the follow-up issue waits.
+- A Claude Code user whose plan lacks Skills over MCP gets no engram skills after the plugin drops
+  them. See Risks. The native-install option is a follow-up issue.
+- `resources/directory/read` is not served, because each engram skill is one file today.
