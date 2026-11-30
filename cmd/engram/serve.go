@@ -329,8 +329,19 @@ func (in serveSetup) provision(ctx context.Context) (func(context.Context), erro
 	// resolve==nil gate is untouched.
 	connectResolve := connectResolverFor(chain, headless, cookieResolve)
 
+	// The consent gate shares ui.cookie_key with the console, so replicas
+	// accept each other's answers. It applies with the UI off too.
+	var registerOpts []server.RegisterOption
+	if cfg.UI.CookieKey != "" {
+		key, err := decodeCookieKey(cfg.UI.CookieKey)
+		if err != nil {
+			return nil, usageErrorf("%w", err)
+		}
+		registerOpts = append(registerOpts, server.WithConsentCookieKey(key))
+	}
+
 	srv := newMCPServer(resolvedVersion())
-	drain, ping, err := server.Register(ctx, srv, mux, tm, sqm, uqm, connectResolve, connectCSRFVerify, connectReseal)
+	drain, ping, err := server.Register(ctx, srv, mux, tm, sqm, uqm, connectResolve, connectCSRFVerify, connectReseal, registerOpts...)
 	if err != nil {
 		slog.Error("server registration failed", "err", err)
 		// D-03 bucket 2 (backend construction). server.Register's dominant

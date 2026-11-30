@@ -76,6 +76,10 @@ type deps struct {
 	// no-ops, so getMemory/Connect GetMemory never branch on whether it's
 	// enabled.
 	usageQueue *usageQueue
+	// consent signs the request states of the MCP consent gate (consent.go).
+	// Nil until registerTools, which keys it per process unless Register was
+	// given the cookie key.
+	consent *consentSigner
 	// embedderIdentity is the computed embedder-config-identity stamp
 	// (config.EmbedderIdentity), computed ONCE at deps construction
 	// (buildDepsFromEnv) and stamped on every document-embed write site
@@ -2878,6 +2882,23 @@ func (d *deps) supersedeMemory(ctx context.Context, c caller, a supersedeArgs) (
 	return m.ID, m.ShortID, nil
 }
 
+// RegisterOption adjusts the dependencies Register builds.
+type RegisterOption func(*deps) error
+
+// WithConsentCookieKey keys the consent request states from cookieKey, so
+// replicas that share it accept each other's answers. Without it each process
+// uses its own random key.
+func WithConsentCookieKey(cookieKey []byte) RegisterOption {
+	return func(d *deps) error {
+		signer, err := newConsentSigner(cookieKey, d.clock)
+		if err != nil {
+			return fmt.Errorf("consent signer: %w", err)
+		}
+		d.consent = signer
+		return nil
+	}
+}
+
 // Register wires the memory tools onto the MCP server. It accepts a pre-built
 // *telemetry.ToolMetrics (constructed once in runServe and reused for both tool
 // instrumentation and auth-failure recording) so there is a single instrument
@@ -2892,10 +2913,15 @@ func (d *deps) supersedeMemory(ctx context.Context, c caller, a supersedeArgs) (
 //
 // ctx is serve's signal context: a signal stops the startup retry and
 // schema convergence. ping is the Qdrant health check behind /readyz.
-func Register(ctx context.Context, s *mcp.Server, mux *http.ServeMux, tm *telemetry.ToolMetrics, sqm *telemetry.SummaryQueueMetrics, uqm *telemetry.UsageQueueMetrics, resolve connectResolver, csrfVerify func(owner, token string) bool, reseal resealFunc) (shutdown func(context.Context), ping func(context.Context) error, err error) {
+func Register(ctx context.Context, s *mcp.Server, mux *http.ServeMux, tm *telemetry.ToolMetrics, sqm *telemetry.SummaryQueueMetrics, uqm *telemetry.UsageQueueMetrics, resolve connectResolver, csrfVerify func(owner, token string) bool, reseal resealFunc, opts ...RegisterOption) (shutdown func(context.Context), ping func(context.Context) error, err error) {
 	d, err := buildDepsFromEnv(ctx, sqm, uqm)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build deps: %w", err)
+	}
+	for _, opt := range opts {
+		if err := opt(d); err != nil {
+			return nil, nil, err
+		}
 	}
 	if err := d.mountConnect(mux, resolve, csrfVerify, reseal); err != nil {
 		return nil, nil, fmt.Errorf("mount connect: %w", err)
@@ -2964,6 +2990,13 @@ func supersedeMemoryInputSchema() (*jsonschema.Schema, error) {
 //
 // signature is the deliberate, plan-required seam (see doc comment above).
 func registerTools(s *mcp.Server, d *deps) error {
+	if d.consent == nil {
+		signer, err := newConsentSigner(nil, d.clock)
+		if err != nil {
+			return err
+		}
+		d.consent = signer
+	}
 	// scopeRule composes the same declared sentence effectiveSearchScope's
 	// rejection and cmd/engram's --scope Usage string already reference
 	// (D-03) — search_memory/list_memory/search_discovery's Descriptions
@@ -3155,20 +3188,26 @@ func registerTools(s *mcp.Server, d *deps) error {
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "delete_memory", Description: "Delete one memory by id. The id may be the full UUID or the short_id.", Annotations: annotationsFor("delete_memory")},
-		func(ctx context.Context, _ *mcp.CallToolRequest, a idArgs) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, req *mcp.CallToolRequest, a idArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
 				return nil, nil, err
+			}
+			if pending, err := d.deleteConsent(ctx, req, c, a); pending != nil || err != nil {
+				return pending, nil, err
 			}
 			err = d.deleteMemory(ctx, c, a)
 			return textResult("deleted"), nil, err
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "delete_all", Description: "Delete your own memories in a scope (teardown); never another caller's records.", Annotations: annotationsFor("delete_all")},
-		func(ctx context.Context, _ *mcp.CallToolRequest, a scopeArgs) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, req *mcp.CallToolRequest, a scopeArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
 				return nil, nil, err
+			}
+			if pending, err := d.deleteAllConsent(ctx, req, c, a); pending != nil || err != nil {
+				return pending, nil, err
 			}
 			err = d.deleteAll(ctx, c, a)
 			return textResult("scope cleared"), nil, err
@@ -3222,10 +3261,13 @@ func registerTools(s *mcp.Server, d *deps) error {
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "archive_memory", Description: "Archive one or more memories you own (retire a record that is still true but no longer useful, reversibly): each stamps archived_at, so it drops out of search_memory/list_memory/search_discovery/list_scheduled but stays fetchable by id via get_memory. Never a delete — reversed by restore_memory. Call only after the user agrees to it in this conversation. Compare: delete_memory removes junk outright; supersede_memory records a correction/reversal; archive_memory retires without erasing. `ids` takes 1 to 1000 ids (full UUID or short_id). The result has one outcome per id, in order: archived | already_archived | not_found — a record you do not own reads identically to one that does not exist.", Annotations: annotationsFor("archive_memory")},
-		func(ctx context.Context, _ *mcp.CallToolRequest, a archiveArgs) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, req *mcp.CallToolRequest, a archiveArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
 				return nil, nil, err
+			}
+			if pending, err := d.archiveConsent(ctx, req, c, "archive_memory", "archive", a, d.st.PreviewArchive); pending != nil || err != nil {
+				return pending, nil, err
 			}
 			rs, err := d.archiveMemory(ctx, c, a)
 			if err != nil {
@@ -3235,10 +3277,13 @@ func registerTools(s *mcp.Server, d *deps) error {
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "restore_memory", Description: "Restore one or more memories you own, reversing archive_memory: each clears archived_at, so it reappears in search_memory/list_memory/search_discovery/list_scheduled. `ids` takes 1 to 1000 ids (full UUID or short_id). The result has one outcome per id, in order: restored | not_archived | not_found — a record you do not own reads identically to one that does not exist.", Annotations: annotationsFor("restore_memory")},
-		func(ctx context.Context, _ *mcp.CallToolRequest, a archiveArgs) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, req *mcp.CallToolRequest, a archiveArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
 				return nil, nil, err
+			}
+			if pending, err := d.archiveConsent(ctx, req, c, "restore_memory", "restore", a, d.st.PreviewRestore); pending != nil || err != nil {
+				return pending, nil, err
 			}
 			rs, err := d.restoreMemory(ctx, c, a)
 			if err != nil {
