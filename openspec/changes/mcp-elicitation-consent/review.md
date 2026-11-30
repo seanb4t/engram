@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-11-30T21:56:03+00:00
-head: 42bf7521ea62ae467302066d9572c8de621ce99c
-round: 5
+reviewed_at: 2026-11-30T23:46:22+00:00
+head: ee6b19ea107e25cc9a35aea3450f71d842f2176a
+round: 6
 next_id: 63
 lenses:
   spec-lint: not-applicable
@@ -19,11 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-61 | verify | blocker | in-change | the requirement 'A declined or cancelled form changes nothing' is PARTIAL: The code refuses before any read or write, and five scenarios are asserted with state checks. The only test of 'Cancel after the form expired' checks the refusal but not that no record changed (ver-1). | review > requirement — "A declined or cancelled form changes nothing" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-62 | verify | blocker | in-change | the requirement 'A call that changes nothing shows no form' is PARTIAL: The code returns today's results and never reaches a write (TestConsentNothingToChangeNeverWrites), and both archive rows assert the exact outcomes. The two delete_memory rows do not assert today's failure (ver-2), and the delete_all row does not assert 'scope cleared' (ver-3). | review > requirement — "A call that changes nothing shows no form" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-58 | verify | should-fix | in-change | The only test of 'Cancel after the form expired' asserts the refusal but never checks that the seeded record still exists, so it passes if delete_all ran before refusing. | internal/server/consent_gate_test.go:200 — "e.seed(t, seedOpts{owner: "alice"})" | Keep the record that line 200 seeds and assert e.wantStates(t, "live", m) after wantRefusal, for each spoil case. |  |  | false-test |
-| R-59 | verify | should-fix | in-change | The two delete_memory no-form rows assert only isError and that the text lacks 'consent'; neither checks the call fails as it does today (the not-found error echoing only the input), so a gate error that reveals the record would pass. | internal/server/consent_scenarios_test.go:449 — "if res.IsError != tc.isError {" | Make the same delete_memory call from a client with no elicitation capability and assert the two result texts are equal, or assert the exact not-found text naming only the input id. |  | severity? blocker 0.65 | false-test |
-| R-60 | verify | should-fix | in-change | The 'delete_all on a scope with no owned record' row sets no outcome, so the test checks only that the call is not an error and never that the result is today's 'scope cleared'. | internal/server/consent_scenarios_test.go:433 — "{name: "delete_all on a scope with no owned record", tool: "delete_all", seed: seedOpts{owner: "bob"}}," | Assert resultText(res) == "scope cleared" for the delete_all row, or compare it with the same call from a client without elicitation. |  |  | false-test |
 
 ## Repeats
 
@@ -45,10 +40,11 @@ None.
 | 3 | implementation | pass | c3aca55e168b87092165baef10c1faebac643eeb | 46221778ba63c926a3a8d2cd46806c5c606f07a5754c9c62acc0c14e5d787156 | cafa017dbeb4 | changes-requested | 3 | 0 | 0 | 0 |  |
 | 4 | implementation | retry | 00eba52736754e9d87b5238e84d98354fe9d84e7 | f8351bdd0506fc2ca64d689380db0c991ff2a3a44e4e4fde0bb2f3d8d3572e37 | cafa017dbeb4 | approve | 0 | 0 | 0 | 23 |  |
 | 5 | implementation | pass | 42bf7521ea62ae467302066d9572c8de621ce99c | a8a3f3ea862165e32b52990eb2ac2108d6cd75fed9e4d2b9d93d8f8a51731d64 | daacd7dba823 | changes-requested | 5 | 0 | 0 | 0 |  |
+| 6 | implementation | retry | ee6b19ea107e25cc9a35aea3450f71d842f2176a | a8a3f3ea862165e32b52990eb2ac2108d6cd75fed9e4d2b9d93d8f8a51731d64 | daacd7dba823 | approve | 0 | 0 | 0 | 5 |  |
 
 ## Judge
 
-judge: 6 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -57,8 +53,8 @@ judge: 6 questions, 0.000 USD
 | Consent-gated tools ask the user before they mutate | MET | internal/server/tools.go:3275 — "if reply, err := d.archiveConsent(ctx, req, c, "archive_memory", "archive", outcomeAlreadyArchived, a, d.st.PreviewArchi"; internal/server/consent.go:257 — "return &mcp.CallToolResult{"; internal/server/consent_scenarios_test.go:328 — "if want := slices.Repeat([]string{g.before}, len(targets)); !slices.Equal(open, want) {" |  | 5 |
 | The form names what the call changes | MET | internal/server/consent.go:367 — "lines = append(lines, d.consentRecordLine(m))"; internal/store/preview.go:50 — "cur, err = s.getWritable(ctx, id, subj, authz.ActionArchive)"; internal/server/consent_scenarios_test.go:377 — "if strings.Contains(form, shared.ShortID) \|\| strings.Contains(form, shared.Summary) {"; internal/server/consent_gate_test.go:366 — "case n > consentFormMaxRecords && (len(got) != consentFormMaxRecords+2 \|\| got[len(got)-1] != "and "+strconv.Itoa(n-conse" |  | 5 |
 | An accepted form runs the call unchanged | MET | internal/server/tools.go:3279 — "rs, err := d.archiveMemory(ctx, c, a)"; internal/server/consent_scenarios_test.go:403 — "if got := results(t, res); !slices.Equal(got, want) {"; internal/server/consent_scenarios_test.go:416 — "if got := resultText(res); got != "scope cleared" {" |  | 5 |
-| A declined or cancelled form changes nothing | PARTIAL | internal/server/consent.go:404 — "if err := refusedAnswer(req, "scope"); err != nil {"; internal/server/consent_scenarios_test.go:344 — "wantRefusal(t, c.tool(t, g.tool, g.args(e, m)), g.field)"; internal/server/consent_gate_test.go:207 — "wantRefusal(t, res, "scope")" | The code refuses before any read or write, and five scenarios are asserted with state checks. The only test of 'Cancel after the form expired' checks the refusal but not that no record changed (ver-1). | 5 |
-| A call that changes nothing shows no form | PARTIAL | internal/server/consent.go:415 — "return &gateReply{result: textResult("scope cleared")}, nil"; internal/server/consent.go:394 — "return nil, fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)"; internal/server/consent_scenarios_test.go:452 — "if tc.isError && strings.Contains(resultText(res), "consent") {" | The code returns today's results and never reaches a write (TestConsentNothingToChangeNeverWrites), and both archive rows assert the exact outcomes. The two delete_memory rows do not assert today's failure (ver-2), and the delete_all row does not assert 'scope cleared' (ver-3). | 5 |
+| A declined or cancelled form changes nothing | MET | internal/server/consent.go:187 — "func refusedAnswer(req *mcp.CallToolRequest, field string) error {"; internal/server/consent.go:404 — "if err := refusedAnswer(req, "scope"); err != nil {"; internal/server/consent.go:269 — "return argErrf(classPrecondition, HintConsentDeclined, field, "%s; nothing changed", why)"; internal/server/consent_scenarios_test.go:344 — "wantRefusal(t, c.tool(t, g.tool, g.args(e, m)), g.field)"; internal/server/consent_gate_test.go:210 — "e.wantStates(t, before, m)"; internal/server/consent_gate_test.go:186 — "e.wantStates(t, "live", m)" |  | 6 |
+| A call that changes nothing shows no form | MET | internal/server/consent.go:371 — "return &gateReply{result: textResult(archiveSummaryText(unchanged)), output: map[string]any{"results": unchanged}}, nil"; internal/server/consent.go:394 — "return nil, fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)"; internal/server/consent.go:415 — "return &gateReply{result: textResult("scope cleared")}, nil"; internal/server/consent_scenarios_test.go:458 — "want = "not found: " + m.ID"; internal/server/consent_scenarios_test.go:460 — "want = "scope cleared""; internal/server/consent_gate_test.go:138 — "if got := g.writeLog(); got != "" {" |  | 6 |
 | A client without form elicitation keeps today's behavior | MET | internal/server/consent.go:172 — "return caps.Elicitation.Form != nil \|\| caps.Elicitation.URL == nil"; internal/server/consent_scenarios_test.go:482 — "wantOK(t, c.tool(t, "delete_memory", map[string]any{"id": m.ID}))"; internal/server/consent_scenarios_test.go:494 — "wantForms(t, c, 1)" |  | 5 |
 | Only an answer to the server's own request counts as consent | MET | internal/server/consent.go:152 — "if s.now().UnixNano() >= st.Expires {"; internal/server/consent.go:239 — "if answer, ok := req.Params.InputResponses[requestID].(*mcp.ElicitResult); ok && answer.Action == "accept" {"; internal/server/consent_scenarios_test.go:683 — "wantFreshForm(t, res, first)"; internal/server/consent_test.go:81 — "if got != want {" |  | 5 |
 | A changed record set voids the answer | MET | internal/server/consent.go:221 — "return consentBinding{Tool: c.tool, Owner: c.owner, ArgsHash: args, Targets: set}, nil"; internal/server/consent.go:250 — "return nil, consentRefusal(call.field, why)"; internal/server/consent_scenarios_test.go:648 — "wantFreshForm(t, retry(t, c, "delete_all", args, first), first)"; internal/server/consent_scenarios_test.go:531 — "wantRefusal(t, c.tool(t, "archive_memory", ids(named, later)), "ids")" |  | 5 |
@@ -78,17 +74,17 @@ judge: 6 questions, 0.000 USD
 | delete_all form names the scope | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all form names the scope | covered | pass | 5 |
 | Accepted archive | internal/server/consent_scenarios_test.go: TestConsent/<version>/Accepted archive | covered | pass | 5 |
 | Accepted delete_all | internal/server/consent_scenarios_test.go: TestConsent/<version>/Accepted delete_all | covered | pass | 5 |
-| Declined archive | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined archive | covered | pass | 5 |
-| Cancelled delete_all | internal/server/consent_scenarios_test.go: TestConsent/<version>/Cancelled delete_all | covered | pass | 5 |
-| Declined delete_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined delete_memory | covered | pass | 5 |
-| Declined restore_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined restore_memory | covered | pass | 5 |
-| Cancel after the form expired | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Cancel after the form expired | partial | pass | 5 |
-| Decline from a retry without the capability | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Decline from a retry without the capability | covered | pass | 5 |
-| Every id is not found | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is not found | covered | pass | 5 |
-| Every id is already archived | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is already archived | covered | pass | 5 |
-| delete_memory for a record the caller does not own | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for a record the caller does not own | partial | pass | 5 |
-| delete_memory for another caller's shared record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for another caller's shared record | partial | pass | 5 |
-| delete_all on a scope with no owned record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all on a scope with no owned record | partial | pass | 5 |
+| Declined archive | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined archive | covered | pass | 6 |
+| Cancelled delete_all | internal/server/consent_scenarios_test.go: TestConsent/<version>/Cancelled delete_all | covered | pass | 6 |
+| Declined delete_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined delete_memory | covered | pass | 6 |
+| Declined restore_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined restore_memory | covered | pass | 6 |
+| Cancel after the form expired | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Cancel after the form expired | covered | pass | 6 |
+| Decline from a retry without the capability | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Decline from a retry without the capability | covered | pass | 6 |
+| Every id is not found | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is not found | covered | pass | 6 |
+| Every id is already archived | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is already archived | covered | pass | 6 |
+| delete_memory for a record the caller does not own | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for a record the caller does not own | covered | pass | 6 |
+| delete_memory for another caller's shared record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for another caller's shared record | covered | pass | 6 |
+| delete_all on a scope with no owned record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all on a scope with no owned record | covered | pass | 6 |
 | Client without elicitation archives | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client without elicitation archives | covered | pass | 5 |
 | Client with only URL elicitation deletes | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client with only URL elicitation deletes | covered | pass | 5 |
 | Client with an empty elicitation object | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client with an empty elicitation object | covered | pass | 5 |
@@ -173,10 +169,10 @@ None.
 
 ## Lens notes
 
-- verify: verification-runs.txt records exit codes only. The Qdrant-backed consent tests skip via storetest.SkipOrFailNoQdrant when no Qdrant is reachable and ENGRAM_REQUIRE_QDRANT is unset, so an exit 0 does not by itself show that they ran; grades assume the controller ran them with Qdrant up.
-- verify: The 'Every id is not found' subtest uses only an id that another caller owns; the nonexistent-id branch (ResolvePointID ErrNotFound in archiveConsent) has no no-form test, though the scenario's WHEN is met by the foreign id alone.
-- verify: All 17 tasks are done in apply.json; no open-task finding.
-- verify: Invariants I1-I5 are enforced at their Enforced paths (consent.go ask/verify, store.go deleteAllFilter and getWritable, preview.go previewArchiveState) and each named Test exists.
+- verify: R-58 is gone: 'Cancel after the form expired' now reads the record state before the refused retry, asserts it is live, and asserts it is unchanged after the refusal (consent_gate_test.go:205-213).
+- verify: R-59 is gone: both delete_memory no-form rows compare the result with a no-elicitation client's result and assert the exact text 'not found: <input id>' (consent_scenarios_test.go:451-464).
+- verify: R-60 is gone: the delete_all no-owned-record row asserts the result text 'scope cleared' and equality with the no-elicitation client's result (consent_scenarios_test.go:459-464).
+- verify: R-61 and R-62 are gone: both retried requirements grade MET at head.
 
 ## Ledger
 
@@ -207,11 +203,11 @@ None.
 | R-23 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","5. Quality gate"],"- [ ] 5.1 Run lint and the tests. Verify with `task`. Covers: none"] | resolved | resolved in round 4 from fixed d0157a883c860637aded0ac657132c9f8d9b0dba | 3 |  |  | Task 5.1 is not done in tasks.md. verification-runs.txt records `task` with exit 0, so only the box is left open. |
 | R-24 | 3 | 4 | should-fix | in-change | false-test | ["path","internal/server/consent_scenarios_test.go",366] | resolved | resolved in round 4 from fixed d0157a883c860637aded0ac657132c9f8d9b0dba | 3 |  |  | The 'Accepted archive' subtest passes ids (b, a) but checks only the outcome words, both 'archived'. It cannot fail if the result lists the ids in another order, but the scenario requires the caller's order. |
 | R-57 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"An accepted form runs the call unchanged"] | resolved | resolved in round 4 from fixed d0157a883c860637aded0ac657132c9f8d9b0dba | 3 |  |  | the requirement 'An accepted form runs the call unchanged' is PARTIAL: The code calls the unchanged core method after an accept, and 'Accepted delete_all' is asserted. The only test of 'Accepted archive' does not check that results follow the caller's id order (ver-2). |
-| R-58 | 5 | 5 | should-fix | in-change | false-test | ["path","internal/server/consent_gate_test.go",200] | fixed | 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | The only test of 'Cancel after the form expired' asserts the refusal but never checks that the seeded record still exists, so it passes if delete_all ran before refusing. |
-| R-59 | 5 | 5 | should-fix | in-change | false-test | ["path","internal/server/consent_scenarios_test.go",449] | fixed | 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  | severity? blocker 0.65 | The two delete_memory no-form rows assert only isError and that the text lacks 'consent'; neither checks the call fails as it does today (the not-found error echoing only the input), so a gate error that reveals the record would pass. |
-| R-60 | 5 | 5 | should-fix | in-change | false-test | ["path","internal/server/consent_scenarios_test.go",433] | fixed | 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | The 'delete_all on a scope with no owned record' row sets no outcome, so the test checks only that the call is not an error and never that the result is today's 'scope cleared'. |
-| R-61 | 5 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A declined or cancelled form changes nothing"] | fixed | 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | the requirement 'A declined or cancelled form changes nothing' is PARTIAL: The code refuses before any read or write, and five scenarios are asserted with state checks. The only test of 'Cancel after the form expired' checks the refusal but not that no record changed (ver-1). |
-| R-62 | 5 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A call that changes nothing shows no form"] | fixed | 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | the requirement 'A call that changes nothing shows no form' is PARTIAL: The code returns today's results and never reaches a write (TestConsentNothingToChangeNeverWrites), and both archive rows assert the exact outcomes. The two delete_memory rows do not assert today's failure (ver-2), and the delete_all row does not assert 'scope cleared' (ver-3). |
+| R-58 | 5 | 6 | should-fix | in-change | false-test | ["path","internal/server/consent_gate_test.go",200] | resolved | resolved in round 6 from fixed 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | The only test of 'Cancel after the form expired' asserts the refusal but never checks that the seeded record still exists, so it passes if delete_all ran before refusing. |
+| R-59 | 5 | 6 | should-fix | in-change | false-test | ["path","internal/server/consent_scenarios_test.go",449] | resolved | resolved in round 6 from fixed 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  | severity? blocker 0.65 | The two delete_memory no-form rows assert only isError and that the text lacks 'consent'; neither checks the call fails as it does today (the not-found error echoing only the input), so a gate error that reveals the record would pass. |
+| R-60 | 5 | 6 | should-fix | in-change | false-test | ["path","internal/server/consent_scenarios_test.go",433] | resolved | resolved in round 6 from fixed 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | The 'delete_all on a scope with no owned record' row sets no outcome, so the test checks only that the call is not an error and never that the result is today's 'scope cleared'. |
+| R-61 | 5 | 6 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A declined or cancelled form changes nothing"] | resolved | resolved in round 6 from fixed 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | the requirement 'A declined or cancelled form changes nothing' is PARTIAL: The code refuses before any read or write, and five scenarios are asserted with state checks. The only test of 'Cancel after the form expired' checks the refusal but not that no record changed (ver-1). |
+| R-62 | 5 | 6 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A call that changes nothing shows no form"] | resolved | resolved in round 6 from fixed 61c1ae5dd515726a78af72a866cb8b202ca3e789 | 5 |  |  | the requirement 'A call that changes nothing shows no form' is PARTIAL: The code returns today's results and never reaches a write (TestConsentNothingToChangeNeverWrites), and both archive rows assert the exact outcomes. The two delete_memory rows do not assert today's failure (ver-2), and the delete_all row does not assert 'scope cleared' (ver-3). |
 
 ## Reviewed files
 
@@ -232,8 +228,8 @@ None.
 | internal/server/connectreseal_test.go | 77ac524f8e40203661ba385b7d867f60d0e2e2ae |
 | internal/server/connectreseal_wire_test.go | f131a73473eb24fcc5b63e3472204fc1f453074d |
 | internal/server/consent.go | e25ecb32445fd569fdc280cb4afc181e4db5ab98 |
-| internal/server/consent_gate_test.go | 8b3b392ef01e1ec21ec3efcadb669a191a2f832a |
-| internal/server/consent_scenarios_test.go | 5301315813145167f061be3a547178b9847d2b84 |
+| internal/server/consent_gate_test.go | dd06eae5190d48742030e1b1b376a5c1f735ea99 |
+| internal/server/consent_scenarios_test.go | 38aee652d99c77de652800d95b51334b0145b8d4 |
 | internal/server/consent_test.go | a7d471255fbca67509bde7990f51a7de69e8b7ba |
 | internal/server/fakestore_test.go | 298709ee1b08c0ed475de09fd9e03b34454f2eec |
 | internal/server/hiddencount_test.go | 04b40948be629ade15226351be46a00c29b43a48 |
