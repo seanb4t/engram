@@ -275,20 +275,25 @@ func consentCheckFailed(err error) error {
 	return fmt.Errorf("consent check failed, nothing changed: %w", err)
 }
 
-// consentRecordLine names one record in a form. Record text is the caller's
-// own, so it is held to one line without control or format runes.
+// consentText holds caller text to one line without control or format runes,
+// so it cannot add lines to a form or reorder what it shows.
+func consentText(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, strings.Join(strings.Fields(text), " "))
+}
+
+// consentRecordLine names one record in a form.
 func (d *deps) consentRecordLine(m store.Memory) string {
 	id := m.ShortID
 	if id == "" {
 		id = m.ID
 	}
 	summary, _ := summaryOrTruncation(m, d.summaryMaxChars)
-	return "- " + id + ": " + strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return -1
-		}
-		return r
-	}, strings.Join(strings.Fields(summary), " "))
+	return "- " + id + ": " + consentText(summary)
 }
 
 func consentFormMessage(head string, lines []string) string {
@@ -414,6 +419,6 @@ func (d *deps) deleteAllConsent(ctx context.Context, req *mcp.CallToolRequest, c
 	if len(targets) == 0 {
 		return &gateReply{result: textResult("scope cleared")}, nil
 	}
-	message := fmt.Sprintf("delete_all will permanently delete the %d memories you own in scope %s.", len(targets), a.Scope)
+	message := fmt.Sprintf("delete_all will permanently delete the %d memories you own in scope %s.", len(targets), consentText(a.Scope))
 	return d.askReply(ctx, req, consentCall{tool: "delete_all", field: "scope", owner: c.Subj.Owner(), args: a, targets: targets}, message)
 }

@@ -466,3 +466,18 @@ func TestConsentInvalidArgumentsShowNoForm(t *testing.T) {
 	}
 	wantForms(t, c, 0)
 }
+
+// The scope is caller text, so it cannot add lines or reorder the form.
+func TestConsentDeleteAllFormCleansTheScope(t *testing.T) {
+	e := newConsentEnv(t)
+	e.scope += "\nand nothing else\u202e"
+	m := e.seed(t, seedOpts{owner: "alice"})
+	c := e.connect(t, protocolCurrent, "alice")
+	c.action = "decline"
+	wantRefusal(t, c.tool(t, "delete_all", map[string]any{"scope": e.scope}), "scope")
+	form := wantForms(t, c, 1)[0]
+	if strings.ContainsAny(form, "\n\u202e") || !strings.Contains(form, "and nothing else") {
+		t.Errorf("form carries the raw scope: %q", form)
+	}
+	e.wantStates(t, "live", m)
+}
