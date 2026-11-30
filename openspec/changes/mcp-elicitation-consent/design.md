@@ -32,7 +32,7 @@ its tests run against the fixed behavior.
 **Goals:**
 
 - One consent step in the MCP tool layer, used by the four tools, that works on both generations.
-- No mutation without an accepted and confirmed answer to a request the server issued.
+- No mutation without an accepted answer to a request the server issued.
 - No change for clients that do not declare form elicitation.
 
 **Non-Goals:**
@@ -44,20 +44,40 @@ its tests run against the fixed behavior.
 
 ## Decisions
 
-### D1: A consent step in the MCP handler, after a dry resolution
+### D1: A consent step in the MCP handler, after a read-only preview in the store
 
-Each of the four handlers first resolves what the call will change, without writing. For
-`archive_memory` and `restore_memory`, it resolves the ids that will change state. For
-`delete_memory`, it makes sure that the caller owns the id. For `delete_all`, it uses the scope. If
+Each of the four handlers first asks the store what the call will change, without writing. If
 nothing changes, the handler calls the core method as today and returns its result. Otherwise it
 runs the consent step. If the step passes, the handler calls the core method unchanged.
 
-The core methods need a read-only resolve path. `archiveMemory` and `restoreMemory` already
-classify each id into an outcome before they write. The change exposes that classification as a
-preview that the handler can call. `deleteMemory` already resolves ownership before it deletes.
+Today no such preview exists. The owner gate and the already-archived check run inside
+`Store.ArchiveAs` and `Store.RestoreAs` in `internal/store/spine.go`, under the record lock, as
+part of the write. `Store.Delete` in `internal/store/store.go` checks ownership through
+`getWritable` with `authz.ActionDelete` as part of the delete. The handler cannot reuse a
+classification that it never sees.
 
-Alternative rejected: elicit before any resolution. Then the form cannot name the records, and a
-call that changes nothing still interrupts the user.
+The change adds one read-only preview in `internal/store/preview.go`:
+
+- `PreviewArchive` and `PreviewRestore` return the outcome that each id would get (`archived`,
+  `already_archived`, `restored`, `not_archived` or `not_found`).
+- `PreviewDelete` returns whether the caller can delete the id.
+- `PreviewDeleteAll` returns the count of records in the scope that the caller owns.
+
+Each preview resolves the record through `getWritable` with the same action as the write, so a
+record the caller cannot write, including another caller's `shared` record, reads `not_found`.
+The write paths call the same classification function after they take the lock. The preview and
+the write therefore share one copy of the rule and cannot drift. `TestStorePreviewMatchesWrite`
+runs each preview and then the write on the same records, and asserts equal outcomes.
+
+The preview runs without the record lock, so a record can change between the preview and the
+write. The write still applies its own check, so a race can only make the write do less than the
+form named, never more.
+
+Alternative rejected: elicit before any preview. Then the form cannot name the records, and a call
+that changes nothing still interrupts the user.
+
+Alternative rejected: a second copy of the classification in `internal/server`. Two copies of an
+ownership rule drift, and the server package must never hold an ownership check.
 
 Alternative rejected: put the gate in the core methods. The Connect lane serves the console, which
 has its own dialogs. The CLI previews by default. A core gate double-prompts there or needs a
@@ -70,26 +90,34 @@ a signed `RequestState`. It never calls `ServerSession.Elicit` directly. go-sdk 
 as `input_required` on 2026-07-28, and as `elicitation/create` on a legacy session. This follows
 rule `xvqj44e5mk`: the SDK's multi-round-trip path is the maintained mechanism.
 
-The form schema has one required boolean property, `confirm`, with default false. The message
-names the tool, the records (`short_id` and summary, at most 20 lines, then "and N more") or the
-scope for `delete_all`.
+The form schema has no properties. The message names the tool, the records (`short_id` and
+summary, at most 20 lines, then "and N more") or the scope and owned-record count for
+`delete_all`.
 
-Consent is `action: accept` with `content.confirm == true`. Any other answer is a refusal:
-`decline`, `cancel`, accept without `confirm`, or a malformed answer.
+Consent is `action: accept`. `decline` and `cancel` are a refusal. A missing answer is no consent,
+and the server sends a new form request.
 
-Alternative rejected: an empty form schema with accept and decline buttons only. Some hosts render
-an empty form poorly, and an explicit `confirm` field makes an accidental accept less likely.
+go-sdk validates an accepted answer's content against the form schema before the handler runs.
+With a required field, an accept that leaves the field unset fails inside go-sdk with a generic
+error, so the call can never reach `consent_declined`. An empty schema gives go-sdk nothing to
+reject.
+
+Alternative rejected: a required boolean `confirm` field. go-sdk rejects an accept without it
+before the handler runs, which turns a refusal into a generic error.
 
 ### D3: Detect form support from the client capabilities
 
 The handler reads `req.ClientCapabilities()`. Form support means that `Elicitation` is non-nil and
 either `Form` is set, or both `Form` and `URL` are nil. The empty object means form mode for
-backward compatibility in the 2026-07-28 specification. If the client lacks form support, the
-handler skips the consent step.
+backward compatibility in the 2026-07-28 specification. A check of `Form != nil` alone treats
+that client as unable to elicit and lets it mutate with no form, so a scenario test covers the
+empty object. If the client lacks form support, the handler skips the consent step.
 
 ### D4: A signed, bound, expiring request state
 
-The request state is a base64 value with an HMAC-SHA256 tag. It carries five values:
+The request state is a base64 value with an HMAC-SHA256 tag. The decoder is
+`base64.RawURLEncoding.Strict()`. The default decoders map two strings that differ only in their
+trailing bits to the same bytes, so a mutated value can verify. The strict decoder rejects it. It carries five values:
 
 - the tool name,
 - the caller's owner value,
@@ -107,9 +135,19 @@ If all of the following hold, a retry counts as consent:
 Any other retry gets a fresh input request and changes nothing. The spec scenarios list the cases:
 no state, a state for another record, another caller, or an expired state.
 
-The key is an HKDF-SHA256 sub-key with its own info label. If `ENGRAM_UI_COOKIE_KEY` is set, the
-key derives from it, as `webauth.DeriveCSRFKey` derives the CSRF key. Otherwise, the server
-generates a random 32-byte key at startup.
+The expiry check reads the time through an injected clock, so that tests can step it to one
+second before and one second after the ten-minute limit.
+
+On a legacy session, go-sdk calls the handler once more with the answers. If the state expired by
+then, the handler returns the `consent_declined` refusal instead of a fresh input request. A fresh
+request at that point reaches the client as an empty result without an error, which reads as
+success.
+
+The key is an HKDF-SHA256 sub-key with its own info label. The change adds
+`webauth.DeriveKey(cookieKey, label)` next to `DeriveCSRFKey` in `internal/webauth/csrf.go`, and
+`DeriveCSRFKey` calls it with its existing label. The HMAC tag and its constant-time compare follow
+`CSRFSigner.Token` and `CSRFSigner.Verify` in the same file. If `ENGRAM_UI_COOKIE_KEY` is set, the
+key derives from it. Otherwise, the server generates a random 32-byte key at startup.
 
 Alternative rejected: an unsigned state. With it, a client can forge consent for any call by
 sending `inputResponses` on its first request. The go-sdk comment on `setMultiRoundTripRetryParams` names
@@ -136,18 +174,26 @@ an agent can miss it. An error is the clearest signal that nothing happened.
 ### Test kinds
 
 - Scenario tests in `internal/server` drive an in-memory go-sdk client with an elicitation handler
-  that accepts, declines, cancels or omits `confirm`. Subtests use the spec scenario titles. One
-  set runs with a 2026-07-28 client and one with a legacy session client.
+  that accepts, declines or cancels. Subtests use the spec scenario titles. One set runs with a
+  2026-07-28 client and one with a legacy session client. The set includes a client that declares
+  elicitation as an empty object, and another caller's `shared` record in the archive and delete
+  previews.
 - Scenario tests call the handler with hand-built `InputResponses` and `RequestState` to cover the
-  forged, foreign, other-caller and expired cases.
+  forged, foreign and other-caller cases. The expiry cases step the injected clock to one second
+  before and one second after ten minutes. The legacy late-answer case steps it past ten minutes
+  before the client answers.
+- `TestStorePreviewMatchesWrite` (rapid) runs each store preview and then its write on the same
+  records, and asserts that they give the same outcome per id.
 - `TestPropertyConsentRequestState` (rapid): a state verifies only for the exact tool, owner and
-  argument hash it was issued for, and only before expiry.
+  argument hash it was issued for, and only before expiry. Distinct id lists give distinct
+  argument hashes.
 - `TestModelConsentGate` (rapid state machine against the real store): random sequences of the
-  four tools with random answers. The model is a map of record id to state (live, archived,
-  deleted), changed only on accepted and confirmed calls. After each step, list and get results
-  match the model. Records of a second caller never change.
+  four tools with random answers. The model maps each record id to its state: live, archived,
+  superseded, expired, scheduled or deleted. Only accepted calls change it. After each step,
+  `get_memory` by id matches the model, so that recall-hidden records count. Records of a second
+  caller never change.
 - `FuzzConsentRequestState`: the request-state decoder never panics and never verifies a mutated
-  value.
+  value. A seed corpus entry flips the trailing bits of a valid state.
 
 ## Risks / Trade-offs
 
@@ -159,7 +205,8 @@ an agent can miss it. An error is the clearest signal that nothing happened.
 - [An agent that retries after `consent_declined`] → The skill tells the agent to report a decline
   and never retry it. A retry shows the user a new form, so it cannot mutate silently.
 - [Clients that declare form elicitation but cannot answer in a headless run] → The call waits for
-  the client. A headless agent that cannot elicit must not declare the capability.
+  the client. The docs-site tools reference states that a headless agent that cannot elicit must
+  not declare the capability.
 
 ## Migration Plan
 
@@ -174,33 +221,39 @@ state from the new release that reaches an old server is ignored, and the call r
 | The form names what the call changes | D1, D2 |
 | An accepted form runs the call unchanged | D1, D2 |
 | A declined or cancelled form changes nothing | D2, D5 |
-| A call that changes nothing shows no form | D1 |
+| A call that changes nothing shows no form | D1, D2 |
 | A client without form elicitation keeps today's behavior | D3 |
-| Only an answer to the server's own request counts as consent | D4 |
+| Only an answer to the server's own request counts as consent | D3, D4 |
 | Consent works on both protocol generations | D2 |
 | No sequence of calls mutates without consent | D1, D4 |
 
 ## Reuse
 
 - The consent step follows the tool registration in `internal/server/tools.go`.
-- The archive and restore preview reuses the outcome classification in `internal/server/archive.go`.
+- The store preview shares its classification with `Store.ArchiveAs` and `Store.RestoreAs` in
+  `internal/store/spine.go`, and with `Store.Delete`, `Store.DeleteAll` and `getWritable` in
+  `internal/store/store.go`.
+- The preview lives in `internal/store/preview.go` (new).
 - The `consent_declined` hint code joins the hint vocabulary in `internal/server/argerror.go`.
 - The protocol routing that serves both generations stays in `cmd/engram/serve.go`.
-- The request-state key derives from the `ENGRAM_UI_COOKIE_KEY` entry of `internal/config/registry.go`.
+- The request-state key derives through `webauth.DeriveKey`, added beside `DeriveCSRFKey` in
+  `internal/webauth/csrf.go`, from the `ENGRAM_UI_COOKIE_KEY` entry of `internal/config/registry.go`.
 - The multi-round-trip types come from the go-sdk library file mrtr.go in its mcp package.
-- `TestModelConsentGate` follows the rapid model tests in `internal/server/model_derived_test.go`.
+- `TestModelConsentGate` follows the rapid state machine in `internal/server/model_lanes_test.go`.
 - The hint code is documented in `docs-site/src/content/docs/reference/errors.md`.
-- The tool behavior is documented in `docs-site/src/content/docs/reference/tools.md`.
+- The tool behavior and the headless rule are documented in
+  `docs-site/src/content/docs/reference/tools.md`.
 - The multi-replica note goes into `docs-site/src/content/docs/guides/configure.md`.
 - The agent guidance changes in `skill/engram/skills/curating-memory/SKILL.md`.
 - The consent helper lives in `internal/server/consent.go` (new).
 
 ## Invariants
 
-- I1: A consent-gated tool never mutates a record unless the client accepted a form with `confirm` true, or the client declared no form elicitation. Enforced: `internal/server/consent.go`. Test: `TestModelConsentGate`.
+- I1: A consent-gated tool never mutates a record unless the client accepted a form, or the client declared no form elicitation. Enforced: `internal/server/consent.go`. Test: `TestModelConsentGate`.
 - I2: A request state verifies only for the tool, owner, argument hash and request id it was issued for, and only before it expires. Enforced: `internal/server/consent.go`. Test: `TestPropertyConsentRequestState`.
 - I3: The request-state decoder never panics and never verifies a mutated value. Enforced: `internal/server/consent.go`. Test: `FuzzConsentRequestState`.
-- I4: Records of another caller never change, whatever the answers. Enforced: `internal/server/archive.go`. Test: `TestModelConsentGate`.
+- I4: Records of another caller never change, whatever the answers. Enforced: `internal/store/store.go`. Test: `TestModelConsentGate`.
+- I5: A store preview gives each id the outcome that the write gives it. Enforced: `internal/store/preview.go`. Test: `TestStorePreviewMatchesWrite`.
 
 ## Not covered
 
@@ -210,4 +263,5 @@ state from the new release that reaches an old server is ignored, and the call r
   replay repeats an effect that already happened.
 - A retry that reaches another replica when `ENGRAM_UI_COOKIE_KEY` is not set. Verification fails
   and the user sees a new form. Nothing mutates.
-- A record count in the `delete_all` form. The form names the scope only.
+- A record that changes between the preview and the write. The write keeps its own check, so the
+  call can only do less than the form named.

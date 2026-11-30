@@ -37,12 +37,18 @@ server SHALL change nothing before the user accepts the form.
 
 The form message SHALL name each record that the call will change, by `short_id` and summary, for
 `archive_memory`, `restore_memory` and `delete_memory`. For `delete_all` it SHALL name the scope.
-The form SHALL never name a record that the caller does not own.
+The form SHALL never name a record that the caller does not own, including another caller's
+`shared` record.
 
 #### Scenario: Archive form lists only the caller's records that change
 
 - **WHEN** a caller calls `archive_memory` with one owned unarchived record, one owned archived record and one id that another caller owns
 - **THEN** the form names only the owned unarchived record, by its `short_id` and summary
+
+#### Scenario: Archive form leaves out another caller's shared record
+
+- **WHEN** a caller calls `archive_memory` with one owned unarchived record and one `shared` record that another caller owns
+- **THEN** the form names only the owned record, and the shared record's `short_id` and summary do not appear
 
 #### Scenario: delete_all form names the scope
 
@@ -51,7 +57,7 @@ The form SHALL never name a record that the caller does not own.
 
 ### Requirement: An accepted form runs the call unchanged
 
-If the user accepts and confirms the form, the call SHALL produce its effect and its result as
+If the user accepts the form, the call SHALL produce its effect and its result as
 it does today without a form.
 
 #### Scenario: Accepted archive
@@ -66,8 +72,7 @@ it does today without a form.
 
 ### Requirement: A declined or cancelled form changes nothing
 
-When the user declines or cancels the form, or accepts it without confirming, the server SHALL
-change no record. The call SHALL fail with `hint=consent_declined`, naming the tool's target field.
+When the user declines or cancels the form, the server SHALL change no record. The call SHALL fail with `hint=consent_declined`, naming the tool's target field.
 
 #### Scenario: Declined archive
 
@@ -84,9 +89,9 @@ change no record. The call SHALL fail with `hint=consent_declined`, naming the t
 - **WHEN** the user declines the form for a `delete_memory` call
 - **THEN** the record still exists, and the call fails with `field=id hint=consent_declined`
 
-#### Scenario: Accepted without confirm
+#### Scenario: Declined restore_memory
 
-- **WHEN** the user accepts the form for a `restore_memory` call but leaves the confirmation unset
+- **WHEN** the user declines the form for a `restore_memory` call
 - **THEN** no record changes, and the call fails with `field=ids hint=consent_declined`
 
 ### Requirement: A call that changes nothing shows no form
@@ -109,6 +114,16 @@ result that the call returns today.
 - **WHEN** a caller calls `delete_memory` for a record that another caller owns
 - **THEN** the server sends no form, and the call fails as it does today, with no sign that the record exists
 
+#### Scenario: delete_memory for another caller's shared record
+
+- **WHEN** a caller calls `delete_memory` for a `shared` record that another caller owns
+- **THEN** the server sends no form, and the call fails as it does today
+
+#### Scenario: delete_all on a scope with no owned record
+
+- **WHEN** a caller calls `delete_all` for a scope that holds no record the caller owns
+- **THEN** the server sends no form, and the result is the result that the call returns today
+
 ### Requirement: A client without form elicitation keeps today's behavior
 
 If the calling client does not declare form elicitation, the four tools SHALL run without a form.
@@ -124,10 +139,15 @@ Each SHALL produce its effect and its result as it does today.
 - **WHEN** a client that declares URL elicitation but not form elicitation calls `delete_memory` for an owned record
 - **THEN** the server sends no form, and the record is deleted as today
 
+#### Scenario: Client with an empty elicitation object
+
+- **WHEN** a client that declares elicitation as an empty object calls `archive_memory` for an owned unarchived record
+- **THEN** the server treats the client as form-capable and sends one form request before it writes
+
 ### Requirement: Only an answer to the server's own request counts as consent
 
-An answer counts as consent if it answers a request that the server issued within the last ten
-minutes. That request must be for the same tool, the same caller and the same arguments. For any
+An answer counts as consent if it answers a request that the server issued less than ten
+minutes before. That request must be for the same tool, the same caller and the same arguments. For any
 other answer, the server SHALL change nothing and SHALL send a new form request.
 
 #### Scenario: Answer without a server request
@@ -145,9 +165,14 @@ other answer, the server SHALL change nothing and SHALL send a new form request.
 - **WHEN** caller Y retries `archive_memory` with the request state and accepted answer that the server issued to caller X
 - **THEN** no record changes, and the server sends a new form request to caller Y
 
+#### Scenario: Request state just inside its lifetime
+
+- **WHEN** a client retries `restore_memory` with an accepted answer one second before ten minutes pass after the server issued the request
+- **THEN** the record is restored
+
 #### Scenario: Expired request state
 
-- **WHEN** a client retries `restore_memory` with an accepted answer more than ten minutes after the server issued the request
+- **WHEN** a client retries `restore_memory` with an accepted answer one second after ten minutes pass after the server issued the request
 - **THEN** no record changes, and the server sends a new form request
 
 ### Requirement: Consent works on both protocol generations
@@ -166,14 +191,18 @@ SHALL send the form as an `elicitation/create` request during the call.
 - **WHEN** a client whose legacy `initialize` declared form elicitation calls `archive_memory` on its session
 - **THEN** the server sends `elicitation/create` before it writes, and the tool call completes after the client answers
 
+#### Scenario: Legacy session answers after expiry
+
+- **WHEN** a legacy session client answers the `elicitation/create` request after the request state expired
+- **THEN** no record changes, and the call fails with `hint=consent_declined` rather than an empty success result
+
 ### Requirement: No sequence of calls mutates without consent
 
 Take any sequence of consent-gated calls and answers from clients that declare form elicitation.
-The records that changed SHALL be the records named by the calls with accepted and confirmed
-forms. This holds for archived, superseded, expired and scheduled records, and
+The records that changed SHALL be the records named by the calls with accepted forms. This holds for archived, superseded, expired and scheduled records, and
 for records that the caller does not own, which never change.
 
 #### Scenario: Mixed answers over many calls
 
 - **WHEN** a caller makes a sequence of `archive_memory`, `restore_memory`, `delete_memory` and `delete_all` calls whose forms are accepted, declined, cancelled, forged or unanswered
-- **THEN** after the sequence, the store differs from its start only by the effects of the accepted and confirmed calls
+- **THEN** after the sequence, the store differs from its start only by the effects of the accepted calls, read by id with `get_memory` so that recall-hidden records count

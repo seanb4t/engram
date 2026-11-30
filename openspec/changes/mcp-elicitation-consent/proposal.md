@@ -17,18 +17,16 @@ ask the user directly and make the gate hold for every client that supports it.
 - The form names what the call will change: the records that `archive_memory`, `restore_memory`
   or `delete_memory` will act on (by `short_id` and summary), or the scope that `delete_all` will
   clear.
-- An accepted form runs the call as it runs today. A declined or cancelled form, or a missing
-  answer, changes nothing. A declined or cancelled form fails the call with the new hint code
+- The form has no fields. Accepting it is consent. An accepted form runs the call as it runs
+  today. A declined or cancelled form, or a missing answer, changes nothing. A declined or cancelled form fails the call with the new hint code
   `consent_declined`.
-- If a call changes no record, for example because every id is `not_found` or
-  `already_archived`, the server shows no form. The call returns its outcomes as today.
+- If a call changes no record, the server shows no form. Examples are a call where every id is
+  `not_found` or `already_archived`, and a `delete_all` on a scope where the caller owns no record. The call returns its outcomes as today.
 - A client that does not declare form elicitation keeps today's behavior. The call runs without a
   form, and the skill's consent rule stays the only gate.
 - An answer that the server did not ask for, or an answer for a different call, never counts as
   consent. Examples are an `inputResponses` entry without a matching server-issued request, or a
   request state for another tool, caller or argument set.
-- The four tool descriptions, the docs-site reference pages and the `curating-memory` skill name
-  the server-side gate.
 
 Out of scope:
 
@@ -57,7 +55,8 @@ mechanism, and the new requirements state both.
   fields that the SDK carries, not tool arguments. Success output is unchanged.
 - Error contract: one new hint code, `consent_declined`, in `reference/errors.md`. This is a wire
   contract addition. Existing codes keep their meaning.
-- MCP server: the four tool handlers in `internal/server`, and a signed request-state helper.
+- MCP server: the four tool handlers in `internal/server`, a signed request-state helper, and a
+  read-only owner-gated preview in `internal/store` that the write path also uses.
   The server capabilities stay the same, because elicitation is a client capability.
 - Configuration: no new `ENGRAM_` key. The request-state key derives from `ENGRAM_UI_COOKIE_KEY`
   when it is set, and otherwise from a per-process random key.
@@ -68,6 +67,9 @@ mechanism, and the new requirements state both.
 - CLI: deliberately unchanged.
 - Console (`ui/`): deliberately unchanged.
 - Helm chart: deliberately unchanged.
-- docs-site: `reference/tools.md` (four tools), `reference/errors.md` (new hint code).
+- Tool descriptions and docs: the four tool descriptions, docs-site `reference/tools.md` and the
+  `curating-memory` skill name the server-side gate. `reference/errors.md` lists the new hint code.
+  The docs also state that a headless agent that cannot answer a form must not declare form
+  elicitation.
 - engram skill: `curating-memory` explains the server-side gate and how to report a declined
   call. CLAUDE.md memory contract: one sentence on the gate.
