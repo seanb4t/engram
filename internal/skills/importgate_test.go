@@ -87,7 +87,7 @@ func nonTestGoFiles(t *testing.T, dir string) []string {
 // skillsThirdPartyAllowlist names every third-party (non-stdlib,
 // non-same-module) import path internal/skills may use. This is the
 // package's ENTIRE third-party budget: exactly one entry,
-// "go.yaml.in/yaml/v3", added in 04-02 for frontmatter.go's SKILL.md
+// "go.yaml.in/yaml/v4" (v3 when 04-02 added it) for frontmatter.go's SKILL.md
 // parsing (D-14's summary-line extraction). The same-module import ban
 // below is UNCHANGED and is the property that actually forces the
 // declare/install split (D-05) — this allowlist only narrows the
@@ -100,7 +100,7 @@ func nonTestGoFiles(t *testing.T, dir string) []string {
 // question: internal/skills is deliberately NOT held to
 // internal/setup's stdlib-only rule, because the locked decision to
 // parse SKILL.md frontmatter with a real YAML library (04-RESEARCH.md
-// Open Question 2, resolved to go.yaml.in/yaml/v3) forecloses a
+// Open Question 2, resolved to go.yaml.in/yaml/v3, now v4) forecloses a
 // stdlib-only posture for whichever package does that parsing — and
 // splitting this package in two just to preserve a stdlib-only half
 // for the non-parsing code would be ceremony around a single import.
@@ -115,7 +115,7 @@ func nonTestGoFiles(t *testing.T, dir string) []string {
 // third-party-free from this gate alone — the allowlist is the
 // mechanism that bounds it.
 var skillsThirdPartyAllowlist = map[string]bool{
-	"go.yaml.in/yaml/v3": true,
+	"go.yaml.in/yaml/v4": true,
 }
 
 // TestSkillsPackageImportsAreGated asserts two properties over every
