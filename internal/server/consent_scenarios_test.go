@@ -37,7 +37,9 @@ type consentEnv struct {
 	d     *deps
 	scope string
 	urls  map[string]string
-	clock atomic.Pointer[time.Time]
+	// server is the MCP server behind urls, for in-memory connections.
+	server *mcp.Server
+	clock  atomic.Pointer[time.Time]
 }
 
 func newConsentEnv(t *testing.T) *consentEnv {
@@ -57,6 +59,7 @@ func newConsentEnv(t *testing.T) *consentEnv {
 	if err := registerTools(server, d); err != nil {
 		t.Fatalf("registerTools: %v", err)
 	}
+	e.server = server
 	getServer := func(*http.Request) *mcp.Server { return server }
 	verify := func(_ context.Context, token string, _ *http.Request) (*mcpauth.TokenInfo, error) {
 		return &mcpauth.TokenInfo{Expiration: time.Now().Add(time.Hour), UserID: token, Extra: map[string]any{"owner_claim": token}}, nil

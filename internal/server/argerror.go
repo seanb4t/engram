@@ -50,7 +50,9 @@ const (
 	// classification. Do not repoint this at classOutOfRange.
 	HintOutOfRange HintCode = "out_of_range"
 	// Raised when the user declines or cancels the consent form a
-	// consent-gated MCP tool sends (consent.go). MCP-only: the Connect lane
+	// consent-gated MCP tool sends (consent.go), and on a legacy session when
+	// the answer expired or no longer matches the records. MCP-only: the
+	// Connect lane
 	// never elicits, so this code never reaches ConnectCode's mapping.
 	HintConsentDeclined HintCode = "consent_declined"
 )

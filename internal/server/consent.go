@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Sean Brandt
 
-// This file implements the server-side consent gate for the destructive and
-// state-changing MCP tools (archive_memory, restore_memory, delete_memory,
-// delete_all). The gate lives only in the MCP tool layer: the Connect and CLI
-// lanes keep their own confirmation.
+// This file implements the consent gate for four MCP tools: archive_memory,
+// restore_memory, delete_memory and delete_all. It applies only to a client
+// that declares form elicitation. Other tools, the Connect API and the CLI are
+// not gated here.
 
 package server
 
@@ -18,9 +18,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -82,7 +84,8 @@ type consentState struct {
 type consentVerdict int
 
 const (
-	// consentStateInvalid is a forged, mutated or foreign state.
+	// consentStateInvalid is a forged or mutated state, or one issued for a
+	// different call or record set.
 	consentStateInvalid consentVerdict = iota
 	// consentStateExpired is a genuine state for this call that ran out.
 	consentStateExpired
@@ -152,9 +155,9 @@ func (s *consentSigner) verify(state string, b consentBinding) (string, consentV
 	return st.Request, consentStateValid
 }
 
-// multiRoundTripVersion is the first protocol version whose clients carry input
-// requests themselves. go-sdk fulfils them for older sessions by eliciting and
-// calling the handler once more.
+// multiRoundTripVersion is the first protocol version whose requests carry
+// input responses themselves. For an older session go-sdk elicits during the
+// call and runs the handler again.
 const multiRoundTripVersion = "2026-07-28"
 
 // consentFormMaxRecords bounds the record lines one consent form lists.
@@ -169,12 +172,30 @@ func supportsFormElicitation(caps *mcp.ClientCapabilities) bool {
 	return caps.Elicitation.Form != nil || caps.Elicitation.URL == nil
 }
 
+// legacySession reports whether go-sdk answers input requests for this call
+// itself. Only a request of 2026-07-28 or later names its protocol version in
+// _meta. The version a client asked for in initialize does not tell: go-sdk
+// negotiates it down.
 func legacySession(req *mcp.CallToolRequest) bool {
-	if req.Session == nil {
-		return false
+	version, _ := req.Params.GetMeta()[mcp.MetaKeyProtocolVersion].(string)
+	return version < multiRoundTripVersion
+}
+
+// refusedAnswer is the refusal a call carries, if any. A decline or cancel
+// stops the call whatever the state, the capabilities or the records now say:
+// it can only prevent a write, so it needs no verification.
+func refusedAnswer(req *mcp.CallToolRequest, field string) error {
+	for _, response := range req.Params.InputResponses {
+		answer, ok := response.(*mcp.ElicitResult)
+		switch {
+		case !ok:
+		case answer.Action == "decline":
+			return consentRefusal(field, "the user declined the request")
+		case answer.Action == "cancel":
+			return consentRefusal(field, "the user cancelled the request")
+		}
 	}
-	p := req.Session.InitializeParams()
-	return p != nil && p.ProtocolVersion < multiRoundTripVersion
+	return nil
 }
 
 // consentCall describes one consent-gated tool call: field names the argument a
@@ -200,36 +221,32 @@ func (c consentCall) binding() (consentBinding, error) {
 	return consentBinding{Tool: c.tool, Owner: c.owner, ArgsHash: args, Targets: set}, nil
 }
 
-// ask runs the consent step. A nil result with a nil error means the user
-// accepted. A non-nil result is the form the client must answer. A refusal is
-// an error. Only an accepting answer to a current state issued for this exact
-// call and record set passes; anything else gets a fresh form.
-func (s *consentSigner) ask(req *mcp.CallToolRequest, call consentCall, message string) (*mcp.CallToolResult, error) {
+// ask runs the consent step for a call that carries no refusal. A nil result
+// with a nil error means the user accepted: an accepting answer to a current
+// state issued for this exact call and record set. Anything else gets a fresh
+// form, except on a legacy session, where it is refused so that one call shows
+// at most one form.
+func (s *consentSigner) ask(ctx context.Context, req *mcp.CallToolRequest, call consentCall, message string) (*mcp.CallToolResult, error) {
 	binding, err := call.binding()
 	if err != nil {
 		return nil, err
 	}
 	if state := req.Params.RequestState; state != "" {
 		requestID, verdict := s.verify(state, binding)
-		if verdict == consentStateValid {
-			if answer, ok := req.Params.InputResponses[requestID].(*mcp.ElicitResult); ok {
-				switch answer.Action {
-				case "accept":
-					return nil, nil
-				case "decline":
-					return nil, consentRefusal(call.field, "the user declined the request")
-				case "cancel":
-					return nil, consentRefusal(call.field, "the user cancelled the request")
-				}
+		why := "the answer does not match the records this call would change"
+		switch verdict {
+		case consentStateValid:
+			if answer, ok := req.Params.InputResponses[requestID].(*mcp.ElicitResult); ok && answer.Action == "accept" {
+				return nil, nil
 			}
+			why = "the client sent no decision"
+		case consentStateExpired:
+			why = "the consent request expired before the user answered"
+		case consentStateInvalid:
 		}
-		// A legacy session cannot be asked again within this call: a second
-		// form would reach the client as an empty success.
+		// The state itself is never logged: it is what a replay needs.
+		slog.WarnContext(ctx, "consent answer not accepted", "tool", call.tool, "reason", why)
 		if legacySession(req) {
-			why := "the answer does not match the records this call would change"
-			if verdict == consentStateExpired {
-				why = "the consent request expired before the user answered"
-			}
 			return nil, consentRefusal(call.field, why)
 		}
 	}
@@ -248,29 +265,30 @@ func (s *consentSigner) ask(req *mcp.CallToolRequest, call consentCall, message 
 	}, nil
 }
 
-// nothingToConfirm lets a call that would change nothing through to its core
-// method, unless it answers a form with a refusal: a refused call never runs.
-func nothingToConfirm(req *mcp.CallToolRequest, field string) error {
-	for _, response := range req.Params.InputResponses {
-		if answer, ok := response.(*mcp.ElicitResult); ok && (answer.Action == "decline" || answer.Action == "cancel") {
-			return consentRefusal(field, "the user refused the request")
-		}
-	}
-	return nil
-}
-
 func consentRefusal(field, why string) error {
 	return argErrf(classPrecondition, HintConsentDeclined, field, "%s; nothing changed", why)
 }
 
-// consentRecordLine names one record in a form.
+// consentCheckFailed marks a read failure before the form, so the caller knows
+// that no write ran.
+func consentCheckFailed(err error) error {
+	return fmt.Errorf("consent check failed, nothing changed: %w", err)
+}
+
+// consentRecordLine names one record in a form. Record text is the caller's
+// own, so it is held to one line without control or format runes.
 func (d *deps) consentRecordLine(m store.Memory) string {
 	id := m.ShortID
 	if id == "" {
 		id = m.ID
 	}
 	summary, _ := summaryOrTruncation(m, d.summaryMaxChars)
-	return "- " + id + ": " + strings.Join(strings.Fields(summary), " ")
+	return "- " + id + ": " + strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, strings.Join(strings.Fields(summary), " "))
 }
 
 func consentFormMessage(head string, lines []string) string {
@@ -283,80 +301,119 @@ func consentFormMessage(head string, lines []string) string {
 // archivePreview is the shape of Store.PreviewArchive and PreviewRestore.
 type archivePreview func(context.Context, string, store.Subject) (store.ArchiveResult, store.Memory, error)
 
-// The gates below decide whether a call needs consent. Each returns (nil, nil)
-// to let the handler call its core method: the client cannot show a form, the
-// call is invalid (the core rejects it), the user accepted, or the call would
-// change nothing.
-// A preview failure other than not-found stops the call, so an unreadable
-// store never skips the form.
+// gateReply is what a gate returns in place of the core method: a form to
+// answer, or the result of a call that changes nothing.
+type gateReply struct {
+	result *mcp.CallToolResult
+	output any
+}
 
-func (d *deps) archiveConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, tool, verb string, a archiveArgs, preview archivePreview) (*mcp.CallToolResult, error) {
+func (r *gateReply) parts() (*mcp.CallToolResult, any) {
+	if r == nil {
+		return nil, nil
+	}
+	return r.result, r.output
+}
+
+// askReply runs the consent step and wraps a pending form.
+func (d *deps) askReply(ctx context.Context, req *mcp.CallToolRequest, call consentCall, message string) (*gateReply, error) {
+	form, err := d.consent.ask(ctx, req, call, message)
+	if form == nil || err != nil {
+		return nil, err
+	}
+	return &gateReply{result: form}, nil
+}
+
+// The gates below run before a core method. (nil, nil) lets the handler call
+// it: the client cannot show a form, the call is invalid (the core rejects
+// it), or the user accepted. A call that would change nothing is answered here
+// and never reaches a write, so a record that arrives meanwhile is not changed
+// without a form. A read failure other than not-found stops the call.
+
+func (d *deps) archiveConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, tool, verb, already string, a archiveArgs, preview archivePreview) (*gateReply, error) {
+	if err := refusedAnswer(req, "ids"); err != nil {
+		return nil, err
+	}
 	if !supportsFormElicitation(req.ClientCapabilities()) || validateArchiveIDs(a.IDs) != nil {
 		return nil, nil
 	}
 	var lines, targets []string
+	var unchanged []archiveResult
 	seen := map[string]bool{}
 	for _, token := range a.IDs {
 		id, err := d.st.ResolvePointID(ctx, token)
 		if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrAmbiguousShortID) {
+			unchanged = append(unchanged, archiveResult{Requested: token, Outcome: outcomeNotFound})
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, consentCheckFailed(err)
 		}
 		res, m, err := preview(ctx, id, c.Subj)
 		if errors.Is(err, store.ErrNotFound) {
+			unchanged = append(unchanged, archiveResult{Requested: token, Outcome: outcomeNotFound})
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, consentCheckFailed(err)
 		}
-		if res.Outcome == store.ArchiveOutcomeChanged && !seen[id] {
+		if res.Outcome != store.ArchiveOutcomeChanged {
+			unchanged = append(unchanged, archiveResult{Requested: token, ID: id, Outcome: already})
+			continue
+		}
+		if !seen[id] {
 			seen[id] = true
 			targets = append(targets, id)
 			lines = append(lines, d.consentRecordLine(m))
 		}
 	}
 	if len(targets) == 0 {
-		return nil, nothingToConfirm(req, "ids")
+		return &gateReply{result: textResult(archiveSummaryText(unchanged)), output: map[string]any{"results": unchanged}}, nil
 	}
 	head := fmt.Sprintf("%s will %s these memories (%d):", tool, verb, len(lines))
-	return d.consent.ask(req, consentCall{tool: tool, field: "ids", owner: c.Subj.Owner(), args: a, targets: targets}, consentFormMessage(head, lines))
+	return d.askReply(ctx, req, consentCall{tool: tool, field: "ids", owner: c.Subj.Owner(), args: a, targets: targets}, consentFormMessage(head, lines))
 }
 
-func (d *deps) deleteConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, a idArgs) (*mcp.CallToolResult, error) {
+func (d *deps) deleteConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, a idArgs) (*gateReply, error) {
+	if err := refusedAnswer(req, "id"); err != nil {
+		return nil, err
+	}
 	if !supportsFormElicitation(req.ClientCapabilities()) || requireID(a.ID) != nil {
 		return nil, nil
 	}
+	// The two not-found errors are the ones deleteMemory returns.
 	id, err := d.st.ResolvePointID(ctx, a.ID)
 	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrAmbiguousShortID) {
-		return nil, nothingToConfirm(req, "id")
+		return nil, err
 	}
 	if err != nil {
-		return nil, err
+		return nil, consentCheckFailed(err)
 	}
 	m, err := d.st.PreviewDelete(ctx, id, c.Subj)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, nothingToConfirm(req, "id")
+		return nil, fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)
 	}
 	if err != nil {
-		return nil, err
+		return nil, consentCheckFailed(err)
 	}
 	message := consentFormMessage("delete_memory will permanently delete this memory:", []string{d.consentRecordLine(m)})
-	return d.consent.ask(req, consentCall{tool: "delete_memory", field: "id", owner: c.Subj.Owner(), args: a, targets: []string{id}}, message)
+	return d.askReply(ctx, req, consentCall{tool: "delete_memory", field: "id", owner: c.Subj.Owner(), args: a, targets: []string{id}}, message)
 }
 
-func (d *deps) deleteAllConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, a scopeArgs) (*mcp.CallToolResult, error) {
+func (d *deps) deleteAllConsent(ctx context.Context, req *mcp.CallToolRequest, c caller, a scopeArgs) (*gateReply, error) {
+	if err := refusedAnswer(req, "scope"); err != nil {
+		return nil, err
+	}
 	if !supportsFormElicitation(req.ClientCapabilities()) || a.Scope == "" {
 		return nil, nil
 	}
 	targets, err := d.st.PreviewDeleteAll(ctx, a.Scope, c.Subj)
 	if err != nil {
-		return nil, err
+		return nil, consentCheckFailed(err)
 	}
 	if len(targets) == 0 {
-		return nil, nothingToConfirm(req, "scope")
+		return &gateReply{result: textResult("scope cleared")}, nil
 	}
 	message := fmt.Sprintf("delete_all will permanently delete the %d memories you own in scope %s.", len(targets), a.Scope)
-	return d.consent.ask(req, consentCall{tool: "delete_all", field: "scope", owner: c.Subj.Owner(), args: a, targets: targets}, message)
+	return d.askReply(ctx, req, consentCall{tool: "delete_all", field: "scope", owner: c.Subj.Owner(), args: a, targets: targets}, message)
 }

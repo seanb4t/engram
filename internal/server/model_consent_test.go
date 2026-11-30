@@ -20,8 +20,8 @@ import (
 	"github.com/seanb4t/engram/internal/store"
 )
 
-// consentRecord is the model's view of one stored record. Only an accepted
-// call may change it.
+// consentRecord is the model's view of one stored record. Among the gated
+// calls only an accepted one may change it; flip changes it out of band.
 type consentRecord struct {
 	id, owner                     string
 	archived, superseded, deleted bool
@@ -109,21 +109,11 @@ func (m *consentModel) step(t *rapid.T) {
 		Name: tool, Arguments: args, RequestState: state,
 		InputResponses: mcp.InputResponseMap{requestID: &mcp.ElicitResult{Action: action}},
 	})
-	if stale && answer != "forged" {
-		// The answer is for records the call no longer would change: it never
-		// writes. With nothing left to change, a refusal still reads as one.
-		refused := answer != "accept"
-		switch {
-		case len(targets) > 0:
-			if !retry.NeedsInput() {
-				t.Fatalf("%s acted on a stale %s: %s", tool, answer, resultText(retry))
-			}
-		case refused:
-			if !retry.IsError || !strings.Contains(resultText(retry), "hint=consent_declined") {
-				t.Fatalf("%s stale %s with nothing left: %v %s", tool, answer, retry.IsError, resultText(retry))
-			}
-		case retry.NeedsInput():
-			t.Fatalf("%s asked again with nothing to change", tool)
+	// An accept for another record set never writes. A decline or cancel is a
+	// refusal however stale it is, which the cases below assert.
+	if stale && answer == "accept" {
+		if retry.NeedsInput() != (len(targets) > 0) {
+			t.Fatalf("%s acted on a stale accept: needsInput=%v %s", tool, retry.NeedsInput(), resultText(retry))
 		}
 		return
 	}
@@ -197,8 +187,8 @@ func (m *consentModel) check(t *rapid.T) {
 }
 
 // TestModelConsentGate runs random consent-gated calls and answers against the
-// real store: the records that change are exactly those of accepted calls, and
-// another caller's records never change.
+// real store: the gated calls change exactly the records of accepted calls, and
+// never another caller's records.
 func TestModelConsentGate(t *testing.T) {
 	e := newConsentEnv(t)
 	clients := map[string]*consentClient{}

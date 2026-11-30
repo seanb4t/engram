@@ -94,7 +94,7 @@ func (s *Store) PreviewDeleteAll(ctx context.Context, scope string, subj Subject
 	if err != nil || filter == nil {
 		return nil, err
 	}
-	// The identity view is the smallest budgeted one; only the id is read.
+	// A small budgeted view; only the id is read.
 	err = s.scrollAllPoints(ctx, s.collection, filter, nearDuplicateIdentityView(), func(p *qdrant.RetrievedPoint) error {
 		ids = append(ids, p.GetId().GetUuid())
 		return nil
