@@ -101,12 +101,11 @@ operations:
         runs neither.
       - Store durable decisions and gotchas in engram when they are established, not at the end.
       - >-
-        Before the final task group, run /sb:openspec-review <change> implementation and treat changes-requested as a
-        blocker
+        Before the final task group, run /sb:openspec-review <change> implementation and treat changes-requested as a blocker
   archive:
     guidance:
       - Check that the merged specs pass `task lint:markdown` before committing the archive.
       - Keep the completion summary concise.
       - >-
-        Archive only with an implementation-phase review.md whose verdict is not changes-requested; the sb plugin's gate
-        refuses otherwise
+        Archive only with an implementation-phase review.md whose verdict is not changes-requested; the sb plugin's gate refuses
+        otherwise
