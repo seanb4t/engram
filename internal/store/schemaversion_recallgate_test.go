@@ -606,6 +606,10 @@ var otherNonRecallEmitters = []recallEmissionClassification{
 		enclosingFunc: "Store.MintShortID",
 		justification: "Emits Count (store.go:2705). A collision probe on a candidate short id during minting. It reads no caller-visible result set.",
 	},
+	{
+		enclosingFunc: "Store.PreviewDeleteAll",
+		justification: "Emits Count (preview.go), over deleteAllFilter. It sizes what Store.DeleteAll would remove from the caller's own records, in every state, for the MCP consent form. Narrowing it by schema_version or recall state would make the form undercount the delete.",
+	},
 }
 
 func classificationNames(cs []recallEmissionClassification) map[string]bool {
