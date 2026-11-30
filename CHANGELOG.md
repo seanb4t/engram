@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.33.0](https://github.com/seanb4t/engram/compare/v0.32.0...v0.33.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **serve:** retry Qdrant at startup and serve /livez and /readyz ([#1020](https://github.com/seanb4t/engram/issues/1020))
+
+### Features
+
+* **serve:** retry Qdrant at startup and serve /livez and /readyz ([#1020](https://github.com/seanb4t/engram/issues/1020)) ([1e0b689](https://github.com/seanb4t/engram/commit/1e0b6896cf6befcd98e9c8a970a42d4f87ced72c))
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies (minor) ([#997](https://github.com/seanb4t/engram/issues/997)) ([4586e89](https://github.com/seanb4t/engram/commit/4586e89a45b9ad6958ec49cbab6a92c92f810d1c))
+* **deps:** update all non-major dependencies to v3.0.1 ([#978](https://github.com/seanb4t/engram/issues/978)) ([b346a09](https://github.com/seanb4t/engram/commit/b346a097433371d966aa4cd2fbaffb5deffb29f9))
+* **deps:** update module github.com/chromedp/cdproto to v0.160.12 ([#1056](https://github.com/seanb4t/engram/issues/1056)) ([ee0e202](https://github.com/seanb4t/engram/commit/ee0e2028ed1332b53449941fe396186b0fe77297))
+* **deps:** update module go.yaml.in/yaml/v3 to v4 ([#1003](https://github.com/seanb4t/engram/issues/1003)) ([f7b1f10](https://github.com/seanb4t/engram/commit/f7b1f1045a4ab7c63b1ff6b1dd9161524b179a9c))
+
 ## [0.32.0](https://github.com/seanb4t/engram/compare/v0.31.2...v0.32.0) (2026-11-13)
 
 
