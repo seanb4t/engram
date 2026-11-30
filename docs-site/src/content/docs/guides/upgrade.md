@@ -34,6 +34,7 @@ one predictable, migration-safe contract.
 | rely on a CLI call blocking until the server answers | §5 |
 | set client configuration through environment variables | §7 |
 | pattern-match the exact `field=` value of an argument rejection (not just check a field name's presence) | §8 |
+| run `archive_memory`, `restore_memory`, `delete_memory` or `delete_all` from a client that declares form elicitation, or set `ENGRAM_UI_COOKIE_KEY` | §10 |
 | branch on exit status, a Connect error code, or MCP error text for `list`/`search` (or an operator command reading Qdrant directly) | §14 |
 | call `ListMemories`/`engram list` with `limit: 0` (or `--limit` omitted) expecting every matching record back in one response, or rely on an over-1000 `limit`/`k` being clamped rather than rejected | §16 |
 | treat a cross-spine `search`/`list` failure as "no results", or branch on its error to detect a coverage-enumeration problem | §17 |
@@ -753,6 +754,18 @@ probes.
 - Operators who start engram and Qdrant together: nothing to do. If Qdrant
   takes longer than 60 seconds to start, raise
   `ENGRAM_QDRANT_STARTUP_TIMEOUT`.
+
+### 10. Consent forms on four MCP tools
+
+`archive_memory`, `restore_memory`, `delete_memory` and `delete_all` now ask the user in a
+[consent form](/reference/tools/#consent-form) when the client declares form elicitation. A
+refusal returns the new hint code `consent_declined`.
+
+- If an agent runs these tools without a person, make sure that it does not declare form
+  elicitation.
+- If `ENGRAM_UI_COOKIE_KEY` is set, make sure that it decodes to 32 bytes. The server now
+  checks it with the web UI off too, and does not start when it is malformed.
+- If you run more than one replica, give every replica the same `ENGRAM_UI_COOKIE_KEY`.
 
 ## v0.7.10 — Recall returns summaries by default
 

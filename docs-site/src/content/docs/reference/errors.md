@@ -153,7 +153,7 @@ off one by one against that file — this table cannot list a code the server do
 | `not_applicable` | The field does not apply given another field's value on this call. | Omit the field entirely rather than sending an empty or default value. |
 | `out_of_range` | A numeric field exceeds its documented maximum. | Resend at or below the maximum named in the detail text — the value is rejected, never clamped. |
 | `response_too_large` | The result the request would produce exceeds what one response can carry — not a rejected input; `field=` is always the fixed pseudo-field `response`. | Retry with a smaller `limit` or `k`, or omit `full`; retrying the identical request fails the same way. See [Response too large](#response-too-large-resource_exhausted-and-exit-10). |
-| `consent_declined` | The user declined or cancelled the consent form that `archive_memory`, `restore_memory`, `delete_memory` or `delete_all` sent. Nothing changed. MCP only. | Report the refusal to the user. Do not retry the call. |
+| `consent_declined` | The user declined or cancelled the consent form that `archive_memory`, `restore_memory`, `delete_memory` or `delete_all` sent. On an older session it also means that the answer expired or no longer matched the records. Nothing changed. MCP only. | Read the detail text. If the user declined or cancelled, report it and do not retry. Otherwise tell the user and ask before you call again. |
 
 `out_of_range` names a NUMERIC argument above its documented ceiling — distinct from
 `too_long` (a length/byte bound on a string or blob) and `too_many` (a collection count

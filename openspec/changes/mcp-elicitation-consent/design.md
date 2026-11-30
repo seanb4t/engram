@@ -47,8 +47,9 @@ its tests run against the fixed behavior.
 ### D1: A consent step in the MCP handler, after a read-only preview in the store
 
 Each of the four handlers first asks the store what the call will change, without writing. If
-nothing changes, the handler calls the core method as today and returns its result. Otherwise it
-runs the consent step. If the step passes, the handler calls the core method unchanged.
+nothing changes, the handler returns the result that the call returns today and does not call the
+write, so a record that arrives after the preview is not changed without a form. Otherwise it runs
+the consent step. If the step passes, the handler calls the core method unchanged.
 
 Today no such preview exists. The owner gate and the already-archived check run inside
 `Store.ArchiveAs` and `Store.RestoreAs` in `internal/store/spine.go`, under the record lock, as
@@ -139,9 +140,9 @@ If all of the following hold, a retry counts as consent:
 Any other retry gets a fresh input request and changes nothing. The spec scenarios list the cases:
 no state, a state for another record, another caller, a changed record set, or an expired state.
 
-If the preview finds nothing left to change, there is no form to repeat. A retry that declines or
-cancels still fails with `consent_declined` and does not call the core method. Any other retry
-calls the core method, which changes nothing.
+A retry that carries a decline or cancel fails with `consent_declined` before the capability
+check, the preview and the state check. A refusal can only prevent a write, so it needs no
+verification.
 
 The id set is bound rather than a count, because one record that leaves and one that arrives keep
 the count. For `delete_all`, the preview therefore reads every id that the caller owns in the
@@ -153,10 +154,13 @@ call would change at that moment, up to ten minutes after the form.
 The expiry check reads the time through an injected clock, so that tests can step it to one
 second before and one second after the ten-minute limit.
 
-On a legacy session, go-sdk calls the handler once more with the answers. If the state expired by
-then, or the record set changed, the handler returns the `consent_declined` refusal instead of a
-fresh input request. A fresh request at that point reaches the client as an empty result without an
-error, which reads as success.
+On a legacy session, go-sdk elicits during the call and runs the handler again, once for each new
+input request. The gate shows at most one form for each call: if the state expired, the record set
+changed or no decision arrived, the handler returns the `consent_declined` refusal. A session is
+legacy when the request `_meta` names no protocol version of 2026-07-28 or later. The version that
+a client asks for in `initialize` does not tell, because go-sdk negotiates it down.
+
+A rejected answer is logged with its reason, never with the state.
 
 The key is an HKDF-SHA256 sub-key with its own info label. The change adds
 `webauth.DeriveKey(cookieKey, label)` next to `DeriveCSRFKey` in `internal/webauth/csrf.go`, and
@@ -179,7 +183,8 @@ default. If a later deployment needs a separate secret, a key can be added then.
 
 A refusal returns the standard rejection envelope with `hint=consent_declined`. The field is the
 tool's target field: `ids` for archive and restore, `id` for `delete_memory`, `scope` for
-`delete_all`. The text says whether the user declined or cancelled. Success output stays the same,
+`delete_all`. The text says whether the user declined or cancelled, or, on a legacy session, why
+the answer did not count. Success output stays the same,
 so no structured output schema changes. The Connect mapping of this code is not needed, because
 Connect never elicits. `reference/errors.md` lists the code as MCP-only.
 
@@ -225,7 +230,8 @@ an agent can miss it. An error is the clearest signal that nothing happened.
 
 ## Migration Plan
 
-No data migration. Deploy as a normal release. To roll back, deploy the previous release. A request
+No data migration. A set `ENGRAM_UI_COOKIE_KEY` is now checked with the web UI off, so a malformed
+value stops startup. Deploy as a normal release. To roll back, deploy the previous release. A request
 state from the new release that reaches an old server is ignored, and the call runs as before.
 
 ## Requirement map
@@ -275,8 +281,10 @@ state from the new release that reaches an old server is ignored, and the call r
 
 - A host that renders the form poorly or accepts it without the user. The gate is only as strong
   as the host, and the skill's consent rule stays as a second gate.
-- A replayed accepted answer inside its ten-minute lifetime. All four tools are idempotent, so the
-  replay repeats an effect that already happened.
+- A replayed accepted answer inside its ten-minute lifetime. It applies again if the same records
+  can change again, for example after an archive and then a restore. Only the client that holds the
+  answer can replay it.
+- The summary on the form is the caller's own record text. `update_memory` changes it with no form.
 - A retry that reaches another replica when `ENGRAM_UI_COOKIE_KEY` is not set. Verification fails
   and the user sees a new form. Nothing mutates.
 - A record of the call that changes in the moment between the last preview and the write. The write

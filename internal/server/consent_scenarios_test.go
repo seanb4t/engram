@@ -31,7 +31,7 @@ const (
 var consentProtocols = []string{protocolCurrent, protocolLegacy}
 
 // consentEnv is one MCP server over a real store, served the way production
-// routes it: stateless for 2026-07-28, stateful for a legacy session. A
+// routes it: stateless for the current protocol, stateful for a legacy one. A
 // request's bearer token is its owner.
 type consentEnv struct {
 	st    *store.Store

@@ -404,8 +404,8 @@ derived from `ENGRAM_UI_COOKIE_KEY`, also when the web UI is off. Without that v
 each process uses its own random key.
 
 If you run more than one replica, set `ENGRAM_UI_COOKIE_KEY` to the same value on every
-replica. Otherwise an answer that reaches another replica is refused, and the user gets a
-new form. The server does not start when the value does not decode to 32 bytes.
+replica. Otherwise a replica rejects an answer to a form that another replica sent. The
+server does not start when the value does not decode to 32 bytes.
 
 ## Logging
 

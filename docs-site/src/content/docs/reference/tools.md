@@ -446,26 +446,27 @@ Only the record owner can update. Returns `"updated"` on success.
 
 `archive_memory`, `restore_memory`, `delete_memory` and `delete_all` ask the user before
 they change anything, if the client declares form elicitation. The server sends one form
-that names what the call changes: each record by `short_id` and summary, or the scope and
-the record count for `delete_all`. The form has no fields. Accepting it is the consent.
+that names what the call changes. It lists each record by `short_id` and summary, up to 20,
+and then says how many more there are. For `delete_all` it names the scope and the record
+count. The form has no fields. Accepting it is the consent.
 
 - If the user accepts, the call runs and returns its usual result.
 - If the user declines or cancels, the call fails with `hint=consent_declined` and
-  changes nothing.
+  changes nothing. This is true even when the answer arrives late.
 - If the call changes nothing, for example every id reads `not_found`, the server sends no
-  form.
+  form and writes nothing.
 - If the client declares no form elicitation, or only URL elicitation, the call runs
   without a form, as before.
 
 An empty `elicitation` capability object declares form elicitation. A headless agent that
 cannot answer a form must not declare form elicitation, or its call waits for an answer.
+The form does not replace asking the user first.
 
 On protocol 2026-07-28 the form arrives as an `input_required` result. On an older session
-it arrives as an `elicitation/create` request during the call. An answer counts for ten
-minutes, and only for the same tool, caller and arguments, and only while the call would
-change the same records. If those records change while the form is open, the server asks
-again, or on an older session fails the call with `hint=consent_declined`. The Connect API and the CLI
-send no form.
+it arrives as an `elicitation/create` request during the call. An accept counts for ten
+minutes, for the same tool, caller and arguments, while the same records are due to change.
+Otherwise the server asks again. On an older session it instead fails the call with
+`hint=consent_declined`. The Connect API and the CLI send no form.
 
 ---
 

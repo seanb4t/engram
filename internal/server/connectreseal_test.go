@@ -16,9 +16,8 @@ import (
 )
 
 // sessionCookieNameForTest mirrors webauth's unexported sessionCookieName
-// ("engram_session"). internal/server cannot import internal/webauth's
-// unexported identifiers (same layering constraint documented atop
-// CSRFCookieName in connectcsrf.go), so the literal is duplicated here purely
+// ("engram_session"), which another package cannot reference, so the literal is
+// duplicated here purely
 // to prove the req.Header()->dummy-request cookie plumbing; its exact value
 // is independently pinned by internal/webauth/handlers.go.
 const sessionCookieNameForTest = "engram_session"

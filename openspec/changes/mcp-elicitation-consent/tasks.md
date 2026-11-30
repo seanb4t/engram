@@ -20,6 +20,7 @@
 - [x] 3.5 Add `TestModelConsentGate`, a rapid state machine against the real store for "Mixed answers over many calls" (design, Test kinds). The model holds live, archived, superseded, expired, scheduled and deleted states, and checks each record by id with `get_memory`. Run it with Qdrant up. Verify with `go test ./internal/server -run TestModelConsentGate -v`. Covers: No sequence of calls mutates without consent
 - [x] 3.6 Update the four tool descriptions: if the client supports elicitation, the server asks the user. Run the generator twice. Verify with `task surfaces:gen && git diff --exit-code`. Covers: none
 - [x] 3.7 Bind the sorted ids that the preview says the call changes into the request state (design D4), with `PreviewDeleteAll` returning ids. A changed set gets a fresh form, or `consent_declined` on a legacy session, and a refusal with nothing left to change stays a refusal. Verify with `go test ./internal/server -run 'TestConsent|TestModelConsentGate|TestPropertyConsentRequestState' -v`. Covers: A changed record set voids the answer; No sequence of calls mutates without consent
+- [x] 3.8 Close the suite review gaps (design D1, D4): a call that changes nothing never reaches a write, a decline or cancel is always a refusal, and a legacy session is told apart by the request `_meta`. Verify with `go test ./internal/server -run 'TestConsent' -v`. Covers: A declined or cancelled form changes nothing; A call that changes nothing shows no form; Consent works on both protocol generations
 
 ## 4. Guidance and documentation
 

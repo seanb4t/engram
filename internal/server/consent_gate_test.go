@@ -175,7 +175,7 @@ func TestConsentReadFailureWritesNothing(t *testing.T) {
 
 // A refusal stops the call whatever else changed since the form.
 func TestConsentRefusalIsAlwaysHonored(t *testing.T) {
-	t.Run("retry without the capability", func(t *testing.T) {
+	t.Run("Decline from a retry without the capability", func(t *testing.T) {
 		e := newConsentEnv(t)
 		m := e.seed(t, seedOpts{owner: "alice"})
 		first := e.connect(t, protocolCurrent, "alice", manualRoundTrips).tool(t, "delete_memory", map[string]any{"id": m.ID})
@@ -187,15 +187,15 @@ func TestConsentRefusalIsAlwaysHonored(t *testing.T) {
 	})
 
 	for name, spoil := range map[string]func(t *testing.T, e *consentEnv){
-		"after expiry":          func(_ *testing.T, e *consentEnv) { e.advance(consentStateTTL + time.Second) },
-		"after the set changed": func(t *testing.T, e *consentEnv) { e.seed(t, seedOpts{owner: "alice"}) },
-		"after nothing remained": func(t *testing.T, e *consentEnv) {
+		"Cancel after the form expired": func(_ *testing.T, e *consentEnv) { e.advance(consentStateTTL + time.Second) },
+		"cancel after the set changed":  func(t *testing.T, e *consentEnv) { e.seed(t, seedOpts{owner: "alice"}) },
+		"cancel after nothing remained": func(t *testing.T, e *consentEnv) {
 			if err := e.st.DeleteAll(context.Background(), e.scope, store.Authenticated("alice")); err != nil {
 				t.Fatalf("delete: %v", err)
 			}
 		},
 	} {
-		t.Run("delete_all "+name, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			e := newConsentEnv(t)
 			e.seed(t, seedOpts{owner: "alice"})
 			c := e.connect(t, protocolCurrent, "alice", manualRoundTrips)
@@ -225,7 +225,11 @@ func TestConsentRefusalIsAlwaysHonored(t *testing.T) {
 
 // go-sdk treats every session that went through initialize as legacy, even one
 // that asked for 2026-07-28: it must get a refusal, not a second form.
-func TestConsentLegacyInitializeAskingCurrentVersion(t *testing.T) {
+func TestConsentLegacyInitialize(t *testing.T) {
+	t.Run("Legacy initialize that asks for the current version", legacyInitializeAskingCurrentVersion)
+}
+
+func legacyInitializeAskingCurrentVersion(t *testing.T) {
 	e := newConsentEnv(t)
 	named := e.seed(t, seedOpts{owner: "alice"})
 	later := e.seed(t, seedOpts{owner: "alice", archived: true})

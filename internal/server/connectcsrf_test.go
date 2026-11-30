@@ -25,9 +25,8 @@ import (
 )
 
 // csrfTestKey stands in for the HKDF-derived k_csrf in these tests.
-// internal/server cannot import internal/webauth (that would make a
-// production package in this layer depend on a package one layer up), so the
-// HMAC-over-Owner verify construction is replicated inline here — the exact
+// The HMAC-over-Owner verify construction is replicated inline here, so these
+// tests do not depend on webauth's implementation of it — the exact
 // same shape as (*webauth.CSRFSigner).Verify, whose behavior is independently
 // pinned by internal/webauth/csrf_test.go (plan 01).
 var csrfTestKey = []byte("csrf-interceptor-fixed-test-key")
