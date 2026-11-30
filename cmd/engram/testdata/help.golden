@@ -45,8 +45,8 @@ Available Commands:
   version             Print the engram version
 
 Flags:
-  -h, --help      help for engram
-  -v, --version   version for engram
+  -h, --help[=true|false]      help for engram
+  -v, --version[=true|false]   version for engram
 
 Use "engram [command] --help" for more information about a command.
 ```
@@ -60,12 +60,12 @@ Usage:
   engram archive <id>... [flags]
 
 Flags:
-  -h, --help                help for archive
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for archive
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram backfill-short-ids
@@ -77,10 +77,10 @@ Usage:
   engram backfill-short-ids [flags]
 
 Flags:
-      --apply              a mutating operator command previews by default and mutates only when apply is set
-  -h, --help               help for backfill-short-ids
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --timeout duration   max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
+      --apply[=true|false]   a mutating operator command previews by default and mutates only when apply is set
+  -h, --help[=true|false]    help for backfill-short-ids
+      --output string        output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration     max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram catalog
@@ -92,7 +92,7 @@ Usage:
   engram catalog [flags]
 
 Flags:
-  -h, --help   help for catalog
+  -h, --help[=true|false]   help for catalog
 ```
 
 ## engram delete
@@ -104,13 +104,13 @@ Usage:
   engram delete <id> [flags]
 
 Flags:
-      --apply               a mutating operator command previews by default and mutates only when apply is set
-  -h, --help                help for delete
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --apply[=true|false]      a mutating operator command previews by default and mutates only when apply is set
+  -h, --help[=true|false]       help for delete
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram get
@@ -122,12 +122,12 @@ Usage:
   engram get <id> [flags]
 
 Flags:
-  -h, --help                help for get
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for get
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram list
@@ -139,27 +139,27 @@ Usage:
   engram list [flags]
 
 Flags:
-      --categories strings      category filter (empty = all categories)
-      --created-after string    RFC3339 inclusive lower bound on created_at
-      --created-before string   RFC3339 exclusive upper bound on created_at
-      --cross-spine             span every scope you can read; mutually exclusive with --scope
-      --cursor-mode             opt into cursor paging on the first (tokenless) page; cursor_mode, offset, and page_token are mutually exclusive
-      --full                    return full content instead of summaries
-  -h, --help                    help for list
-      --include-archived        include archived records, which are hidden by default
-      --include-scheduled       include records outside their validity window (not-yet-active AND already-expired), which are hidden by default
-      --include-superseded      include superseded records, which are hidden by default
-      --insecure                skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --limit uint              max results per page; 0 resolves to the maximum, 1000; a larger value is rejected
-      --offset uint             offset-for-UI paging; cursor_mode, offset, and page_token are mutually exclusive
-      --output string           output format: "json" or "text" (default: detect from stdout)
-      --page-token string       opaque cursor from a previous response's next_page_token; cursor_mode, offset, and page_token are mutually exclusive
-      --scope string            scope is required unless cross_spine is true; omit and pass --cross-spine to span every scope you can read; mutually exclusive with --cross-spine
-      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
-      --tags strings            tag filter (records must carry ALL listed tags)
-      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
-      --visibility string       visibility filter: "" (all), "private", or "shared"
+      --categories strings                category filter (empty = all categories)
+      --created-after string              RFC3339 inclusive lower bound on created_at
+      --created-before string             RFC3339 exclusive upper bound on created_at
+      --cross-spine[=true|false]          span every scope you can read; mutually exclusive with --scope
+      --cursor-mode[=true|false]          opt into cursor paging on the first (tokenless) page; cursor_mode, offset, and page_token are mutually exclusive
+      --full[=true|false]                 return full content instead of summaries
+  -h, --help[=true|false]                 help for list
+      --include-archived[=true|false]     include archived records, which are hidden by default
+      --include-scheduled[=true|false]    include records outside their validity window (not-yet-active AND already-expired), which are hidden by default
+      --include-superseded[=true|false]   include superseded records, which are hidden by default
+      --insecure[=true|false]             skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --limit uint                        max results per page; 0 resolves to the maximum, 1000; a larger value is rejected
+      --offset uint                       offset-for-UI paging; cursor_mode, offset, and page_token are mutually exclusive
+      --output string                     output format: "json" or "text" (default: detect from stdout)
+      --page-token string                 opaque cursor from a previous response's next_page_token; cursor_mode, offset, and page_token are mutually exclusive
+      --scope string                      scope is required unless cross_spine is true; omit and pass --cross-spine to span every scope you can read; mutually exclusive with --cross-spine
+      --server string                     engram server base URL (default: ENGRAM_SERVER_URL)
+      --tags strings                      tag filter (records must carry ALL listed tags)
+      --timeout string                    per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string                 path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --visibility string                 visibility filter: "" (all), "private", or "shared"
 ```
 
 ## engram login
@@ -182,10 +182,10 @@ Usage:
   engram login [flags]
 
 Flags:
-      --client-id string   pre-registered OAuth client ID, for an issuer without dynamic client registration (default: ENGRAM_CLIENT_ID)
-  -h, --help               help for login
-      --insecure           skip TLS certificate verification for the engram server only, never for the issuer (always warns on stderr; no environment fallback)
-      --server string      engram server base URL to log in to (default: ENGRAM_SERVER_URL)
+      --client-id string        pre-registered OAuth client ID, for an issuer without dynamic client registration (default: ENGRAM_CLIENT_ID)
+  -h, --help[=true|false]       help for login
+      --insecure[=true|false]   skip TLS certificate verification for the engram server only, never for the issuer (always warns on stderr; no environment fallback)
+      --server string           engram server base URL to log in to (default: ENGRAM_SERVER_URL)
 ```
 
 ## engram logout
@@ -202,8 +202,8 @@ Usage:
   engram logout [flags]
 
 Flags:
-  -h, --help            help for logout
-      --server string   engram server base URL to log out of (default: ENGRAM_SERVER_URL, else the default server)
+  -h, --help[=true|false]   help for logout
+      --server string       engram server base URL to log out of (default: ENGRAM_SERVER_URL, else the default server)
 ```
 
 ## engram migrate
@@ -220,10 +220,10 @@ Available Commands:
   status      Report a server-side schema-version distribution histogram
 
 Flags:
-      --apply              a mutating operator command previews by default and mutates only when apply is set
-  -h, --help               help for migrate
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --timeout duration   max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
+      --apply[=true|false]   a mutating operator command previews by default and mutates only when apply is set
+  -h, --help[=true|false]    help for migrate
+      --output string        output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration     max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
 
 Use "engram migrate [command] --help" for more information about a command.
 ```
@@ -237,11 +237,11 @@ Usage:
   engram migrate revert --to <v> [flags]
 
 Flags:
-      --apply              a mutating operator command previews by default and mutates only when apply is set
-  -h, --help               help for revert
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --timeout duration   max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
-      --to int             target schema version to revert down to (required)
+      --apply[=true|false]   a mutating operator command previews by default and mutates only when apply is set
+  -h, --help[=true|false]    help for revert
+      --output string        output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration     max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
+      --to int               target schema version to revert down to (required)
 ```
 
 ## engram migrate status
@@ -253,9 +253,9 @@ Usage:
   engram migrate status [flags]
 
 Flags:
-  -h, --help               help for status
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --timeout duration   max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
+  -h, --help[=true|false]   help for status
+      --output string       output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration    max wall-clock (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram migrate-remap-owner
@@ -267,14 +267,14 @@ Usage:
   engram migrate-remap-owner [flags]
 
 Flags:
-      --apply              a mutating operator command previews by default and mutates only when apply is set
-      --from string        current owner value to remap (a sub or email); mutually exclusive with --from-missing/--from-anon
-      --from-anon          remap the explicit anonymous bucket (owner=="")
-      --from-missing       remap owner-less (pre-isolation) records
-  -h, --help               help for migrate-remap-owner
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --timeout duration   max wall-clock (must be > 0); also cancellable via Ctrl-C (default 5m0s)
-      --to string          new owner value to stamp (required)
+      --apply[=true|false]          a mutating operator command previews by default and mutates only when apply is set
+      --from string                 current owner value to remap (a sub or email); mutually exclusive with --from-missing/--from-anon
+      --from-anon[=true|false]      remap the explicit anonymous bucket (owner=="")
+      --from-missing[=true|false]   remap owner-less (pre-isolation) records
+  -h, --help[=true|false]           help for migrate-remap-owner
+      --output string               output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration            max wall-clock (must be > 0); also cancellable via Ctrl-C (default 5m0s)
+      --to string                   new owner value to stamp (required)
 ```
 
 ## engram migrate-set-owner
@@ -286,10 +286,10 @@ Usage:
   engram migrate-set-owner [flags]
 
 Flags:
-  -h, --help               help for migrate-set-owner
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --owner string       OIDC sub to stamp onto owner-less records (required, non-empty)
-      --timeout duration   max wall-clock for the backfill (must be > 0); also cancellable via Ctrl-C (default 5m0s)
+  -h, --help[=true|false]   help for migrate-set-owner
+      --output string       output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --owner string        OIDC sub to stamp onto owner-less records (required, non-empty)
+      --timeout duration    max wall-clock for the backfill (must be > 0); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram migration-status
@@ -301,12 +301,12 @@ Usage:
   engram migration-status [flags]
 
 Flags:
-  -h, --help                help for migration-status
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for migration-status
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram prime
@@ -318,13 +318,13 @@ Usage:
   engram prime [flags]
 
 Flags:
-  -h, --help                help for prime
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "text" or "json"; text whether or not stdout is a terminal (default "text")
-      --scope string        memory scope to read, used exactly as given with no workspace overlay (default: ENGRAM_SCOPE, then the scope derived from local git)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      deadline for the whole command: git probes, the credential and every request together (must be > 0, e.g. 3s, 30s; a value of 0 is rejected) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for prime
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "text" or "json"; text whether or not stdout is a terminal (default "text")
+      --scope string            memory scope to read, used exactly as given with no workspace overlay (default: ENGRAM_SCOPE, then the scope derived from local git)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          deadline for the whole command: git probes, the credential and every request together (must be > 0, e.g. 3s, 30s; a value of 0 is rejected) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram prune-expired
@@ -336,8 +336,8 @@ Usage:
   engram prune-expired [flags]
 
 Flags:
-      --apply                 a mutating operator command previews by default and mutates only when apply is set
-  -h, --help                  help for prune-expired
+      --apply[=true|false]    a mutating operator command previews by default and mutates only when apply is set
+  -h, --help[=true|false]     help for prune-expired
       --older-than duration   grace period: only prune records whose not_after lapsed at least this long ago (0 = any past not_after)
       --output string         output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
       --timeout duration      max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 5m0s)
@@ -352,13 +352,13 @@ Usage:
   engram reindex [flags]
 
 Flags:
-      --dry-run            scan and count without creating the target or writing
-  -h, --help               help for reindex
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --resume             skip points already present in the target with identical content (cheap restart of an interrupted reindex)
-      --source string      source collection to read from (default: ENGRAM_QDRANT_COLLECTION)
-      --target string      target collection to create and populate (required)
-      --timeout duration   max wall-clock for the reindex; 0 means no deadline (Ctrl-C or SIGTERM aborts either way) (default 30m0s)
+      --dry-run[=true|false]   scan and count without creating the target or writing
+  -h, --help[=true|false]      help for reindex
+      --output string          output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --resume[=true|false]    skip points already present in the target with identical content (cheap restart of an interrupted reindex)
+      --source string          source collection to read from (default: ENGRAM_QDRANT_COLLECTION)
+      --target string          target collection to create and populate (required)
+      --timeout duration       max wall-clock for the reindex; 0 means no deadline (Ctrl-C or SIGTERM aborts either way) (default 30m0s)
 ```
 
 ## engram related
@@ -370,14 +370,14 @@ Usage:
   engram related <id> [flags]
 
 Flags:
-      --full                return full content for the anchor and every related record instead of summaries
-  -h, --help                help for related
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --k uint              max vector neighbours; 0 resolves to the default, 8; a value above the maximum, 1000, is rejected
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --full[=true|false]       return full content for the anchor and every related record instead of summaries
+  -h, --help[=true|false]       help for related
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --k uint                  max vector neighbours; 0 resolves to the default, 8; a value above the maximum, 1000, is rejected
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram restore
@@ -389,12 +389,12 @@ Usage:
   engram restore <id>... [flags]
 
 Flags:
-  -h, --help                help for restore
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for restore
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram rules
@@ -406,15 +406,15 @@ Usage:
   engram rules [flags]
 
 Flags:
-      --full                return full rule content instead of the compact index shape
-  -h, --help                help for rules
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --scope strings       rule scope (rule:repo:<repo> or rule:project:<project>); repeatable; omit to read every rule scope you can read in one call
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --tag strings         tag filter (rules must carry ALL listed tags); repeatable
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --full[=true|false]       return full rule content instead of the compact index shape
+  -h, --help[=true|false]       help for rules
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --scope strings           rule scope (rule:repo:<repo> or rule:project:<project>); repeatable; omit to read every rule scope you can read in one call
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --tag strings             tag filter (rules must carry ALL listed tags); repeatable
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram schedule
@@ -429,9 +429,9 @@ Flags:
       --base-dir string          base directory
       --category string          category: one of decision, preference, convention, gotcha; discovery is not schedulable; use store_discovery
       --content string           memory content (required)
-  -h, --help                     help for schedule
+  -h, --help[=true|false]        help for schedule
       --idempotency-key string   owner-scoped replay-safety key: a repeat with the same key and identical content returns the original record; omit for a fresh record every time
-      --insecure                 skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --insecure[=true|false]    skip TLS certificate verification (always warns on stderr; no environment fallback)
       --not-after string         RFC3339 instant at which the record drops out of recall (expiry); not_before must be strictly before not_after
       --not-before string        RFC3339 instant before which the record is hidden from recall (deferred reveal); schedule_memory requires not_before and/or not_after (use store_memory for unscheduled records)
       --output string            output format: "json" or "text" (default: detect from stdout)
@@ -456,19 +456,19 @@ Usage:
   engram scheduled [flags]
 
 Flags:
-      --created-after string    RFC3339 inclusive lower bound on created_at
-      --created-before string   RFC3339 exclusive upper bound on created_at
-      --cross-spine             span every scope you can read (still only your own records); mutually exclusive with --scope
-      --cursor string           opaque cursor from a previous response's next_page_token
-  -h, --help                    help for scheduled
-      --insecure                skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --limit uint              max results per page; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected
-      --output string           output format: "json" or "text" (default: detect from stdout)
-      --scope string            scope is required unless cross_spine is true; omit and pass --cross-spine to span every scope you can read; mutually exclusive with --cross-spine
-      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
-      --state string            which windowed records: "scheduled" (default: not yet active), "expired", or "all"
-      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --created-after string       RFC3339 inclusive lower bound on created_at
+      --created-before string      RFC3339 exclusive upper bound on created_at
+      --cross-spine[=true|false]   span every scope you can read (still only your own records); mutually exclusive with --scope
+      --cursor string              opaque cursor from a previous response's next_page_token
+  -h, --help[=true|false]          help for scheduled
+      --insecure[=true|false]      skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --limit uint                 max results per page; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected
+      --output string              output format: "json" or "text" (default: detect from stdout)
+      --scope string               scope is required unless cross_spine is true; omit and pass --cross-spine to span every scope you can read; mutually exclusive with --cross-spine
+      --server string              engram server base URL (default: ENGRAM_SERVER_URL)
+      --state string               which windowed records: "scheduled" (default: not yet active), "expired", or "all"
+      --timeout string             per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string          path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram search
@@ -480,24 +480,24 @@ Usage:
   engram search [flags]
 
 Flags:
-      --categories strings      category filter (ANY listed category)
-      --created-after string    RFC3339 inclusive lower bound on created_at
-      --created-before string   RFC3339 exclusive upper bound on created_at
-      --cross-spine             span every scope you can read; mutually exclusive with --scope
-      --full                    return full content instead of summaries
-  -h, --help                    help for search
-      --include-archived        include archived records, which are hidden by default
-      --include-scheduled       include records outside their validity window (not-yet-active AND already-expired), which are hidden by default
-      --include-superseded      include superseded records, which are hidden by default
-      --insecure                skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --k uint                  max results; 0 resolves to this command's default, 20; a value above the maximum, 1000, is rejected
-      --output string           output format: "json" or "text" (default: detect from stdout)
-      --query string            search query (required)
-      --scope string            scope is required unless cross_spine is true; mutually exclusive with --cross-spine
-      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
-      --tags strings            tag filter (records must carry ALL listed tags)
-      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --categories strings                category filter (ANY listed category)
+      --created-after string              RFC3339 inclusive lower bound on created_at
+      --created-before string             RFC3339 exclusive upper bound on created_at
+      --cross-spine[=true|false]          span every scope you can read; mutually exclusive with --scope
+      --full[=true|false]                 return full content instead of summaries
+  -h, --help[=true|false]                 help for search
+      --include-archived[=true|false]     include archived records, which are hidden by default
+      --include-scheduled[=true|false]    include records outside their validity window (not-yet-active AND already-expired), which are hidden by default
+      --include-superseded[=true|false]   include superseded records, which are hidden by default
+      --insecure[=true|false]             skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --k uint                            max results; 0 resolves to this command's default, 20; a value above the maximum, 1000, is rejected
+      --output string                     output format: "json" or "text" (default: detect from stdout)
+      --query string                      search query (required)
+      --scope string                      scope is required unless cross_spine is true; mutually exclusive with --cross-spine
+      --server string                     engram server base URL (default: ENGRAM_SERVER_URL)
+      --tags strings                      tag filter (records must carry ALL listed tags)
+      --timeout string                    per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string                 path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram search-discovery
@@ -509,15 +509,15 @@ Usage:
   engram search-discovery [flags]
 
 Flags:
-  -h, --help                help for search-discovery
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --k uint              max results; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --query string        search query (required)
-      --scope string        discovery scope (discovery:repo:<repo>); omit to span every discovery scope you can read
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for search-discovery
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --k uint                  max results; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --query string            search query (required)
+      --scope string            discovery scope (discovery:repo:<repo>); omit to span every discovery scope you can read
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram serve
@@ -530,7 +530,7 @@ Usage:
 
 Flags:
       --connect-headless string         mount the ConnectRPC lane on a headless deployment (default off; requires at least one configured auth lane) (default "false")
-  -h, --help                            help for serve
+  -h, --help[=true|false]               help for serve
       --listen-addr string              listen address (default ":8080")
       --mcp-listen-addr string          second listen address serving only the MCP transport and discovery (optional)
       --mcp-path string                 path for the MCP transport (empty=/mcp; '/'=legacy root catch-all)
@@ -555,14 +555,14 @@ Usage:
   engram set-visibility <id> [flags]
 
 Flags:
-  -h, --help                help for set-visibility
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --private             make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --shared              make the record readable by every authenticated caller; mutually exclusive with --private
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for set-visibility
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --private[=true|false]    make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram setup
@@ -672,12 +672,12 @@ Examples:
   engram setup --url https://engram.example.com/mcp --auth oauth --callback-port 8765 --runtime claude-code
 
 Flags:
-      --apply                  a mutating operator command previews by default and mutates only when apply is set
+      --apply[=true|false]     a mutating operator command previews by default and mutates only when apply is set
       --auth string            auth mode: "oauth", "oauth-client", "bearer", or "none" (default: ENGRAM_AUTH) (default "oauth")
       --callback-port string   fixed OAuth callback port (1-65535) for the redirect URI the runtime registers; valid with --auth oauth or oauth-client only; claude-code passes it as claude mcp add --callback-port, codex and opencode report a failed row (default: ENGRAM_CALLBACK_PORT)
       --client-id string       non-secret OAuth client ID; required for --auth oauth-client; other auth modes reject this flag
       --header strings         additional HTTP header as NAME=ENVVAR, where ENVVAR names the environment variable the runtime resolves itself at connect time — never a value; repeatable or comma-separated; valid with every --auth mode; codex has no custom-header flag and reports a failed row (default: ENGRAM_HEADERS) (default )
-  -h, --help                   help for setup
+  -h, --help[=true|false]      help for setup
       --output string          output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
       --runtime strings        runtimes to target, comma-separated or repeated (default: every detected runtime); valid values: claude-code, codex, opencode, generic (default: ENGRAM_RUNTIME) (default )
       --token-file string      path naming the bearer credential's provenance for the portable configuration (--runtime generic) — carries only the PATH, never the secret itself; has no effect for a natively-registered runtime (claude-code, codex, opencode), which resolves the credential itself from its own environment at connect time
@@ -701,7 +701,7 @@ Available Commands:
   verify      Classify every stored citation as valid, moved, broken, or unverifiable
 
 Flags:
-  -h, --help   help for spine-review
+  -h, --help[=true|false]   help for spine-review
 
 Use "engram spine-review [command] --help" for more information about a command.
 ```
@@ -715,10 +715,10 @@ Usage:
   engram spine-review archive [flags]
 
 Flags:
-  -h, --help               help for archive
-      --id strings         id (or short_id) of a record to archive; may be repeated
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --timeout duration   max wall-clock for the run (0 disables); also cancellable via Ctrl-C (default 5m0s)
+  -h, --help[=true|false]   help for archive
+      --id strings          id (or short_id) of a record to archive; may be repeated
+      --output string       output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration    max wall-clock for the run (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram spine-review consolidate
@@ -743,10 +743,10 @@ Usage:
   engram spine-review consolidate [flags]
 
 Flags:
-      --all-scopes                 span every scope (required if --scope is omitted); mutually exclusive with --scope; a candidate pair may then cross scopes, and each row names both; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
-  -h, --help                       help for consolidate
+      --all-scopes[=true|false]    span every scope (required if --scope is omitted); mutually exclusive with --scope; a candidate pair may then cross scopes, and each row names both; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
+  -h, --help[=true|false]          help for consolidate
       --min-score string           minimum cosine score a pair must carry to be reported; absent (the default) means NO filter at all — including pairs with a negative score
-      --no-verdicts                skip the advisory verdict pass even when ENGRAM_DECISIONS_PROVIDER is set — no record content is sent and no verdict objects appear (see --verdict-threshold)
+      --no-verdicts[=true|false]   skip the advisory verdict pass even when ENGRAM_DECISIONS_PROVIDER is set — no record content is sent and no verdict objects appear (see --verdict-threshold)
       --output string              output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
       --scope string               only consider records in this scope
       --timeout duration           max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 5m0s)
@@ -763,16 +763,16 @@ Usage:
   engram spine-review purge [flags]
 
 Flags:
-      --all-scopes            span every scope; mutually exclusive with --scope
-      --apply                 a mutating operator command previews by default and mutates only when apply is set
-      --category string       free-form filter: only this category; the free-form filter path requires an explicit --scope or --all-scopes: category or tags always engage it, and older-than engages it when no class is selected
-      --class strings         structural eligibility class (repeatable): superseded, expired, archived
-  -h, --help                  help for purge
-      --older-than duration   grace/retention window override for the selected class(es) (0 = each class's own default: immediate for superseded/expired, 90 days for archived); with NO class selected, a free-form created-more-than-this-long-ago filter -- the free-form filter path requires an explicit --scope or --all-scopes: category or tags always engage it, and older-than engages it when no class is selected
-      --output string         output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --scope string          restrict the derivation to one scope
-      --tags strings          free-form filter: records must carry ALL listed tags (repeatable); the free-form filter path requires an explicit --scope or --all-scopes: category or tags always engage it, and older-than engages it when no class is selected
-      --timeout duration      max wall-clock for the run (0 disables); also cancellable via Ctrl-C (default 5m0s)
+      --all-scopes[=true|false]   span every scope; mutually exclusive with --scope
+      --apply[=true|false]        a mutating operator command previews by default and mutates only when apply is set
+      --category string           free-form filter: only this category; the free-form filter path requires an explicit --scope or --all-scopes: category or tags always engage it, and older-than engages it when no class is selected
+      --class strings             structural eligibility class (repeatable): superseded, expired, archived
+  -h, --help[=true|false]         help for purge
+      --older-than duration       grace/retention window override for the selected class(es) (0 = each class's own default: immediate for superseded/expired, 90 days for archived); with NO class selected, a free-form created-more-than-this-long-ago filter -- the free-form filter path requires an explicit --scope or --all-scopes: category or tags always engage it, and older-than engages it when no class is selected
+      --output string             output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --scope string              restrict the derivation to one scope
+      --tags strings              free-form filter: records must carry ALL listed tags (repeatable); the free-form filter path requires an explicit --scope or --all-scopes: category or tags always engage it, and older-than engages it when no class is selected
+      --timeout duration          max wall-clock for the run (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram spine-review restore
@@ -784,10 +784,10 @@ Usage:
   engram spine-review restore [flags]
 
 Flags:
-  -h, --help               help for restore
-      --id strings         id (or short_id) of a previously-archived record to restore; may be repeated
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --timeout duration   max wall-clock for the run (0 disables); also cancellable via Ctrl-C (default 5m0s)
+  -h, --help[=true|false]   help for restore
+      --id strings          id (or short_id) of a previously-archived record to restore; may be repeated
+      --output string       output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration    max wall-clock for the run (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram spine-review scan
@@ -799,11 +799,11 @@ Usage:
   engram spine-review scan [flags]
 
 Flags:
-      --all-scopes         sweep every scope (required if --scope is omitted); mutually exclusive with --scope; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
-  -h, --help               help for scan
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --scope string       only scan records in this scope
-      --timeout duration   max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 5m0s)
+      --all-scopes[=true|false]   sweep every scope (required if --scope is omitted); mutually exclusive with --scope; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
+  -h, --help[=true|false]         help for scan
+      --output string             output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --scope string              only scan records in this scope
+      --timeout duration          max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram spine-review verify
@@ -815,12 +815,12 @@ Usage:
   engram spine-review verify [flags]
 
 Flags:
-      --all-scopes         sweep every scope (required if --scope is omitted); mutually exclusive with --scope; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
-      --fail-on string     fail-on accepts broken, moved, unverifiable, or any; omitted, verify exits 0 regardless of findings
-  -h, --help               help for verify
-      --output string      output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --scope string       only verify citations from records in this scope
-      --timeout duration   max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 5m0s)
+      --all-scopes[=true|false]   sweep every scope (required if --scope is omitted); mutually exclusive with --scope; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
+      --fail-on string            fail-on accepts broken, moved, unverifiable, or any; omitted, verify exits 0 regardless of findings
+  -h, --help[=true|false]         help for verify
+      --output string             output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --scope string              only verify citations from records in this scope
+      --timeout duration          max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram store
@@ -832,22 +832,22 @@ Usage:
   engram store [flags]
 
 Flags:
-      --base-dir string     base directory
-      --category string     category: one of decision, preference, convention, gotcha
-      --content string      memory content (required)
-  -h, --help                help for store
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --repo string         repo identifier
-      --scope string        memory scope (required)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --source string       source of the memory
-      --summary string      client-authored summary
-      --tags strings        tags to attach to the memory
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
-      --workspace string    workspace identifier
-      --worktree string     worktree identifier
+      --base-dir string         base directory
+      --category string         category: one of decision, preference, convention, gotcha
+      --content string          memory content (required)
+  -h, --help[=true|false]       help for store
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --repo string             repo identifier
+      --scope string            memory scope (required)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --source string           source of the memory
+      --summary string          client-authored summary
+      --tags strings            tags to attach to the memory
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --workspace string        workspace identifier
+      --worktree string         worktree identifier
 ```
 
 ## engram store-discovery
@@ -859,19 +859,19 @@ Usage:
   engram store-discovery [flags]
 
 Flags:
-      --citation strings    citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable; at least one is required
-      --content string      discovery content (required)
-  -h, --help                help for store-discovery
-      --id string           id (full UUID or short id) of an existing discovery to replace in place; omit to create
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --kind string         discovery kind: "map" or "fact" (required)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --scope string        discovery scope (discovery:repo:<repo>) (required)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --summary string      client-authored summary
-      --tags strings        tags to attach to the discovery
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --citation strings        citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable; at least one is required
+      --content string          discovery content (required)
+  -h, --help[=true|false]       help for store-discovery
+      --id string               id (full UUID or short id) of an existing discovery to replace in place; omit to create
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --kind string             discovery kind: "map" or "fact" (required)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --scope string            discovery scope (discovery:repo:<repo>) (required)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --summary string          client-authored summary
+      --tags strings            tags to attach to the discovery
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram store-rule
@@ -883,17 +883,17 @@ Usage:
   engram store-rule [flags]
 
 Flags:
-      --content string      the full rule text, max 8 KiB (required)
-  -h, --help                help for store-rule
-      --id string           id (full UUID or short id) of an existing rule to replace in place, preserving its short id; omit to create
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --scope string        rule scope: rule:repo:<repo> or rule:project:<project> (required)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --summary string      one-line index entry: a single physical line, max 256 bytes (required)
-      --tags strings        concern-area labels, e.g. vcs, deploy, authz
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --content string          the full rule text, max 8 KiB (required)
+  -h, --help[=true|false]       help for store-rule
+      --id string               id (full UUID or short id) of an existing rule to replace in place, preserving its short id; omit to create
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --scope string            rule scope: rule:repo:<repo> or rule:project:<project> (required)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --summary string          one-line index entry: a single physical line, max 256 bytes (required)
+      --tags strings            concern-area labels, e.g. vcs, deploy, authz
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram summarize-missing
@@ -905,14 +905,14 @@ Usage:
   engram summarize-missing [flags]
 
 Flags:
-      --all-scopes            sweep every scope (required if --scope is omitted); mutually exclusive with --scope; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
-      --dry-run               count eligible records without writing
-  -h, --help                  help for summarize-missing
-      --limit int             max records to scan (0 = no cap)
-      --older-than duration   only records created at least this long ago (0 = any age)
-      --output string         output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
-      --scope string          only summarize records in this scope
-      --timeout duration      max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 30m0s)
+      --all-scopes[=true|false]   sweep every scope (required if --scope is omitted); mutually exclusive with --scope; a sweep requires an explicit --scope or --all-scopes: name one scope, or opt into every scope
+      --dry-run[=true|false]      count eligible records without writing
+  -h, --help[=true|false]         help for summarize-missing
+      --limit int                 max records to scan (0 = no cap)
+      --older-than duration       only records created at least this long ago (0 = any age)
+      --output string             output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --scope string              only summarize records in this scope
+      --timeout duration          max wall-clock for the sweep (0 disables); also cancellable via Ctrl-C (default 30m0s)
 ```
 
 ## engram supersede
@@ -924,26 +924,26 @@ Usage:
   engram supersede [flags]
 
 Flags:
-      --base-dir string          base directory
-      --category string          category: one of decision, preference, convention, gotcha
-      --citation strings         citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable
-      --content string           memory content (required)
-  -h, --help                     help for supersede
-      --idempotency-key string   owner-scoped replay-safety key over content and the target set: a repeat with the same key replays instead of duplicating; never generated for you
-      --insecure                 skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string            output format: "json" or "text" (default: detect from stdout)
-      --repo string              repo identifier
-      --scope string             memory scope (required)
-      --server string            engram server base URL (default: ENGRAM_SERVER_URL)
-      --source string            source of the memory
-      --summary string           client-authored summary
-      --supersedes strings       id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required)
-      --tags strings             tags to attach to the memory
-      --timeout string           per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string        path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
-      --validate-only            run the full preflight (ownership, single live head, rule and ambiguity checks) and name the resolved targets without writing anything
-      --workspace string         workspace identifier
-      --worktree string          worktree identifier
+      --base-dir string              base directory
+      --category string              category: one of decision, preference, convention, gotcha
+      --citation strings             citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable
+      --content string               memory content (required)
+  -h, --help[=true|false]            help for supersede
+      --idempotency-key string       owner-scoped replay-safety key over content and the target set: a repeat with the same key replays instead of duplicating; never generated for you
+      --insecure[=true|false]        skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string                output format: "json" or "text" (default: detect from stdout)
+      --repo string                  repo identifier
+      --scope string                 memory scope (required)
+      --server string                engram server base URL (default: ENGRAM_SERVER_URL)
+      --source string                source of the memory
+      --summary string               client-authored summary
+      --supersedes strings           id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required)
+      --tags strings                 tags to attach to the memory
+      --timeout string               per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string            path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --validate-only[=true|false]   run the full preflight (ownership, single live head, rule and ambiguity checks) and name the resolved targets without writing anything
+      --workspace string             workspace identifier
+      --worktree string              worktree identifier
 ```
 
 ## engram tags
@@ -955,14 +955,14 @@ Usage:
   engram tags [flags]
 
 Flags:
-  -h, --help                help for tags
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --limit uint          max tags; 0 resolves to the default, 100; a value above the maximum, 1000, is rejected
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --scope string        scope to count tags in; omit to span every scope you can read
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for tags
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --limit uint              max tags; 0 resolves to the default, 100; a value above the maximum, 1000, is rejected
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --scope string            scope to count tags in; omit to span every scope you can read
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram tui
@@ -974,13 +974,13 @@ Usage:
   engram tui [flags]
 
 Flags:
-  -h, --help                help for tui
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --mouse               turn on mouse support: click to select, wheel to scroll (default: ENGRAM_TUI_MOUSE, then the choice saved in the console, then off)
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --theme string        console theme: engram, terminal, catppuccin, tokyo-night (default: ENGRAM_TUI_THEME, then the theme chosen in the console, then engram)
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+  -h, --help[=true|false]       help for tui
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --mouse[=true|false]      turn on mouse support: click to select, wheel to scroll (default: ENGRAM_TUI_MOUSE, then the choice saved in the console, then off)
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --theme string            console theme: engram, terminal, catppuccin, tokyo-night (default: ENGRAM_TUI_THEME, then the theme chosen in the console, then engram)
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram update
@@ -992,18 +992,18 @@ Usage:
   engram update <id> [flags]
 
 Flags:
-      --apply               a mutating operator command previews by default and mutates only when apply is set
-      --content string      replace the content (re-embeds)
-  -h, --help                help for update
-      --insecure            skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --output string       output format: "json" or "text" (default: detect from stdout)
-      --private             make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
-      --server string       engram server base URL (default: ENGRAM_SERVER_URL)
-      --shared              make the record readable by every authenticated caller; mutually exclusive with --private
-      --summary string      replace the client-authored summary
-      --tags strings        replace the tag set (re-embeds); --tags "" clears it; omit to preserve it
-      --timeout string      per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
-      --token-file string   path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --apply[=true|false]      a mutating operator command previews by default and mutates only when apply is set
+      --content string          replace the content (re-embeds)
+  -h, --help[=true|false]       help for update
+      --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
+      --output string           output format: "json" or "text" (default: detect from stdout)
+      --private[=true|false]    make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
+      --server string           engram server base URL (default: ENGRAM_SERVER_URL)
+      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private
+      --summary string          replace the client-authored summary
+      --tags strings            replace the tag set (re-embeds); --tags "" clears it; omit to preserve it
+      --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
+      --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
 
 ## engram version
@@ -1015,7 +1015,7 @@ Usage:
   engram version [flags]
 
 Flags:
-      --expect string   after printing, exit 7 unless this binary's version is exactly this value (no v-prefix normalisation)
-  -h, --help            help for version
-      --output string   output format: "json" or "text" (default: text, always — unlike every other --output flag in this binary, this one never auto-detects from stdout) (default "text")
+      --expect string       after printing, exit 7 unless this binary's version is exactly this value (no v-prefix normalisation)
+  -h, --help[=true|false]   help for version
+      --output string       output format: "json" or "text" (default: text, always — unlike every other --output flag in this binary, this one never auto-detects from stdout) (default "text")
 ```
