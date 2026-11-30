@@ -43,12 +43,12 @@ jobs:
     # The explicit health check below is required, not decoration: GitHub
     # Actions only gates job steps on an image's own HEALTHCHECK or an
     # explicit --health-cmd, and this image ships neither (confirmed via
-    # `docker inspect qdrant/qdrant:v1.20.2 --format '{{.Config.Healthcheck}}'`
+    # `docker inspect <pinned image> --format '{{.Config.Healthcheck}}'`
     # -> <nil>) — without it `go test` could start dialing before the
     # listeners are up, reintroducing the same cascade from a different cause.
     #
     # The probe must use only what the image actually ships. Verified by
-    # `docker run --rm --entrypoint sh qdrant/qdrant:v1.20.2 -c 'command -v X'`:
+    # `docker run --rm --entrypoint sh <pinned image> -c 'command -v X'`:
     # curl, wget, nc and python3 are all ABSENT; bash IS present. A
     # `curl`-based health-cmd therefore never succeeds, and the job dies at
     # "Initialize containers" with the container itself perfectly healthy
@@ -84,16 +84,22 @@ jobs:
       # compared against the literal 1 with no `|| echo`/`2>/dev/null ||`
       # fallback: a docker failure here yields an empty/non-"1" count and
       # correctly trips the assertion rather than silently passing.
+      #
+      # The image comes from the service container itself, so the
+      # services.qdrant.image line stays the only version literal here and a
+      # Renovate bump never leaves this filter on the old tag.
       - name: assert exactly one Qdrant container
         env:
           ENGRAM_QDRANT_TEST_ADDR: localhost:6334
+          QDRANT_CID: ${{ job.services.qdrant.id }}
         run: |
           echo "ENGRAM_QDRANT_TEST_ADDR resolved to: ${ENGRAM_QDRANT_TEST_ADDR}"
-          count=$(docker ps --filter "ancestor=qdrant/qdrant:v1.20.2" --format '{{.ID}}' | wc -l | tr -d '[:space:]')
-          echo "running Qdrant containers (ancestor qdrant/qdrant:v1.20.2): ${count}"
+          image=$(docker inspect "${QDRANT_CID}" --format '{{.Config.Image}}')
+          count=$(docker ps --filter "ancestor=${image}" --format '{{.ID}}' | wc -l | tr -d '[:space:]')
+          echo "running Qdrant containers (ancestor ${image}): ${count}"
           if [ "${count}" != "1" ]; then
             echo "::error::expected exactly one Qdrant container, found ${count}"
-            docker ps --filter "ancestor=qdrant/qdrant:v1.20.2"
+            docker ps --filter "ancestor=${image}"
             exit 1
           fi
       # D-20 claim 3: prove each package actually took the SHARED-Qdrant path.
@@ -165,16 +171,16 @@ jobs:
       - name: qdrant container diagnostics on failure
         if: failure()
         env:
-          QDRANT_IMAGE: qdrant/qdrant:v1.20.2
+          QDRANT_CID: ${{ job.services.qdrant.id }}
         run: |
           echo "--- qdrant container state ---"
-          cid=$(docker ps -aq --filter "ancestor=${QDRANT_IMAGE}" | head -n1)
+          cid="${QDRANT_CID}"
           if [ -n "${cid}" ]; then
             docker inspect "${cid}" --format 'id={{.Id}} status={{.State.Status}} exitCode={{.State.ExitCode}} oomKilled={{.State.OOMKilled}} error={{.State.Error}}' || echo "docker inspect failed"
             echo "--- qdrant container logs (last 200 lines) ---"
             docker logs "${cid}" 2>&1 | tail -n 200 || echo "docker logs failed"
           else
-            echo "no qdrant container found (ancestor ${QDRANT_IMAGE})"
+            echo "no qdrant service container id"
           fi
           echo "--- kernel OOM evidence ---"
           dmesg 2>/dev/null | grep -i -E 'oom|killed process' || echo "no OOM evidence in dmesg (or dmesg unavailable)"
