@@ -6,10 +6,10 @@
 
 ## 2. Consent request state
 
-- [ ] 2.1 Add `webauth.DeriveKey(cookieKey, label)` beside `DeriveCSRFKey` in `internal/webauth/csrf.go`, and make `DeriveCSRFKey` call it with its existing label. Verify with `go test ./internal/webauth -v`. Covers: none
-- [ ] 2.2 Add the signed request-state helper in `internal/server/consent.go` (design D4). It binds tool, owner, argument hash and request id, and it expires after ten minutes by an injected clock. It decodes with `base64.RawURLEncoding.Strict()`. Its key derives through `webauth.DeriveKey` from `ENGRAM_UI_COOKIE_KEY` or a random startup key. Add `TestPropertyConsentRequestState`, including distinct id lists giving distinct hashes. Verify with `go test ./internal/server -run TestPropertyConsentRequestState -v`. Covers: Only an answer to the server's own request counts as consent
-- [ ] 2.3 Add `FuzzConsentRequestState` for the decoder, with a seed that flips the trailing bits of a valid state. Verify with `go test ./internal/server -run '^$' -fuzz FuzzConsentRequestState -fuzztime 30s`. Covers: Only an answer to the server's own request counts as consent
-- [ ] 2.4 Add the `consent_declined` hint code to `internal/server/argerror.go` and to docs-site `reference/errors.md`, marked as MCP-only. Verify with `go test ./internal/server -run TestArgError -v`. Covers: A declined or cancelled form changes nothing
+- [x] 2.1 Add `webauth.DeriveKey(cookieKey, label)` beside `DeriveCSRFKey` in `internal/webauth/csrf.go`, and make `DeriveCSRFKey` call it with its existing label. Verify with `go test ./internal/webauth -v`. Covers: none
+- [x] 2.2 Add the signed request-state helper in `internal/server/consent.go` (design D4). It binds tool, owner, argument hash and request id, and it expires after ten minutes by an injected clock. It decodes with `base64.RawURLEncoding.Strict()`. Its key derives through `webauth.DeriveKey` from `ENGRAM_UI_COOKIE_KEY` or a random startup key. Add `TestPropertyConsentRequestState`, including distinct id lists giving distinct hashes. Verify with `go test ./internal/server -run TestPropertyConsentRequestState -v`. Covers: Only an answer to the server's own request counts as consent
+- [x] 2.3 Add `FuzzConsentRequestState` for the decoder, with a seed that flips the trailing bits of a valid state. Verify with `go test ./internal/server -run '^$' -fuzz FuzzConsentRequestState -fuzztime 30s`. Covers: Only an answer to the server's own request counts as consent
+- [x] 2.4 Add the `consent_declined` hint code to `internal/server/argerror.go` and to docs-site `reference/errors.md`, marked as MCP-only. Verify with `go test ./internal/server -run TestArgError -v`. Covers: A declined or cancelled form changes nothing
 
 ## 3. Consent step in the four MCP tools
 

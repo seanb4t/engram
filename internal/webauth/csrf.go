@@ -28,9 +28,19 @@ const (
 // separated from the AES-GCM session-seal key derived from the same
 // ui.cookie_key (D-08 domain separation).
 func DeriveCSRFKey(cookieKey []byte) ([]byte, error) {
-	key, err := hkdf.Key(sha256.New, cookieKey, nil, csrfInfoLabel, 32)
+	key, err := DeriveKey(cookieKey, csrfInfoLabel)
 	if err != nil {
 		return nil, fmt.Errorf("derive csrf key: %w", err)
+	}
+	return key, nil
+}
+
+// DeriveKey derives a 32-byte HKDF-SHA256 sub-key of cookieKey under info
+// label. Each purpose passes its own label, so no two purposes share a key.
+func DeriveKey(cookieKey []byte, label string) ([]byte, error) {
+	key, err := hkdf.Key(sha256.New, cookieKey, nil, label, 32)
+	if err != nil {
+		return nil, fmt.Errorf("derive %s key: %w", label, err)
 	}
 	return key, nil
 }

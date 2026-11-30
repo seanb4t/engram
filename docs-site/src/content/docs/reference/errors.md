@@ -1,6 +1,6 @@
 ---
 title: Error Envelope & Hint Codes
-description: The field-and-hint grammar every engram argument rejection (plus the one response-too-large rejection) carries, the twelve hint codes, and the Connect error-code mapping — what a caller (agent or integrator) needs to parse and act on a rejection.
+description: The field-and-hint grammar every engram argument rejection (plus the one response-too-large rejection) carries, the thirteen hint codes, and the Connect error-code mapping — what a caller (agent or integrator) needs to parse and act on a rejection.
 ---
 
 Every argument-validation rejection engram produces, plus the one rejection that is not
@@ -116,7 +116,7 @@ target is already superseded: a1b2c3d4e5, m1n2p3q4r5
 ```
 
 These four rejections are **sentinel-shaped**, not field-and-hint shaped — they name
-offending targets, not a field, and the twelve-code hint vocabulary above is unchanged;
+offending targets, not a field, and the thirteen-code hint vocabulary is unchanged;
 no new hint code was added for this verb. Set-shape rejections (empty array, blank
 entry) DO use the field-and-hint grammar above, naming the `supersedes` argument
 itself rather than any target value.
@@ -134,7 +134,7 @@ above naming `ids`, only on a malformed batch:
 - `hint=out_of_range` — `ids` has more than 1000 entries.
 - `hint=too_long` — one entry exceeds 256 bytes.
 
-## The twelve hint codes
+## The thirteen hint codes
 
 Transcribed directly from `internal/server/argerror.go`'s `HintCode` constants and checked
 off one by one against that file — this table cannot list a code the server does not emit.
@@ -153,6 +153,7 @@ off one by one against that file — this table cannot list a code the server do
 | `not_applicable` | The field does not apply given another field's value on this call. | Omit the field entirely rather than sending an empty or default value. |
 | `out_of_range` | A numeric field exceeds its documented maximum. | Resend at or below the maximum named in the detail text — the value is rejected, never clamped. |
 | `response_too_large` | The result the request would produce exceeds what one response can carry — not a rejected input; `field=` is always the fixed pseudo-field `response`. | Retry with a smaller `limit` or `k`, or omit `full`; retrying the identical request fails the same way. See [Response too large](#response-too-large-resource_exhausted-and-exit-10). |
+| `consent_declined` | The user declined or cancelled the consent form that `archive_memory`, `restore_memory`, `delete_memory` or `delete_all` sent. Nothing changed. MCP only. | Report the refusal to the user. Do not retry the call. |
 
 `out_of_range` names a NUMERIC argument above its documented ceiling — distinct from
 `too_long` (a length/byte bound on a string or blob) and `too_many` (a collection count
@@ -190,9 +191,9 @@ to a second field can fix.
 
 ## Operator-tier hint codes (`engram migrate revert`)
 
-These two codes use the same `field=<name> hint=<code>: <text>` grammar as the twelve-code
+These two codes use the same `field=<name> hint=<code>: <text>` grammar as the thirteen-code
 table above, but they are produced by `internal/store/revert.go`'s `RevertRefusalError` —
-not by `internal/server/argerror.go` — so they are not `HintCode` constants and the twelve-code
+not by `internal/server/argerror.go` — so they are not `HintCode` constants and the thirteen-code
 table above remains exactly what it claims to be: a transcription of `argerror.go`. They
 surface only from an `engram migrate revert` refusal (see below for the two places that can
 happen), never from any memory-tool call.
