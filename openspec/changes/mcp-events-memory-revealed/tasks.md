@@ -7,8 +7,8 @@
 
 ## 2. Settings
 
-- [ ] 2.1 Add `ENGRAM_MCP_EVENTS` (bool, default false) and `ENGRAM_MCP_EVENTS_POLL_INTERVAL` (duration, default 60s, 1s to 1h) to `internal/config`, with registry rows and validation. Add `TestMCPEvents` with one subtest for the defaults, one for each bound and one for a bad duration. Verify with `go test -v ./internal/config -run TestMCPEvents`. Covers: none
-- [ ] 2.2 Add `config.mcp.events.enabled` and `config.mcp.events.pollInterval` to `charts/engram/values.yaml` and the deployment env. Verify with `task chart:validate`. Covers: none
+- [ ] 2.1 Add `ENGRAM_MCP_EVENTS` (bool, default false) and `ENGRAM_MCP_EVENTS_POLL_INTERVAL` (duration, default 60s, 1s to 1h) to `internal/config`, with registry rows and validation. Add `TestMCPEvents` with subtests for the defaults, for both sides of each interval bound (`999ms` and `1h1s` rejected, `1s` and `1h` accepted) and for a bad duration. Verify with `go test -v ./internal/config -run TestMCPEvents`. Covers: none
+- [ ] 2.2 Add `memory.mcpEvents` and `memory.mcpEventsPollInterval` to `charts/engram/values.yaml`, and render both in `engram.containerEnv` in `charts/engram/templates/_helpers.tpl`. Render the boolean through a nil check, so `memory.mcpEvents=false` renders `ENGRAM_MCP_EVENTS=false`. Verify with `task chart:validate && helm template charts/engram --set memory.mcpEvents=false | rg 'ENGRAM_MCP_EVENTS'`. Covers: none
 - [ ] 2.3 Document both settings in docs-site `guides/configure.md`. Verify with `task lint:markdown`. Covers: none
 
 ## 3. Transport: one server per generation
@@ -20,16 +20,18 @@
 
 ## 4. Store: the reveal read
 
-- [ ] 4.1 Add a store read for the reveals in (cursor, now]. It returns readable, recall-visible records ordered by `not_before`, then id, and takes `scope`, `tags` and a limit. Build the filter with the same envelope and gate helpers that `Store.Search` uses. Add `TestRevealed`. Verify with `go test -v ./internal/store -run TestRevealed`. Covers: none
-- [ ] 4.2 Measure the empty-result poll latency at production shape against an unordered `Count`, as design.md Risks names. Record the numbers in a comment on #1061. Verify with `gh issue view 1061 --comments`. Covers: none
+- [ ] 4.1 Extract `recallGateConditions(now)` in `internal/store/store.go` from the inline gate, and use it in `Store.Search` and `Store.List`. The existing store tests pass unchanged. Verify with `go test ./internal/store`. Covers: none
+- [ ] 4.2 Add the reveal read as design.md D3 describes: two filtered reads, then a sort by `not_before` and id, cut at the page size. It takes the cursor second, the seen ids, `scope`, `tags` and a page size, and returns the summary view. Add `TestRevealed` with subtests for a page cut inside a tie of three records, the seen-id exclusion and a record without `not_before`. Verify with `go test -v ./internal/store -run TestRevealed`. Covers: none
+- [ ] 4.3 Measure the empty-result poll latency at production shape against an unordered `Count`, as design.md Risks names. Record the numbers in a comment on #1061. Verify with `gh issue view 1061 --comments`. Covers: none
 
 ## 5. events/list and events/poll
 
 - [ ] 5.1 Implement `events/list` with the `memory.revealed` descriptor, its `inputSchema` and its `payloadSchema`. Add `TestEventsList` with one subtest per scenario. Verify with `go test -v ./internal/server -run TestEventsList`. Covers: events/list offers one poll-only event type
-- [ ] 5.2 Implement `events/poll` as design.md D3 to D5 describe. Add `TestEventsPoll` with one subtest per scenario of the covered requirements, each titled by its scenario. Verify with `go test -v ./internal/server -run TestEventsPoll$`. Covers: A null cursor starts from now; An occurrence carries a minimal payload and no content; Arguments narrow the occurrences; maxAgeMs caps replay and reports a gap; Invalid poll requests are rejected without partial results
-- [ ] 5.3 Add `TestEventsPollRecallRules`, one subtest per scenario: a private record of another caller, a shared record to an authenticated caller, an anonymous caller, archived, superseded and expired. Verify with `go test -v ./internal/server -run TestEventsPollRecallRules`. Covers: A poll applies the recall read rules at poll time
-- [ ] 5.4 Add `TestModelEventsPoll`, a rapid state machine against the real store with the model in design.md D7. Verify with `go test -v ./internal/server -run TestModelEventsPoll`. Covers: A poll returns each reveal after the cursor in reveal order; maxEvents bounds a page and hasMore drains the rest; Polling never writes
-- [ ] 5.5 Add `FuzzEventsPollParams` over the poll params decoder and its argument rules. Verify with `go test ./internal/server -run '^$' -fuzz FuzzEventsPollParams -fuzztime 60s`. Covers: Invalid poll requests are rejected without partial results
+- [ ] 5.2 Implement the events cursor in `internal/server/events_cursor.go` as design.md D4 describes. Add `FuzzEventsCursor`, seeded with the base64 of `{}`, `null` and `{"c":"abc"}`, a `list_memory` cursor and a 1001-id seen set. Its oracle: an accepted token re-encodes to itself and has an integer second. Verify with `go test ./internal/server -run '^$' -fuzz FuzzEventsCursor -fuzztime 60s`. Covers: Invalid poll requests are rejected without partial results
+- [ ] 5.3 Implement `events/poll` as design.md D3, D4, D5 and D8 describe. Add `TestEventsPoll` with one subtest per scenario of the covered requirements, each titled by its scenario, on a fixed clock. Add subtests for `maxEvents` 1 and 1000, `maxAgeMs` 0 and -1, and `nextPollMs` with a `2m` interval. Verify with `go test -v ./internal/server -run 'TestEventsPoll$'`. Covers: A null cursor starts from now; A poll returns each reveal after the cursor in reveal order; An occurrence carries a minimal payload and no content; Arguments narrow the occurrences; maxEvents bounds a page and hasMore drains the rest; maxAgeMs caps replay and reports a gap; Invalid poll requests are rejected without partial results
+- [ ] 5.4 Add `TestEventsPollRecallRules`, one subtest per scenario: a private record of another caller, a shared record to an authenticated caller, an anonymous caller, archived, superseded and expired. Verify with `go test -v ./internal/server -run TestEventsPollRecallRules`. Covers: A poll applies the recall read rules at poll time
+- [ ] 5.5 Add `TestModelEventsPoll`, a rapid state machine against the real store with the model in design.md D7. The model advances the clock between polls, draws shared `not_before` seconds, and asserts each page size and `hasMore`. Verify with `go test -v ./internal/server -run TestModelEventsPoll`. Covers: A poll returns each reveal after the cursor in reveal order; maxEvents bounds a page and hasMore drains the rest; Polling never writes
+- [ ] 5.6 Add `FuzzEventsPollParams` over the poll params decoder and its argument rules. Verify with `go test ./internal/server -run '^$' -fuzz FuzzEventsPollParams -fuzztime 60s`. Covers: Invalid poll requests are rejected without partial results
 
 ## 6. Guidance and documentation
 

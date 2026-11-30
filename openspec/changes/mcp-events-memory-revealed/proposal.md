@@ -16,16 +16,13 @@ the client can wake an agent. This change comes from issue #1061.
   `inputSchema` for its arguments and a `payloadSchema` for its data.
 - `events/poll` returns a `memory.revealed` occurrence for each record whose `not_before` passed
   after the cursor position, that the caller can read, and that recall shows at poll time.
-- The cursor is an opaque position derived from stored `not_before` values. The server keeps no
+- The cursor is an opaque, strictly validated position derived from stored `not_before` values. The server keeps no
   subscription or cursor state, and each poll re-checks the caller with the recall read rules.
 - An occurrence carries a minimal payload: the record's id, short id, scope, category, summary and
   `not_before`. It never carries `content`. The agent fetches the record with `get_memory`.
 - The extension is off by default. A new `ENGRAM_MCP_EVENTS` setting turns it on, and
   `ENGRAM_MCP_EVENTS_POLL_INTERVAL` sets the recommended `nextPollMs`.
 - Legacy protocol sessions do not see the extension and get `-32601` for any `events/*` request.
-- Implementation waits on go-sdk support for the Events extension. The design records an
-  alternative path that uses go-sdk's existing extension points, for a user who wants to start
-  earlier.
 
 Out of scope:
 
@@ -64,10 +61,10 @@ Out of scope:
 - Connect proto: deliberately unchanged.
 - CLI: deliberately unchanged.
 - Console (`ui/`): deliberately unchanged.
-- Helm chart: affected. Two new values map to the new settings.
+- Helm chart: affected. Two new values under `memory.*` map to the new settings.
 - docs-site: affected. A new reference page for the event, plus the configure guide.
 - engram skill: affected. `curating-memory` gains a short section on how an agent treats a
   `memory.revealed` occurrence.
 - Dependency: go-sdk (`github.com/modelcontextprotocol/go-sdk`). Implementation is blocked until a
   tagged release supports the Events extension, unless the user chooses the earlier path in
-  design.md.
+  design.md D1. This is a delivery constraint, not a behavior, so no requirement carries it.

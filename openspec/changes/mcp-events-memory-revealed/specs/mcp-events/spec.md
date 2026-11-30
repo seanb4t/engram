@@ -22,12 +22,20 @@ accept two optional arguments: `scope` (a string) and `tags` (an array of string
 
 An `events/poll` for `memory.revealed` with `cursor` null SHALL return no events, a non-null
 cursor for the current instant, `truncated` false and `hasMore` false. It SHALL ignore `maxAgeMs`.
+A record revealed in the same whole second as the null poll counts as already seen, and a later
+poll with the returned cursor SHALL NOT report it.
 
 #### Scenario: First poll returns no events
 
 - **GIVEN** the caller owns a record whose `not_before` passed one hour ago
 - **WHEN** the caller polls `memory.revealed` with `cursor` null and `maxAgeMs` 86400000
 - **THEN** the result has an empty `events` array, a non-null `cursor`, `truncated` false and `hasMore` false
+
+#### Scenario: A reveal in the null poll's own second is not reported later
+
+- **GIVEN** the clock reads 12:00:00.500 and the caller owns a record with `not_before` 12:00:00 and another with `not_before` 12:00:01
+- **WHEN** the caller polls with `cursor` null and then, at 12:00:02, polls with the returned cursor
+- **THEN** the second poll holds an occurrence for the 12:00:01 record and none for the 12:00:00 record
 
 ### Requirement: A poll returns each reveal after the cursor in reveal order
 
@@ -52,6 +60,12 @@ the cursor position and at or before the poll instant. Occurrences SHALL be in a
 - **GIVEN** two readable records share the same `not_before` second, both after cursor C
 - **WHEN** the caller polls with cursor C
 - **THEN** both occurrences appear, ordered by record id, and a repeat poll with the returned cursor returns neither
+
+#### Scenario: A page cut inside one second keeps the id order
+
+- **GIVEN** three readable records share the same `not_before` second after cursor C
+- **WHEN** the caller polls with `maxEvents` 2 and then polls with the returned cursor
+- **THEN** the first result holds the two lowest record ids in id order, and the second result holds the highest
 
 #### Scenario: A record with no window never appears
 
@@ -142,7 +156,8 @@ every listed tag.
 
 ### Requirement: maxEvents bounds a page and hasMore drains the rest
 
-`maxEvents` SHALL default to 50 and SHALL accept 1 to 1000. If more occurrences are due than the
+`maxEvents` SHALL default to 50 and SHALL accept 1 to 1000. A value outside that range SHALL get
+code `-32602` and `field=maxEvents hint=out_of_range`. If more occurrences are due than the
 bound, the result SHALL hold the first `maxEvents` occurrences and `hasMore` true. Its cursor SHALL
 point after the last returned occurrence. `nextPollMs` SHALL equal `ENGRAM_MCP_EVENTS_POLL_INTERVAL` in milliseconds.
 
@@ -162,11 +177,23 @@ point after the last returned occurrence. `nextPollMs` SHALL equal `ENGRAM_MCP_E
 - **WHEN** a caller polls with `maxEvents` 1001
 - **THEN** the response is a JSON-RPC error with code `-32602` and a message that names `field=maxEvents hint=out_of_range`
 
+#### Scenario: maxEvents below the minimum is rejected
+
+- **WHEN** a caller polls with `maxEvents` 0 or -1
+- **THEN** the response is a JSON-RPC error with code `-32602` and a message that names `field=maxEvents hint=out_of_range`
+
+#### Scenario: maxEvents defaults to 50
+
+- **GIVEN** 60 records are revealed after cursor C
+- **WHEN** the caller polls with cursor C and no `maxEvents`
+- **THEN** the result holds 50 occurrences and `hasMore` true
+
 ### Requirement: maxAgeMs caps replay and reports a gap
 
-The floor is the poll instant minus `maxAgeMs`. If `maxAgeMs` is set and the cursor position is
-older than the floor, the poll SHALL start from the floor and SHALL set `truncated` true. Otherwise
-`truncated` SHALL be false.
+The floor is the poll instant minus `maxAgeMs`, rounded down to a whole second. If `maxAgeMs` is
+set and the cursor second is older than the floor, the poll SHALL start from the floor and SHALL
+set `truncated` true. Otherwise `truncated` SHALL be false. `maxAgeMs` SHALL be a positive
+integer, and any other value SHALL get code `-32602` and `field=maxAgeMs hint=out_of_range`.
 
 #### Scenario: An old cursor is truncated
 
@@ -174,9 +201,23 @@ older than the floor, the poll SHALL start from the floor and SHALL set `truncat
 - **WHEN** the caller polls with `maxAgeMs` 3600000
 - **THEN** the result has `truncated` true and holds only reveals from the last hour
 
+#### Scenario: A cursor at the floor is not truncated
+
+- **GIVEN** the clock reads a whole second T and the caller holds a cursor at T minus one hour
+- **WHEN** the caller polls with `maxAgeMs` 3600000
+- **THEN** the result has `truncated` false and holds a reveal at T minus one hour plus one second
+
+#### Scenario: A cursor one second before the floor is truncated
+
+- **GIVEN** the clock reads a whole second T and the caller holds a cursor at T minus one hour minus one second
+- **WHEN** the caller polls with `maxAgeMs` 3600000
+- **THEN** the result has `truncated` true and holds no reveal from before T minus one hour
+
 ### Requirement: Invalid poll requests are rejected without partial results
 
-A poll SHALL reject a malformed cursor with code `-32602` and `field=cursor hint=format`. It SHALL
+A poll SHALL reject a malformed cursor with code `-32602` and `field=cursor hint=format`. A cursor
+is malformed unless `events/poll` produced it. This includes an empty object, a JSON null, a
+non-integer position, a `list_memory` cursor and a seen set over 1000 ids. It SHALL
 reject an unknown event `name` with code `-32023` and `field=name hint=enum`. It SHALL reject
 arguments that do not match the `inputSchema` with code `-32602` and the failing argument in
 `field=`.
@@ -184,6 +225,11 @@ arguments that do not match the `inputSchema` with code `-32602` and the failing
 #### Scenario: Malformed cursor
 
 - **WHEN** a caller polls `memory.revealed` with `cursor` `not-a-cursor`
+- **THEN** the response is a JSON-RPC error with code `-32602` and a message that names `field=cursor hint=format`
+
+#### Scenario: A cursor from another verb
+
+- **WHEN** a caller polls with a `next_cursor` from `list_memory`, or with the base64 of `{}` or of `null`
 - **THEN** the response is a JSON-RPC error with code `-32602` and a message that names `field=cursor hint=format`
 
 #### Scenario: Unknown event name
