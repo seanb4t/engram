@@ -243,7 +243,7 @@ func outcomes(t *testing.T, res *mcp.CallToolResult) []string {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatalf("unmarshal %s: %v", b, err)
 	}
-	var words []string
+	words := make([]string, 0, len(out.Results))
 	for _, r := range out.Results {
 		words = append(words, r.Outcome)
 	}

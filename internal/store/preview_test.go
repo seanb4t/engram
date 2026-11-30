@@ -31,7 +31,8 @@ func TestStorePreviewMatchesWrite(t *testing.T) {
 		scope := fmt.Sprintf("preview-test:%d:%d", run, n)
 		defer func() { _ = s.DeleteAllRaw(ctx, scope) }()
 
-		ids := []string{fmt.Sprintf("%08x-%04x-4000-8000-ffffffffffff", run, n)} // never stored
+		ids := make([]string, 0, 5)
+		ids = append(ids, fmt.Sprintf("%08x-%04x-4000-8000-ffffffffffff", run, n)) // never stored
 		for i := range rapid.IntRange(1, 4).Draw(t, "records") {
 			id := fmt.Sprintf("%08x-%04x-4000-8000-%012x", run, n, i)
 			m := Memory{

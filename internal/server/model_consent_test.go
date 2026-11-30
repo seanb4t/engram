@@ -43,15 +43,6 @@ func (m *consentModel) call(t *rapid.T, owner string, params *mcp.CallToolParams
 	return res
 }
 
-func (m *consentModel) find(id string) *consentRecord {
-	for _, r := range m.records {
-		if r.id == id {
-			return r
-		}
-	}
-	return nil
-}
-
 // targets are alice's records the call would change, by the model.
 func (m *consentModel) targets(tool string, ids []string) []*consentRecord {
 	var out []*consentRecord
@@ -71,11 +62,11 @@ func (m *consentModel) targets(tool string, ids []string) []*consentRecord {
 func (m *consentModel) step(t *rapid.T) {
 	tool := rapid.SampledFrom([]string{"archive_memory", "restore_memory", "delete_memory", "delete_all"}).Draw(t, "tool")
 	pick := rapid.SampledFrom(m.records)
-	var ids []string
+	ids := make([]string, 0, 3)
 	args := map[string]any{"scope": m.scope}
 	switch tool {
 	case "delete_memory":
-		ids = []string{pick.Draw(t, "id").id}
+		ids = append(ids, pick.Draw(t, "id").id)
 		args = map[string]any{"id": ids[0]}
 	case "archive_memory", "restore_memory":
 		for _, r := range rapid.SliceOfN(pick, 1, 3).Draw(t, "ids") {
