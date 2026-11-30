@@ -8,10 +8,11 @@
 // frontmatter.go parses the one-line index entry each shipped SKILL.md
 // authors at the Agent Skills specification's own `metadata` extension
 // point (D-14). It is the sole reason this package carries a third-party
-// import at all: go.yaml.in/yaml/v3 is the maintained successor to the
-// archived gopkg.in/yaml.v3 (unmaintained April 2025), already resolved
-// in go.sum and reached transitively today by cobra/doc and the buf
-// tool. Promoting it to a direct dependency here is a deliberate,
+// import at all: go.yaml.in/yaml/v4 is the current major of the
+// maintained successor to the archived gopkg.in/yaml.v3 (unmaintained
+// April 2025). cobra/doc and the buf tool still pull go.yaml.in/yaml/v3
+// transitively, so go.sum carries both majors. Promoting v4 to a direct
+// dependency here is a deliberate,
 // user-locked decision against repo rule xvqj44e5mk, which prefers an
 // established upstream over a hand-rolled parser — the standing "zero
 // new Go dependencies" constraint is about supply-chain surface and
@@ -24,7 +25,7 @@ import (
 	"fmt"
 	"strings"
 
-	yaml "go.yaml.in/yaml/v3"
+	yaml "go.yaml.in/yaml/v4"
 )
 
 // MetadataSummaryKey is the frontmatter `metadata` map key whose value IS
