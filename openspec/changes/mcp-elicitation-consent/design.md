@@ -44,7 +44,7 @@ its tests run against the fixed behavior.
 
 ## Decisions
 
-### D1. A consent step in the MCP handler, after a dry resolution
+### D1: A consent step in the MCP handler, after a dry resolution
 
 Each of the four handlers first resolves what the call will change, without writing. For
 `archive_memory` and `restore_memory`, it resolves the ids that will change state. For
@@ -63,7 +63,7 @@ Alternative rejected: put the gate in the core methods. The Connect lane serves 
 has its own dialogs. The CLI previews by default. A core gate double-prompts there or needs a
 bypass flag on every lane.
 
-### D2. Return input requests, let go-sdk carry them
+### D2: Return input requests, let go-sdk carry them
 
 The consent step returns a `CallToolResult` with one `ElicitParams` input request in form mode and
 a signed `RequestState`. It never calls `ServerSession.Elicit` directly. go-sdk delivers the form
@@ -80,14 +80,14 @@ Consent is `action: accept` with `content.confirm == true`. Any other answer is 
 Alternative rejected: an empty form schema with accept and decline buttons only. Some hosts render
 an empty form poorly, and an explicit `confirm` field makes an accidental accept less likely.
 
-### D3. Detect form support from the client capabilities
+### D3: Detect form support from the client capabilities
 
 The handler reads `req.ClientCapabilities()`. Form support means that `Elicitation` is non-nil and
 either `Form` is set, or both `Form` and `URL` are nil. The empty object means form mode for
 backward compatibility in the 2026-07-28 specification. If the client lacks form support, the
 handler skips the consent step.
 
-### D4. A signed, bound, expiring request state
+### D4: A signed, bound, expiring request state
 
 The request state is a base64 value with an HMAC-SHA256 tag. It carries five values:
 
@@ -122,7 +122,7 @@ Alternative rejected: a new `ENGRAM_` key for the request-state secret. The cook
 exists for deployments that run several replicas, and a per-process key covers the single-replica
 default. If a later deployment needs a separate secret, a key can be added then.
 
-### D5. A refusal is a tool error with a new hint code
+### D5: A refusal is a tool error with a new hint code
 
 A refusal returns the standard rejection envelope with `hint=consent_declined`. The field is the
 tool's target field: `ids` for archive and restore, `id` for `delete_memory`, `scope` for
@@ -165,3 +165,49 @@ an agent can miss it. An error is the clearest signal that nothing happened.
 
 No data migration. Deploy as a normal release. To roll back, deploy the previous release. A request
 state from the new release that reaches an old server is ignored, and the call runs as before.
+
+## Requirement map
+
+| Requirement | Decision |
+|---|---|
+| Consent-gated tools ask the user before they mutate | D1, D2 |
+| The form names what the call changes | D1, D2 |
+| An accepted form runs the call unchanged | D1, D2 |
+| A declined or cancelled form changes nothing | D2, D5 |
+| A call that changes nothing shows no form | D1 |
+| A client without form elicitation keeps today's behavior | D3 |
+| Only an answer to the server's own request counts as consent | D4 |
+| Consent works on both protocol generations | D2 |
+| No sequence of calls mutates without consent | D1, D4 |
+
+## Reuse
+
+- The consent step follows the tool registration in `internal/server/tools.go`.
+- The archive and restore preview reuses the outcome classification in `internal/server/archive.go`.
+- The `consent_declined` hint code joins the hint vocabulary in `internal/server/argerror.go`.
+- The protocol routing that serves both generations stays in `cmd/engram/serve.go`.
+- The request-state key derives from the `ENGRAM_UI_COOKIE_KEY` entry of `internal/config/registry.go`.
+- The multi-round-trip types come from the go-sdk library file mrtr.go in its mcp package.
+- `TestModelConsentGate` follows the rapid model tests in `internal/server/model_derived_test.go`.
+- The hint code is documented in `docs-site/src/content/docs/reference/errors.md`.
+- The tool behavior is documented in `docs-site/src/content/docs/reference/tools.md`.
+- The multi-replica note goes into `docs-site/src/content/docs/guides/configure.md`.
+- The agent guidance changes in `skill/engram/skills/curating-memory/SKILL.md`.
+- The consent helper lives in `internal/server/consent.go` (new).
+
+## Invariants
+
+- I1: A consent-gated tool never mutates a record unless the client accepted a form with `confirm` true, or the client declared no form elicitation. Enforced: `internal/server/consent.go`. Test: `TestModelConsentGate`.
+- I2: A request state verifies only for the tool, owner, argument hash and request id it was issued for, and only before it expires. Enforced: `internal/server/consent.go`. Test: `TestPropertyConsentRequestState`.
+- I3: The request-state decoder never panics and never verifies a mutated value. Enforced: `internal/server/consent.go`. Test: `FuzzConsentRequestState`.
+- I4: Records of another caller never change, whatever the answers. Enforced: `internal/server/archive.go`. Test: `TestModelConsentGate`.
+
+## Not covered
+
+- A host that renders the form poorly or accepts it without the user. The gate is only as strong
+  as the host, and the skill's consent rule stays as a second gate.
+- A replayed accepted answer inside its ten-minute lifetime. All four tools are idempotent, so the
+  replay repeats an effect that already happened.
+- A retry that reaches another replica when `ENGRAM_UI_COOKIE_KEY` is not set. Verification fails
+  and the user sees a new form. Nothing mutates.
+- A record count in the `delete_all` form. The form names the scope only.
