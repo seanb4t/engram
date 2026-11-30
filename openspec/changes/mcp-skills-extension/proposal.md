@@ -18,18 +18,23 @@ guidance always matches the tools of the binary that serves it.
   `io.modelcontextprotocol/skills` extension, on both protocol generations.
 - A new configuration key, `ENGRAM_MCP_SKILLS` (default `true`), turns the skills surface on or off.
   When it is `false`, the server advertises and serves exactly what it does today.
-- **BREAKING** for Claude Code plugin users: the plugin stops shipping `skills/`. It keeps the
-  `SessionStart` and `PostToolUse` hooks and the `/engram-setup` command. Claude Code then loads
-  the skills from the server. SEP-2640 forbids host-side execution from MCP-served content, so the
+- **BREAKING** for plugin users: the plugin tree `skill/engram/` stops shipping `skills/`. It keeps
+  the `SessionStart` and `PostToolUse` hooks and the `/engram-setup` command. Claude Code then loads
+  the skills from the server. The same tree is the Codex plugin that `engram setup` installs, so
+  Codex users also lose the plugin copy of the skills, and get them from the server where Codex
+  supports Skills over MCP. SEP-2640 forbids host-side execution from MCP-served content, so the
   hooks cannot move.
-- The skill files stay in `skill/engram/skills/` as the single source. The existing vendored embed
-  (`internal/skills/data`) feeds both `engram setup` and the server.
+- The skill files move to `skills/engram/` at the repository root, the single source. The existing
+  vendored embed (`internal/skills/data`) feeds both `engram setup` and the server.
+- `internal/skills` parses each skill's frontmatter `name` and `description`. The `curating-spine`
+  description is quoted so that it parses as YAML.
 
 Out of scope:
 
 - `resources/directory/read` (`directoryRead`). Each engram skill is one `SKILL.md` file.
 - Skills generated per caller, such as a skill built from a caller's `rule:*` records.
-- Any change to what `engram setup` installs for Codex, opencode and the other runtimes.
+- Any change to the native skill installs of `engram setup` for opencode and the other runtimes
+  without a plugin. The Codex plugin change above is the only setup-visible change.
 - The Events, Elicitation, Tasks and File Uploads extensions (see #1060 and #1061).
 
 ## Capabilities
@@ -58,7 +63,8 @@ Out of scope:
   `true` turns the surface on at upgrade.
 - docs-site: changed. `guides/configure.md` gains the key, `guides/plugin.md` and
   `guides/agent-setup.md` explain where the skills now come from.
-- engram skill and plugin: changed. The plugin drops `skills/`. The skill text itself is unchanged.
+- engram skill and plugin: changed. The plugin drops `skills/`, for Claude Code and for Codex. The
+  skill text is unchanged, except the quoting of the `curating-spine` frontmatter `description`.
 - Dependencies: go-sdk `extensions/skills`, merged on go-sdk main in PR #1238 and not in v1.9.0.
   The work waits for a tagged go-sdk release that contains it.
 - Stored payload keys and error hint codes: unchanged.

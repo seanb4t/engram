@@ -24,7 +24,7 @@ See proposal.md for the motivation. The facts that shape the approach:
 
 **Goals:**
 
-- One source for skill content: `skill/engram/skills/`, through the existing embed.
+- One source for skill content: `skills/engram/`, through the existing embed.
 - Use the go-sdk extension package, not hand-written `skills/list` and `skills/get` handlers.
 - If `ENGRAM_MCP_SKILLS` is `false`, keep today's capability set exactly.
 
@@ -41,6 +41,14 @@ The server converts each `internal/skills.Skill` into one go-sdk `skills.Skill` 
 `mcp.Resource` per file, at startup. The entry digest is the full SHA-256 of each file's bytes, as
 SEP-2640 requires. The existing 12-character `skills.Digest` stays a display aid for `engram setup`
 and is not reused.
+
+Each entry's `name` and `description` come from the skill's `SKILL.md` frontmatter.
+`internal/skills/frontmatter.go` today extracts and parses only the `name` and `metadata` blocks,
+because the `curating-spine` description holds an unquoted colon followed by a space and does not parse as YAML. This
+change quotes that description, and the parser gains the `description` block through the same
+isolated-block extraction. A test makes sure that each skill's frontmatter `name` equals its
+directory name and that each `description` is non-empty. The catalog then builds each URI from
+`Skill.Name` with that equality proven.
 
 Alternative: a second `//go:embed` of `skill/engram/skills/` from a package next to it. Rejected,
 because it creates a second embed of the same files, and the vendored copy already has a drift test.
@@ -67,25 +75,35 @@ advertises `listChanged: true` and opens long-lived listen streams.
 
 ### D4: Static resources, not a resource template
 
-Each file is registered with `Server.AddResource` under its exact `skill://<name>/<path>` URI. A
-read of an unregistered URI then gets go-sdk's resource-not-found error with no engram code. The
-set is small (5 files today).
+Each file is registered with `Server.AddResource` under its exact `skill://<name>/<path>` URI with
+`MIMEType` `text/markdown` for a `.md` file. A read of an unregistered URI then gets go-sdk's
+resource-not-found error (`-32002`) with no engram code. The set is small (5 files today).
+
+If the flag is off, nothing is registered. go-sdk v1.8.0 still routes `resources/read`, so that
+call gets `-32002`. It does not route `skills/list` or `skills/get`, so those calls get
+method-not-found (`-32601`). The spec states these two codes, and a test covers each method.
 
 Alternative: one `skill://{name}/{+path}` template with a handler that looks up the embed.
 Rejected, because it adds a lookup and an error path that static registration gives for free.
 
 ### D5: `ENGRAM_MCP_SKILLS`, default `true`
 
-Add `{Key: "mcp.skills", Env: "ENGRAM_MCP_SKILLS", Default: "true"}` to `internal/config/registry.go`,
-with boolean validation in `validate.go` like `ENGRAM_SUMMARY_ON_WRITE`. Add `mcp.skills: true` to
-`charts/engram/values.yaml` with the env rendering beside the other `ENGRAM_MCP_*` keys, and a row
-in `guides/configure.md`. The default is `true` because the user chose server ownership of skills.
+Add `{Key: "server.mcp_skills", Env: "ENGRAM_MCP_SKILLS", Default: "true"}` to
+`internal/config/registry.go`, beside the other `server.mcp_*` keys, with boolean validation in
+`validate.go` like `ENGRAM_SUMMARY_ON_WRITE`. Add `memory.mcpSkills: ""` to
+`charts/engram/values.yaml`, beside `memory.mcpPath`. Render it in `engram.containerEnv` in
+`charts/engram/templates/_helpers.tpl` with the `ne (... | toString) ""` gate that
+`memory.ui.enabled` uses, because a `with` block drops a boolean `false`. An empty value omits the
+variable, and both `true` and `false` reach the binary. Add a row in `guides/configure.md`. The
+default is `true` because the user chose server ownership of skills.
 
 ### D6: The plugin drops `skills/`
 
 Remove `skill/engram/skills/` from the plugin package. Move the canonical files to `skills/engram/`
 at the repository root, a path that the plugin does not load. `task skills:vendor`,
-`.licenserc.yaml` and the drift test follow the move. `engram setup` keeps its Claude Code
+`.licenserc.yaml` and the drift test follow the move. `skill/engram/` is also the Codex plugin that
+`engram setup` installs, so Codex loses the plugin copy too. The user accepted that: Codex gets the
+skills from the server where it supports Skills over MCP. `engram setup` keeps its Claude Code
 behavior (report plugin delivery, install nothing natively). Its leftover-copy report keeps
 working, because it reads `skills.Inventory()`.
 
@@ -97,12 +115,12 @@ because Claude Code loads any `skills/` directory in a plugin, and the plugin ha
 | Requirement | Test kind |
 | --- | --- |
 | The server declares the skills extension | Scenario test over both generations (`initialize`, `server/discover`) in `cmd/engram` |
-| skills/list returns every embedded skill | Scenario test, plus `TestProperty` that every listed digest equals the SHA-256 of the bytes read |
+| skills/list returns every embedded skill | Scenario test, plus `TestProperty` that every listed digest equals the SHA-256 of the bytes read, plus a frontmatter test of name and description |
 | skills/get returns one skill by URI | Scenario test, listed and unknown URI |
-| Skill files are readable as resources | Scenario test, plus `TestProperty` that every inventory file reads back byte for byte |
+| Skill files are readable as resources | Scenario test with `mimeType` `text/markdown`, plus `TestProperty` that every inventory file reads back byte for byte |
 | The skills surface follows the bearer gate | Scenario test with OIDC on, no token |
-| ENGRAM_MCP_SKILLS turns the skills surface off | Scenario test for `false` and for an invalid value (config validation) |
-| The plugin ships no skills | Scenario test over the repository tree (no `skill/engram/skills`) |
+| ENGRAM_MCP_SKILLS turns the skills surface off | Scenario test for `false` over the three methods, config validation of an invalid value, and `helm template` for `true` and `false` |
+| The plugin ships no skills | Scenario test over the repository tree (`hooks/` and `commands/` present, no `skills/`) |
 | mcp-transport: resources grant no notifications | Scenario test of `subscriptions/listen` for resource-list changes completing at once |
 
 The tests assert engram's own catalog and capabilities. They do not assert go-sdk pagination,
@@ -157,9 +175,13 @@ caching hints or validation.
   `internal/skills/embed.go`.
 - The capability set follows `newMCPServer` in `cmd/engram/serve.go`. The bearer gate is `withAuth`
   in the same file, and the generation routing is `cmd/engram/mcpprotocol.go`.
-- The setting follows `ENGRAM_SUMMARY_ON_WRITE` in `internal/config/registry.go` and
-  `internal/config/validate.go`, with its chart value in `charts/engram/values.yaml` and its env
-  rendering in `charts/engram/templates/memory-mcp.yaml`.
+- The setting follows the `server.mcp_*` keys in `internal/config/registry.go` and the boolean
+  check of `ENGRAM_SUMMARY_ON_WRITE` in `internal/config/validate.go`. Its chart value follows
+  `memory.mcpPath` in `charts/engram/values.yaml`, and its env rendering follows the
+  `memory.ui.enabled` gate in `charts/engram/templates/_helpers.tpl`.
+- The frontmatter parse extends `internal/skills/frontmatter.go` and its test
+  `internal/skills/frontmatter_test.go`. The quoted description is in
+  `skills/engram/curating-spine/SKILL.md` (new).
 - The skill move updates `Taskfile.yaml` (`skills:vendor`), `.licenserc.yaml` and
   `internal/skills/drift_test.go`. The canonical files move from `skill/engram/skills` (removed)
   to `skills/engram` (new).
@@ -184,4 +206,7 @@ caching hints or validation.
   can show each skill twice. No such runtime is confirmed yet, so the follow-up issue waits.
 - A Claude Code user whose plan lacks Skills over MCP gets no engram skills after the plugin drops
   them. See Risks. The native-install option is a follow-up issue.
+- A Codex user whose Codex has no Skills over MCP support gets no engram skills from the Codex
+  plugin after this change. The user accepted this. The same follow-up issue covers a native
+  install for Codex.
 - `resources/directory/read` is not served, because each engram skill is one file today.

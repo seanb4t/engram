@@ -29,14 +29,19 @@ extension requires.
 
 `skills/list` SHALL return one entry for each skill embedded in the server binary, with no caller
 input changing the set. Each entry's `uri` SHALL be `skill://<name>/SKILL.md`, where `<name>` is
-the `name` in that skill's frontmatter. Each entry SHALL carry the frontmatter `name` and
-`description`. It SHALL also carry one resource for each skill file, with its `uri`, its `sha256`
+the `name` in that skill's frontmatter. That `name` SHALL equal the skill's directory name. Each
+entry SHALL carry the frontmatter `name` and a non-empty frontmatter `description`. It SHALL also carry one resource for each skill file, with its `uri`, its `sha256`
 digest and its size in bytes.
 
 #### Scenario: The catalog matches the embedded skills
 
 - **WHEN** a client calls `skills/list` without a cursor
 - **THEN** the result lists exactly the embedded skills, one entry each, and `curating-memory` is listed at `skill://curating-memory/SKILL.md`
+
+#### Scenario: Every entry carries its frontmatter name and description
+
+- **WHEN** a client calls `skills/list`
+- **THEN** each entry's `name` equals its skill directory name, and each entry's `description` equals the non-empty frontmatter `description` of that skill
 
 #### Scenario: A digest matches the served bytes
 
@@ -95,13 +100,18 @@ other permission to read a skill.
 
 `ENGRAM_MCP_SKILLS` SHALL accept a boolean and SHALL default to `true`. A value that does not parse
 as a boolean SHALL stop startup with an error that names the key. When the value is `false`, the
-server SHALL advertise neither the skills extension nor `resources`. Calls to `skills/list`,
-`skills/get` and `resources/read` SHALL then get the method-not-found error.
+server SHALL advertise neither the skills extension nor `resources`. The skills methods SHALL then
+fail, and no skill file SHALL be readable.
 
 #### Scenario: Skills off
 
 - **WHEN** `ENGRAM_MCP_SKILLS` is `false` and a 2026-07-28 client calls `server/discover`
 - **THEN** the result carries `capabilities.tools` only, as it does without this change
+
+#### Scenario: Skills methods are unavailable when off
+
+- **WHEN** `ENGRAM_MCP_SKILLS` is `false` and a client calls `skills/list`, `skills/get` and `resources/read` with `skill://curating-memory/SKILL.md`
+- **THEN** `skills/list` and `skills/get` each get error code `-32601`, and `resources/read` gets error code `-32002` with no content
 
 #### Scenario: Invalid value
 
