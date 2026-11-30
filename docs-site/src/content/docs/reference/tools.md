@@ -442,6 +442,31 @@ Only the record owner can update. Returns `"updated"` on success.
 
 ---
 
+## Consent form
+
+`archive_memory`, `restore_memory`, `delete_memory` and `delete_all` ask the user before
+they change anything, if the client declares form elicitation. The server sends one form
+that names what the call changes: each record by `short_id` and summary, or the scope and
+the record count for `delete_all`. The form has no fields. Accepting it is the consent.
+
+- If the user accepts, the call runs and returns its usual result.
+- If the user declines or cancels, the call fails with `hint=consent_declined` and
+  changes nothing.
+- If the call changes nothing, for example every id reads `not_found`, the server sends no
+  form.
+- If the client declares no form elicitation, or only URL elicitation, the call runs
+  without a form, as before.
+
+An empty `elicitation` capability object declares form elicitation. A headless agent that
+cannot answer a form must not declare form elicitation, or its call waits for an answer.
+
+On protocol 2026-07-28 the form arrives as an `input_required` result. On an older session
+it arrives as an `elicitation/create` request during the call. An answer counts for ten
+minutes, and only for the same tool, caller and arguments. The Connect API and the CLI
+send no form.
+
+---
+
 ## delete_memory
 
 Delete one memory by id.
@@ -450,7 +475,8 @@ Delete one memory by id.
 |----------|------|----------|-------------|
 | `id` | string | yes | The UUID **or `short_id`** of the memory to delete |
 
-Only the record owner can delete. Returns `"deleted"` on success.
+Only the record owner can delete. Returns `"deleted"` on success. The server can first
+send a [consent form](#consent-form).
 
 Deleting a rule is permitted — this is the only path that retires one, since
 `supersede_memory` and un-sharing are both rejected for rules — and no
@@ -470,7 +496,8 @@ records.
 |----------|------|----------|-------------|
 | `scope` | string | yes | The scope to clear |
 
-Returns `"scope cleared"` on success.
+Returns `"scope cleared"` on success. The server can first send a
+[consent form](#consent-form).
 
 ---
 
@@ -693,7 +720,7 @@ junk with no history worth keeping; [`supersede_memory`](#supersede_memory)
 records a reversal because the fact itself changed; `archive_memory` retires
 a record that is still true but no longer useful. **Use only after the user
 has explicitly agreed to it in the conversation** — never as automatic
-tidy-up.
+tidy-up. The server can also ask with a [consent form](#consent-form).
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
@@ -721,7 +748,7 @@ the CLI.
 
 Reverse an [`archive_memory`](#archive_memory) call: clears `archived_at`,
 returning the record to normal recall. Never a delete, content erasure, or
-vector removal.
+vector removal. The server can first send a [consent form](#consent-form).
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|

@@ -2,7 +2,7 @@
 
 ## 1. Prerequisite
 
-- [ ] 1.1 Make sure that go-sdk v1.9.0 is merged on `main` (the Renovate upgrade). Verify with `rg -n 'modelcontextprotocol/go-sdk v1.9' go.mod`. Covers: none
+- [x] 1.1 Make sure that go-sdk v1.9.0 is merged on `main` (the Renovate upgrade). Verify with `rg -n 'modelcontextprotocol/go-sdk v1.9' go.mod`. Covers: none
 
 ## 2. Consent request state
 
@@ -22,9 +22,9 @@
 
 ## 4. Guidance and documentation
 
-- [ ] 4.1 Update docs-site `reference/tools.md` for `archive_memory`, `restore_memory`, `delete_memory` and `delete_all`: the form, the `consent_declined` refusal, and the behavior for clients without elicitation. State that a headless agent that cannot answer a form must not declare form elicitation. Add the multi-replica note on `ENGRAM_UI_COOKIE_KEY` to the configure guide. Verify with `task lint:markdown`. Covers: none
-- [ ] 4.2 Update the `curating-memory` skill: the server can ask the user directly, the skill's consent rule still applies, and the agent reports a `consent_declined` result and never retries it. Run `task skills:vendor`. Verify with `go test ./internal/skills -run TestSkillsEmbedMatchesVendored -v`. Covers: none
-- [ ] 4.3 Add one sentence on the server-side consent gate to the CLAUDE.md memory contract, next to the archive consent text. Verify with `task lint:markdown`. Covers: none
+- [x] 4.1 Update docs-site `reference/tools.md` for `archive_memory`, `restore_memory`, `delete_memory` and `delete_all`: the form, the `consent_declined` refusal, and the behavior for clients without elicitation. State that a headless agent that cannot answer a form must not declare form elicitation. Add the multi-replica note on `ENGRAM_UI_COOKIE_KEY` to the configure guide. Verify with `task lint:markdown`. Covers: none
+- [x] 4.2 Update the `curating-memory` skill: the server can ask the user directly, the skill's consent rule still applies, and the agent reports a `consent_declined` result and never retries it. Run `task skills:vendor`. Verify with `go test ./internal/skills -run TestSkillsEmbedMatchesVendored -v`. Covers: none
+- [x] 4.3 Add one sentence on the server-side consent gate to the CLAUDE.md memory contract, next to the archive consent text. Verify with `task lint:markdown`. Covers: none
 
 ## 5. Quality gate
 
