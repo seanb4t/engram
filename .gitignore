@@ -73,3 +73,6 @@ internal/curationeval/testdata/local/
 
 # rapid failure files, written under each test package (replay with -rapid.seed)
 **/testdata/rapid/
+
+# Archify explainer pages (local drafts)
+.archify/
