@@ -41,8 +41,7 @@ func assertListTagsMatchesProto(t *testing.T, label string, structured map[strin
 			t.Fatalf("%s: tags[%d] is %T, want map[string]any", label, i, rt)
 		}
 		tag, _ := m["tag"].(string)
-		count, _ := m["count"].(float64)
-		if tag != want[i].GetTag() || uint64(count) != want[i].GetCount() {
+		if tag != want[i].GetTag() || numFromAny(t, m["count"]) != want[i].GetCount() {
 			t.Errorf("%s: tags[%d] = %+v, want {%s %d}", label, i, m, want[i].GetTag(), want[i].GetCount())
 		}
 	}
