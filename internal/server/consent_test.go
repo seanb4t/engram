@@ -4,12 +4,14 @@
 package server
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"pgregory.net/rapid"
 )
 
@@ -43,12 +45,29 @@ func checkConsentBindingAndExpiry(binding *rapid.Generator[consentBinding]) func
 		if err != nil {
 			t.Fatalf("newConsentSigner: %v", err)
 		}
-		issued, presented := binding.Draw(t, "issued"), binding.Draw(t, "presented")
+		issued := binding.Draw(t, "issued")
+		// Half the draws present the issued binding, the rest change one field.
+		presented := issued
+		switch rapid.SampledFrom([]string{"same", "same", "same", "same", "tool", "owner", "args", "targets"}).Draw(t, "change") {
+		case "tool":
+			presented.Tool += "x"
+		case "owner":
+			presented.Owner += "x"
+		case "args":
+			presented.ArgsHash += "x"
+		case "targets":
+			presented.Targets += "x"
+		}
 		requestID, state, err := s.issue(issued)
 		if err != nil {
 			t.Fatalf("issue: %v", err)
 		}
-		age := time.Duration(rapid.Int64Range(0, int64(2*consentStateTTL)).Draw(t, "age"))
+		age := rapid.OneOf(
+			rapid.SampledFrom([]time.Duration{0, consentStateTTL - 1, consentStateTTL, consentStateTTL + 1}),
+			rapid.Custom(func(t *rapid.T) time.Duration {
+				return time.Duration(rapid.Int64Range(0, int64(2*consentStateTTL)).Draw(t, "ns"))
+			}),
+		).Draw(t, "age")
 		clock = now.Add(age)
 
 		gotID, got := s.verify(state, presented)
@@ -136,4 +155,88 @@ func FuzzConsentRequestState(f *testing.F) {
 			t.Fatalf("genuine state rejected: %v", got)
 		}
 	})
+}
+
+// A state whose signed payload was edited, with the tag left as it was, never
+// verifies: only the tag stands between a client and a forged consent.
+func TestConsentRejectsEditedPayload(t *testing.T) {
+	now := time.Unix(1_000_000, 0).UTC()
+	s := testConsentSigner(t, func() time.Time { return now })
+	binding := consentBinding{Tool: "delete_memory", Owner: "alice", ArgsHash: "a", Targets: "t"}
+	_, state, err := s.issue(binding)
+	if err != nil {
+		t.Fatalf("issue: %v", err)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(state)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	payload, tag := raw[:len(raw)-sha256.Size], raw[len(raw)-sha256.Size:]
+	var st consentState
+	if err := json.Unmarshal(payload, &st); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	for name, edit := range map[string]func(*consentState){
+		"targets": func(st *consentState) { st.Targets = "other" },
+		"expires": func(st *consentState) { st.Expires += int64(time.Hour) },
+	} {
+		edited := st
+		edit(&edited)
+		body, err := json.Marshal(edited)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		forged := base64.RawURLEncoding.EncodeToString(append(body, tag...))
+		if _, got := s.verify(forged, edited.consentBinding); got != consentStateInvalid {
+			t.Errorf("edited %s verified: %v", name, got)
+		}
+	}
+}
+
+// Each part of a call changes its binding, and id order does not.
+func TestConsentCallBinding(t *testing.T) {
+	base := consentCall{tool: "archive_memory", owner: "alice", args: archiveArgs{IDs: []string{"a"}}, targets: []string{"1", "2"}}
+	of := func(c consentCall) consentBinding {
+		b, err := c.binding()
+		if err != nil {
+			t.Fatalf("binding: %v", err)
+		}
+		return b
+	}
+	for name, change := range map[string]func(*consentCall){
+		"tool":    func(c *consentCall) { c.tool = "restore_memory" },
+		"owner":   func(c *consentCall) { c.owner = "bob" },
+		"args":    func(c *consentCall) { c.args = archiveArgs{IDs: []string{"a", "b"}} },
+		"targets": func(c *consentCall) { c.targets = []string{"1"} },
+	} {
+		changed := base
+		change(&changed)
+		if of(changed) == of(base) {
+			t.Errorf("changing the %s keeps the binding", name)
+		}
+	}
+	reordered := base
+	reordered.targets = []string{"2", "1"}
+	if of(reordered) != of(base) {
+		t.Error("target order changes the binding")
+	}
+}
+
+func TestSupportsFormElicitation(t *testing.T) {
+	form, url := &mcp.FormElicitationCapabilities{}, &mcp.URLElicitationCapabilities{}
+	for name, tc := range map[string]struct {
+		caps *mcp.ClientCapabilities
+		want bool
+	}{
+		"no capabilities": {nil, false},
+		"no elicitation":  {&mcp.ClientCapabilities{}, false},
+		"empty object":    {&mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapabilities{}}, true},
+		"form":            {&mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapabilities{Form: form}}, true},
+		"url":             {&mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapabilities{URL: url}}, false},
+		"form and url":    {&mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapabilities{Form: form, URL: url}}, true},
+	} {
+		if got := supportsFormElicitation(tc.caps); got != tc.want {
+			t.Errorf("%s = %v, want %v", name, got, tc.want)
+		}
+	}
 }

@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -117,10 +118,11 @@ func (e *consentEnv) state(t *testing.T, m store.Memory) string {
 	t.Helper()
 	got, err := e.st.Get(context.Background(), m.ID)
 	switch {
-	case err != nil && strings.Contains(err.Error(), "not found"):
+	case errors.Is(err, store.ErrNotFound):
 		return "deleted"
 	case err != nil:
-		t.Fatalf("get %s: %v", m.ID, err)
+		t.Errorf("get %s: %v", m.ID, err)
+		return "unreadable"
 	case got.ArchivedAt != nil:
 		return "archived"
 	}
@@ -283,15 +285,19 @@ type gatedCall struct {
 	seed          seedOpts
 	args          func(e *consentEnv, m store.Memory) map[string]any
 	before, after string
+	// refused names the declining or cancelling spec scenario per action.
+	refused map[string]string
+	// several seeds a second target for the scenarios that name more than one.
+	several bool
 }
 
 func gatedCalls() []gatedCall {
 	byIDs := func(_ *consentEnv, m store.Memory) map[string]any { return ids(m) }
 	return []gatedCall{
-		{tool: "archive_memory", field: "ids", args: byIDs, before: "live", after: "archived"},
-		{tool: "restore_memory", field: "ids", seed: seedOpts{archived: true}, args: byIDs, before: "archived", after: "live"},
-		{tool: "delete_memory", field: "id", args: func(_ *consentEnv, m store.Memory) map[string]any { return map[string]any{"id": m.ID} }, before: "live", after: "deleted"},
-		{tool: "delete_all", field: "scope", args: func(e *consentEnv, _ store.Memory) map[string]any { return map[string]any{"scope": e.scope} }, before: "live", after: "deleted"},
+		{tool: "archive_memory", field: "ids", args: byIDs, before: "live", after: "archived", several: true, refused: map[string]string{"decline": "Declined archive"}},
+		{tool: "restore_memory", field: "ids", seed: seedOpts{archived: true}, args: byIDs, before: "archived", after: "live", refused: map[string]string{"decline": "Declined restore_memory"}},
+		{tool: "delete_memory", field: "id", args: func(_ *consentEnv, m store.Memory) map[string]any { return map[string]any{"id": m.ID} }, before: "live", after: "deleted", refused: map[string]string{"decline": "Declined delete_memory"}},
+		{tool: "delete_all", field: "scope", args: func(e *consentEnv, _ store.Memory) map[string]any { return map[string]any{"scope": e.scope} }, before: "live", after: "deleted", several: true, refused: map[string]string{"cancel": "Cancelled delete_all"}},
 	}
 }
 
@@ -303,18 +309,33 @@ func TestConsent(t *testing.T) {
 					e := newConsentEnv(t)
 					g.seed.owner = "alice"
 					m := e.seed(t, g.seed)
-					c := e.connect(t, version, "alice")
-					var openState string
-					c.onAsk = func() { openState = e.state(t, m) }
-					wantOK(t, c.tool(t, g.tool, g.args(e, m)))
-					wantForms(t, c, 1)
-					if openState != g.before {
-						t.Errorf("state while the form was open = %s, want %s", openState, g.before)
+					targets, args := []store.Memory{m}, g.args(e, m)
+					if g.several {
+						targets = append(targets, e.seed(t, g.seed))
+						if g.field == "ids" {
+							args = ids(targets...)
+						}
 					}
-					e.wantStates(t, g.after, m)
+					c := e.connect(t, version, "alice")
+					var open []string
+					c.onAsk = func() {
+						for _, target := range targets {
+							open = append(open, e.state(t, target))
+						}
+					}
+					wantOK(t, c.tool(t, g.tool, args))
+					wantForms(t, c, 1)
+					if want := slices.Repeat([]string{g.before}, len(targets)); !slices.Equal(open, want) {
+						t.Errorf("states while the form was open = %v, want %v", open, want)
+					}
+					e.wantStates(t, g.after, targets...)
 				})
 				for _, action := range []string{"decline", "cancel"} {
-					t.Run(g.tool+" "+action+" changes nothing", func(t *testing.T) {
+					name := g.tool + " " + action + " changes nothing"
+					if title := g.refused[action]; title != "" {
+						name = title
+					}
+					t.Run(name, func(t *testing.T) {
 						e := newConsentEnv(t)
 						g.seed.owner = "alice"
 						m := e.seed(t, g.seed)
@@ -527,7 +548,7 @@ func TestConsent(t *testing.T) {
 func (e *consentEnv) restore(t *testing.T, m store.Memory) {
 	t.Helper()
 	if _, err := e.st.Restore(context.Background(), m.ID); err != nil {
-		t.Fatalf("restore: %v", err)
+		t.Errorf("restore: %v", err)
 	}
 }
 

@@ -6472,6 +6472,9 @@ func TestDeleteAllDeniedBucketDeletesNothing(t *testing.T) {
 	}
 	t.Cleanup(func() { s.decideBucketHook = nil })
 
+	if ids, err := s.PreviewDeleteAll(ctx, scope, Authenticated("sub-deleteall-deny")); err != nil || len(ids) != 0 {
+		t.Errorf("PreviewDeleteAll with all-deny PDP = %v, %v; want nothing", ids, err)
+	}
 	if err := s.DeleteAll(ctx, scope, Authenticated("sub-deleteall-deny")); err != nil {
 		t.Fatalf("DeleteAll with all-deny PDP: want nil (nothing to delete), got %v", err)
 	}

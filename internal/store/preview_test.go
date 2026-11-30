@@ -60,14 +60,25 @@ func TestStorePreviewMatchesWrite(t *testing.T) {
 				if op == "restore" {
 					preview, write = s.PreviewRestore, s.RestoreAs
 				}
-				want, _, perr := preview(ctx, id, subj)
+				want, shown, perr := preview(ctx, id, subj)
+				// The record the form prints is the stored one.
+				if perr == nil {
+					if cur, err := s.Get(ctx, id); err != nil || cur.ID != shown.ID || cur.Owner != shown.Owner || (cur.ArchivedAt == nil) != (shown.ArchivedAt == nil) {
+						t.Fatalf("%s %s: preview showed %+v, stored %+v (%v)", op, id, shown, cur, err)
+					}
+				}
 				got, werr := write(ctx, id, subj)
+				notFoundOrNil(t, perr, werr)
 				if want.Outcome != got.Outcome || errors.Is(perr, ErrNotFound) != errors.Is(werr, ErrNotFound) {
 					t.Fatalf("%s %s: preview (%q, %v), write (%q, %v)", op, id, want.Outcome, perr, got.Outcome, werr)
 				}
 			case "delete":
-				_, perr := s.PreviewDelete(ctx, id, subj)
+				shown, perr := s.PreviewDelete(ctx, id, subj)
+				if perr == nil && shown.ID != id {
+					t.Fatalf("delete %s: preview showed %s", id, shown.ID)
+				}
 				werr := s.Delete(ctx, id, subj)
+				notFoundOrNil(t, perr, werr)
 				if errors.Is(perr, ErrNotFound) != errors.Is(werr, ErrNotFound) {
 					t.Fatalf("delete %s: preview %v, write %v", id, perr, werr)
 				}
@@ -88,6 +99,15 @@ func TestStorePreviewMatchesWrite(t *testing.T) {
 			}
 		}
 	})
+}
+
+// notFoundOrNil keeps an unrelated failure from reading as agreement.
+func notFoundOrNil(t *rapid.T, errs ...error) {
+	for _, err := range errs {
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
 }
 
 func stored(ctx context.Context, t *rapid.T, s *Store, ids []string) (found []string) {

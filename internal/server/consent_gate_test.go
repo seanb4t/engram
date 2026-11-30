@@ -112,7 +112,7 @@ func gatedArgs(e *consentEnv, tool string, m store.Memory) map[string]any {
 	return ids(m)
 }
 
-func answer(from *mcp.CallToolResult, id, action string) mcp.InputResponseMap {
+func answer(id, action string) mcp.InputResponseMap {
 	return mcp.InputResponseMap{id: &mcp.ElicitResult{Action: action}}
 }
 
@@ -181,7 +181,7 @@ func TestConsentRefusalIsAlwaysHonored(t *testing.T) {
 		first := e.connect(t, protocolCurrent, "alice", manualRoundTrips).tool(t, "delete_memory", map[string]any{"id": m.ID})
 		bare := e.connect(t, protocolCurrent, "alice", manualRoundTrips, func(o *mcp.ClientOptions) { o.ElicitationHandler = nil })
 		res := bare.call(t, &mcp.CallToolParams{Name: "delete_memory", Arguments: map[string]any{"id": m.ID},
-			RequestState: first.RequestState, InputResponses: answer(first, formID(t, first), "decline")})
+			RequestState: first.RequestState, InputResponses: answer(formID(t, first), "decline")})
 		wantRefusal(t, res, "id")
 		e.wantStates(t, "live", m)
 	})
@@ -203,7 +203,7 @@ func TestConsentRefusalIsAlwaysHonored(t *testing.T) {
 			first := c.tool(t, "delete_all", args)
 			spoil(t, e)
 			res := c.call(t, &mcp.CallToolParams{Name: "delete_all", Arguments: args,
-				RequestState: first.RequestState, InputResponses: answer(first, formID(t, first), "cancel")})
+				RequestState: first.RequestState, InputResponses: answer(formID(t, first), "cancel")})
 			wantRefusal(t, res, "scope")
 		})
 	}
@@ -218,7 +218,7 @@ func TestConsentRefusalIsAlwaysHonored(t *testing.T) {
 			t.Fatalf("delete: %v", err)
 		}
 		res := c.call(t, &mcp.CallToolParams{Name: "delete_memory", Arguments: args,
-			RequestState: first.RequestState, InputResponses: answer(first, formID(t, first), "decline")})
+			RequestState: first.RequestState, InputResponses: answer(formID(t, first), "decline")})
 		wantRefusal(t, res, "id")
 	})
 }
@@ -342,7 +342,7 @@ func TestConsentFormText(t *testing.T) {
 		want string
 	}{
 		"newlines cannot add lines":                  {m: store.Memory{ShortID: "abc", Summary: "one\n- zzz: two"}, want: "- abc: one - zzz: two"},
-		"control and bidi runes are dropped":         {m: store.Memory{ShortID: "abc", Summary: "a\x1b[31mb‮c"}, want: "- abc: a[31mbc"},
+		"control and bidi runes are dropped":         {m: store.Memory{ShortID: "abc", Summary: "a\x1b[31mb\u202ec"}, want: "- abc: a[31mbc"},
 		"no short id falls back to the id":           {m: store.Memory{ID: "uuid-1", Summary: "s"}, want: "- uuid-1: s"},
 		"no summary falls back to truncated content": {m: store.Memory{ShortID: "abc", Content: "abcdefghijklmnop"}, want: "- abc: abcdefghijkl…"},
 	} {
@@ -363,4 +363,96 @@ func TestConsentFormText(t *testing.T) {
 			t.Errorf("%d records: %d lines, last %q", n, len(got), got[len(got)-1])
 		}
 	}
+}
+
+// Only an accept under the issued id counts.
+func TestConsentOnlyAnAcceptUnderTheIssuedIDCounts(t *testing.T) {
+	for name, responses := range map[string]func(id string) mcp.InputResponseMap{
+		"no answer":  func(string) mcp.InputResponseMap { return nil },
+		"another id": func(string) mcp.InputResponseMap { return accepted("consent-other") },
+		"an unknown action": func(id string) mcp.InputResponseMap {
+			return mcp.InputResponseMap{id: &mcp.ElicitResult{Action: "later"}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newConsentEnv(t)
+			m := e.seed(t, seedOpts{owner: "alice"})
+			c := e.connect(t, protocolCurrent, "alice", manualRoundTrips)
+			args := map[string]any{"id": m.ID}
+			first := c.tool(t, "delete_memory", args)
+			formID(t, c.call(t, &mcp.CallToolParams{Name: "delete_memory", Arguments: args,
+				RequestState: first.RequestState, InputResponses: responses(formID(t, first))}))
+			e.wantStates(t, "live", m)
+		})
+	}
+}
+
+// A state is good for the tool that issued it only, even when the arguments,
+// the caller and the records to change all match another tool's call.
+func TestConsentStateIsNotSharedAcrossTools(t *testing.T) {
+	e := newConsentEnv(t)
+	m := e.seed(t, seedOpts{owner: "alice"})
+	c := e.connect(t, protocolCurrent, "alice", manualRoundTrips)
+	first := c.tool(t, "archive_memory", ids(m))
+	if _, err := e.st.Archive(context.Background(), m.ID); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+	formID(t, c.call(t, &mcp.CallToolParams{Name: "restore_memory", Arguments: ids(m),
+		RequestState: first.RequestState, InputResponses: accepted(formID(t, first))}))
+	e.wantStates(t, "archived", m)
+}
+
+// The gate resolves short ids, lists a record named twice once, and shows what
+// each tool will change.
+func TestConsentFormNamesShortIDTargets(t *testing.T) {
+	for _, tool := range []string{"archive_memory", "restore_memory", "delete_memory", "delete_all"} {
+		t.Run(tool, func(t *testing.T) {
+			e := newConsentEnv(t)
+			m := e.seed(t, seedOpts{owner: "alice", archived: tool == "restore_memory"})
+			c := e.connect(t, protocolCurrent, "alice")
+			args := map[string]any{"ids": []string{m.ShortID, m.ID}}
+			switch tool {
+			case "delete_memory":
+				args = map[string]any{"id": m.ShortID}
+			case "delete_all":
+				args = map[string]any{"scope": e.scope}
+			}
+			wantOK(t, c.tool(t, tool, args))
+			form := wantForms(t, c, 1)[0]
+			if tool == "delete_all" {
+				if !strings.Contains(form, "the 1 memories") {
+					t.Errorf("form lacks the count: %q", form)
+				}
+				return
+			}
+			if n := strings.Count(form, m.ShortID+": "+m.Summary); n != 1 {
+				t.Errorf("form names the record %d times: %q", n, form)
+			}
+		})
+	}
+}
+
+// Arguments the core rejects are rejected without a form.
+func TestConsentInvalidArgumentsShowNoForm(t *testing.T) {
+	e := newConsentEnv(t)
+	c := e.connect(t, protocolCurrent, "alice")
+	over := make([]string, 1001)
+	for i := range over {
+		over[i] = "x"
+	}
+	for name, tc := range map[string]struct {
+		tool string
+		args map[string]any
+	}{
+		"blank id":   {"archive_memory", map[string]any{"ids": []string{" "}}},
+		"too many":   {"restore_memory", map[string]any{"ids": over}},
+		"no id":      {"delete_memory", map[string]any{}},
+		"no scope":   {"delete_all", map[string]any{}},
+		"no ids set": {"archive_memory", map[string]any{}},
+	} {
+		if res := c.tool(t, tc.tool, tc.args); !res.IsError || !strings.Contains(resultText(res), "field=") {
+			t.Errorf("%s: isError=%v %q", name, res.IsError, resultText(res))
+		}
+	}
+	wantForms(t, c, 0)
 }
