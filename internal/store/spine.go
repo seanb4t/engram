@@ -790,13 +790,30 @@ func (s *Store) Archive(ctx context.Context, id string) (res ArchiveResult, err 
 	return s.archiveResolved(ctx, id, cur)
 }
 
+// archiveOutcome is what archiving cur does. The archive write and its preview
+// share it.
+func archiveOutcome(cur Memory) ArchiveOutcome {
+	if cur.ArchivedAt != nil {
+		return ArchiveOutcomeAlready
+	}
+	return ArchiveOutcomeChanged
+}
+
+// restoreOutcome is archiveOutcome for the opposite direction.
+func restoreOutcome(cur Memory) ArchiveOutcome {
+	if cur.ArchivedAt == nil {
+		return ArchiveOutcomeAlready
+	}
+	return ArchiveOutcomeChanged
+}
+
 // archiveResolved is the shared archive core: it assumes cur is the record as
 // read under s.locker.Lock(ctx, id) — by Archive's own Get above, or by
 // ArchiveAs's getWritable — so the already-archived check and the SetPayload
 // write sit in one lock window (CR-04). Never call this without holding that
 // lock first; it performs no locking or existence check of its own.
 func (s *Store) archiveResolved(ctx context.Context, id string, cur Memory) (ArchiveResult, error) {
-	if cur.ArchivedAt != nil {
+	if archiveOutcome(cur) == ArchiveOutcomeAlready {
 		return ArchiveResult{ID: id, Outcome: ArchiveOutcomeAlready}, nil
 	}
 
@@ -910,7 +927,7 @@ func (s *Store) Restore(ctx context.Context, id string) (res ArchiveResult, err 
 // the DeletePayload write sit in one lock window (CR-04). Never call this
 // without holding that lock first.
 func (s *Store) restoreResolved(ctx context.Context, id string, cur Memory) (ArchiveResult, error) {
-	if cur.ArchivedAt == nil {
+	if restoreOutcome(cur) == ArchiveOutcomeAlready {
 		return ArchiveResult{ID: id, Outcome: ArchiveOutcomeAlready}, nil
 	}
 

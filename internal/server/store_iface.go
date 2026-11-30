@@ -57,6 +57,12 @@ type memStore interface {
 	// and the related_memories MCP tool call. No post-filter above this call
 	// — the Subject IS the enforcement point (Pitfall 4, DEC-cgb).
 	RelatedMemories(ctx context.Context, id string, subj store.Subject, k uint64, full bool) (store.RelatedResult, error)
+	// The Preview verbs report what the matching write would do, without
+	// writing. The MCP consent gate (consent.go) reads them.
+	PreviewArchive(ctx context.Context, id string, subj store.Subject) (store.ArchiveResult, store.Memory, error)
+	PreviewDelete(ctx context.Context, id string, subj store.Subject) (store.Memory, error)
+	PreviewDeleteAll(ctx context.Context, scope string, subj store.Subject) (uint64, error)
+	PreviewRestore(ctx context.Context, id string, subj store.Subject) (store.ArchiveResult, store.Memory, error)
 	// RestoreAs is ArchiveAs's owner-gated sibling — see the doc comment above.
 	RestoreAs(ctx context.Context, id string, subj store.Subject) (store.ArchiveResult, error)
 	// Search is the plain vector-order read (D-02, phase 02-recall-first-search
