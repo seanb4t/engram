@@ -5,8 +5,10 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -150,6 +152,13 @@ func seedRecallHiddenFixture(t *testing.T, st *store.Store, ownerA, ownerB, scop
 func numFromAny(t *testing.T, v any) uint64 {
 	t.Helper()
 	switch n := v.(type) {
+	// go-sdk decodes a tool's StructuredContent numbers as json.Number.
+	case json.Number:
+		u, err := strconv.ParseUint(n.String(), 10, 64)
+		if err != nil {
+			t.Fatalf("numFromAny: %v: %v", n, err)
+		}
+		return u
 	case float64:
 		return uint64(n)
 	case uint64:
