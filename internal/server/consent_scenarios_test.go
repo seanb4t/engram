@@ -446,6 +446,22 @@ func TestConsent(t *testing.T) {
 					}
 					res := c.tool(t, tc.tool, args)
 					wantForms(t, c, 0)
+					// A client without elicitation takes the path that existed
+					// before the gate: its answer is what "today" means.
+					today := e.connect(t, version, "alice", func(o *mcp.ClientOptions) { o.ElicitationHandler = nil }).tool(t, tc.tool, args)
+					if res.IsError != today.IsError || resultText(res) != resultText(today) {
+						t.Errorf("result (%v %q) differs from today's (%v %q)", res.IsError, resultText(res), today.IsError, resultText(today))
+					}
+					var want string
+					switch tc.tool {
+					case "delete_memory":
+						want = "not found: " + m.ID
+					case "delete_all":
+						want = "scope cleared"
+					}
+					if want != "" && resultText(res) != want {
+						t.Errorf("result = %q, want %q", resultText(res), want)
+					}
 					if res.IsError != tc.isError {
 						t.Fatalf("isError = %v, want %v: %s", res.IsError, tc.isError, resultText(res))
 					}

@@ -197,14 +197,20 @@ func TestConsentRefusalIsAlwaysHonored(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newConsentEnv(t)
-			e.seed(t, seedOpts{owner: "alice"})
+			m := e.seed(t, seedOpts{owner: "alice"})
 			c := e.connect(t, protocolCurrent, "alice", manualRoundTrips)
 			args := map[string]any{"scope": e.scope}
 			first := c.tool(t, "delete_all", args)
 			spoil(t, e)
+			before := e.state(t, m)
 			res := c.call(t, &mcp.CallToolParams{Name: "delete_all", Arguments: args,
 				RequestState: first.RequestState, InputResponses: answer(formID(t, first), "cancel")})
 			wantRefusal(t, res, "scope")
+			// The refused call deleted nothing that the spoil step had left.
+			e.wantStates(t, before, m)
+			if name != "cancel after nothing remained" && before != "live" {
+				t.Errorf("the record was %s before the refusal", before)
+			}
 		})
 	}
 
