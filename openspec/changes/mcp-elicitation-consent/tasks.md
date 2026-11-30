@@ -29,7 +29,7 @@
 
 ## 5. Quality gate
 
-- [ ] 5.1 Run lint and the tests. Verify with `task`. Covers: none
+- [x] 5.1 Run lint and the tests. Verify with `task`. Covers: none
 
 ## Workflow follow-up
 

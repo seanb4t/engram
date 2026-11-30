@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -231,7 +232,7 @@ func wantRefusal(t *testing.T, res *mcp.CallToolResult, field string) {
 	}
 }
 
-func outcomes(t *testing.T, res *mcp.CallToolResult) []string {
+func results(t *testing.T, res *mcp.CallToolResult) []archiveResult {
 	t.Helper()
 	b, err := json.Marshal(res.StructuredContent)
 	if err != nil {
@@ -243,8 +244,14 @@ func outcomes(t *testing.T, res *mcp.CallToolResult) []string {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatalf("unmarshal %s: %v", b, err)
 	}
-	words := make([]string, 0, len(out.Results))
-	for _, r := range out.Results {
+	return out.Results
+}
+
+func outcomes(t *testing.T, res *mcp.CallToolResult) []string {
+	t.Helper()
+	rs := results(t, res)
+	words := make([]string, 0, len(rs))
+	for _, r := range rs {
 		words = append(words, r.Outcome)
 	}
 	return words
@@ -365,8 +372,12 @@ func TestConsent(t *testing.T) {
 				c := e.connect(t, version, "alice")
 				res := c.tool(t, "archive_memory", ids(b, a))
 				wantOK(t, res)
-				if got := strings.Join(outcomes(t, res), ","); got != "archived,archived" {
-					t.Errorf("outcomes = %s", got)
+				want := []archiveResult{
+					{Requested: b.ID, ID: b.ID, Outcome: outcomeArchived},
+					{Requested: a.ID, ID: a.ID, Outcome: outcomeArchived},
+				}
+				if got := results(t, res); !slices.Equal(got, want) {
+					t.Errorf("results = %+v, want the caller's order %+v", got, want)
 				}
 				e.wantStates(t, "archived", a, b)
 			})
