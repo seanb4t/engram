@@ -45,7 +45,7 @@ See proposal.md for the motivation. The requirements are in `specs/mcp-events/sp
 
 ## Decisions
 
-### D1. Wait for go-sdk, with a documented earlier path
+### D1: Wait for go-sdk, with a documented earlier path
 
 The default plan waits for a tagged go-sdk release with Events support, per rule `xvqj44e5mk`.
 Task group 1 is that blocker.
@@ -59,7 +59,7 @@ from "wait" to "record the decision", and the rest of the tasks hold.
 - Alternative: hand-roll JSON-RPC handling in front of go-sdk. Rejected. It bypasses the SDK's
   dispatch, auth context and error encoding.
 
-### D2. One server per protocol generation
+### D2: One server per protocol generation
 
 The stateless handler gets a server that advertises Events and registers the two methods. The
 stateful handler gets a server without them. One constructor registers the tools on both, so the
@@ -69,7 +69,7 @@ tool set stays identical (mcp-transport, "Tool behavior is the same on both gene
   Rejected. The `initialize` result then still advertises the extension to legacy clients,
   because capabilities are per server, not per request.
 
-### D3. The store is the event log
+### D3: The store is the event log
 
 A `memory.revealed` occurrence is a record whose `not_before` lies in (cursor position, poll
 instant]. The poll runs one filtered, ordered read:
@@ -84,7 +84,7 @@ The recall gate already holds `not_before <= now`, so the upper bound needs no e
 - Alternative: at each `not_before`, write a reveal row. Rejected. It needs a background
   writer, which breaks the stateless goal and adds a write the user did not ask for.
 
-### D4. Cursor is `listCursor` over `not_before`
+### D4: Cursor is `listCursor` over `not_before`
 
 The cursor is `encodeCursor(listCursor{C: <not_before second>, Seen: <ids returned at C>})`.
 A null cursor returns a cursor at the poll instant with an empty `Seen`. A malformed cursor fails
@@ -93,13 +93,13 @@ already enforces (`MaxRecallLimit`) caps one second's backlog at 1000 ids.
 
 - Alternative: a new cursor format. Rejected. The existing one has the same shape and a fuzz target.
 
-### D5. Errors and hint codes
+### D5: Errors and hint codes
 
 Each rejection uses the existing envelope (`field=<name> hint=<code>: <text>`) as the JSON-RPC
 error message. The JSON-RPC code follows SEP-3415: `-32602` for a bad cursor, bad arguments or an
 out-of-range `maxEvents`, and `-32023` for an unknown event name. No new hint code is needed.
 
-### D6. Settings
+### D6: Settings
 
 | Key | Default | Validation | Helm value |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ out-of-range `maxEvents`, and `-32023` for an unknown event name. No new hint co
 Both load through `internal/config` (koanf, env first, `--flag` override). The extension is off
 by default because the extension is Beta and client support is not verified.
 
-### D7. Test kinds
+### D7: Test kinds
 
 | Requirement | Test kind |
 | --- | --- |
@@ -134,11 +134,6 @@ appears exactly once.
 
 ## Risks / Trade-offs
 
-- [A record stored with `not_before` already in the past, but after the client's cursor, is
-  reported as a reveal although it was never hidden.] → Accepted. The event says "this record is
-  now visible", which is true. The skill text says so.
-- [A record whose window opens and closes between two polls is never reported.] → Accepted. It is
-  expired at poll time, and the recall gate hides it. The docs state this.
 - [Ordering by `not_before` relies on Qdrant `order_by` over the integer index.] → Measurement to
   take before shipping: the poll latency at production shape with an empty result, which is the
   common case, compared with an unordered `Count`.
@@ -146,6 +141,56 @@ appears exactly once.
   client works before the docs call it supported.
 - [Occurrence `summary` text is user-authored and can carry prompt injection.] → The payload is
   minimal, and the skill tells the agent to treat it as untrusted data, as SEP-3415 requires.
+
+## Requirement map
+
+| Requirement | Decision |
+|---|---|
+| events/list offers one poll-only event type | D1, D3 |
+| A null cursor starts from now | D4 |
+| A poll returns each reveal after the cursor in reveal order | D3, D4 |
+| An occurrence carries a minimal payload and no content | D3 |
+| A poll applies the recall read rules at poll time | D3 |
+| Arguments narrow the occurrences | D3 |
+| maxEvents bounds a page and hasMore drains the rest | D3, D4 |
+| maxAgeMs caps replay and reports a gap | D4 |
+| Invalid poll requests are rejected without partial results | D5 |
+| Polling never writes | D3 |
+| The Events extension follows the operator setting on the 2026-07-28 generation | D2, D6 |
+| A legacy session never offers the Events extension | D2 |
+| A disabled Events extension answers method not found | D2, D6 |
+
+## Reuse
+
+- The two generation servers follow `cmd/engram/serve.go` (`newMCPServer`, `mcpTransport`) and the
+  router in `cmd/engram/mcpprotocol.go`.
+- The reveal read follows `internal/store/store.go` (`activeWindowConditions`, the read envelope of
+  `Store.Search`, the `not_before` index in `ensureIndexes`).
+- The cursor reuses `internal/store/cursor.go` (`listCursor`, `encodeCursor`, `decodeCursor`) and
+  its fuzz target `internal/store/cursor_fuzz_test.go`.
+- The caller comes from `internal/server/identity.go` (`callerFromContext`).
+- The events handlers live in `internal/server/events.go` (new), beside `internal/server/tools.go`.
+- The settings follow `internal/config/registry.go` and `internal/config/validate.go`, and the chart
+  follows `charts/engram/values.yaml` and `charts/engram/templates/memory-mcp.yaml`.
+- The reference page follows `docs-site/src/content/docs/reference/tools.md`, and the new page is
+  `docs-site/src/content/docs/reference/events.md` (new).
+
+## Invariants
+
+- I1: A poll never writes to the store. Enforced: `internal/server/events.go`. Test: `TestModelEventsPoll`.
+- I2: A caller receives an occurrence only for a record that the same caller can read through recall at the poll instant. Enforced: `internal/store/store.go`. Test: `TestEventsPollRecallRules`.
+- I3: A malformed cursor or argument returns an error and no occurrences. Enforced: `internal/server/events.go`. Test: `FuzzEventsPollParams`.
+- I4: A legacy session never sees the Events extension or its methods. Enforced: `cmd/engram/serve.go`. Test: `TestEventsLegacyNeverOffered`.
+
+## Not covered
+
+- A record stored with `not_before` already in the past, but after the client's cursor, is reported
+  as a reveal although it was never hidden. The event says that the record is now visible, which is
+  true, and the skill text says so.
+- A record whose window opens and closes between two polls is never reported. It is expired at poll
+  time, and the recall gate hides it. The docs state this.
+- Push (`events/stream`) and webhook (`events/subscribe`) delivery, and any event other than
+  `memory.revealed`. The first slice is poll-only.
 
 ## Migration Plan
 
