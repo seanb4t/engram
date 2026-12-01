@@ -37,9 +37,9 @@
 
 ## 6. The CLI lane
 
-- [ ] 6.1 Add `engram fetch` in `cmd/engram/client_fetch.go`, as design D14 describes. Add `TestClientFetch` with one subtest per scenario of its requirement, titled by the scenario, against a fake Connect server. Verify with `go test -v ./cmd/engram -run TestClientFetch` and its `--- PASS: TestClientFetch` line. Covers: A page is fetched with a question
-- [ ] 6.2 Regenerate the surfaces and the catalog golden. Add `TestCatalogFetchRow` with the "Fetch row" scenario. Verify with `task surfaces:gen && go test -v ./cmd/engram -run TestCatalogFetchRow` and its `--- PASS: TestCatalogFetchRow` line. Covers: Every new verb is catalogued with its blast radius
-- [ ] 6.3 Document `engram fetch` in docs-site `guides/cli.md`. Verify with `task lint:markdown`. Covers: none
+- [x] 6.1 Add `engram fetch` in `cmd/engram/client_fetch.go`, as design D14 describes. Add `TestClientFetch` with one subtest per scenario of its requirement, titled by the scenario, against a fake Connect server. Verify with `go test -v ./cmd/engram -run TestClientFetch` and its `--- PASS: TestClientFetch` line. Covers: A page is fetched with a question
+- [x] 6.2 Regenerate the surfaces and the catalog golden. Add `TestCatalogFetchRow` with the "Fetch row" scenario. Verify with `task surfaces:gen && go test -v ./cmd/engram -run TestCatalogFetchRow` and its `--- PASS: TestCatalogFetchRow` line. Covers: Every new verb is catalogued with its blast radius
+- [x] 6.3 Document `engram fetch` in docs-site `guides/cli.md`. Verify with `task lint:markdown`. Covers: none
 
 ## 7. Guidance and measurement
 

@@ -128,7 +128,7 @@ var operations = []Operation{
 		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
 	},
 	{
-		MCPTool: "fetch_source", CLICommand: "",
+		MCPTool: "fetch_source", CLICommand: "fetch",
 		// The one open-world row: the call reads a page outside engram. It
 		// writes nothing, so it is read-only, and a repeat changes nothing.
 		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: true},
