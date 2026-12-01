@@ -59,7 +59,9 @@ provider with the non-blocking `SetProvider`, and adds the telemetry hooks of D9
 `*flags.Client`. A later change declares a flag as a typed handle, `flags.Bool` or
 `flags.String`, and evaluates it with `client.Bool(ctx, handle, ec)` or `client.String(ctx,
 handle, ec)`. The evaluation passes the declared default as the SDK default value, so every SDK
-error path returns it.
+error path returns it. After the SDK call, the client compares the value with the declared
+variant values. If no variant holds that value, the client returns the declared default. This
+check covers an OFREP answer of the right type that the declaration does not know.
 
 - Alternative: write our own flag types and evaluator. Rejected. OpenFeature is the established
   standard, and rule `xvqj44e5mk` prefers it. It also gives the remote provider and the telemetry
@@ -118,8 +120,14 @@ object keyed by flag key:
 }
 ```
 
-`internal/flags/config.go` (new) parses it with `encoding/json` and `DisallowUnknownFields`. The
-parse checks each rule of the spec requirement "Invalid flag configuration stops the start". Each
+`internal/flags/config.go` (new) parses it in two steps with `encoding/json`. First it decodes
+the value into a map of flag key to raw JSON. Then it decodes each flag with its own decoder
+and `DisallowUnknownFields`, and it wraps each error with `ENGRAM_FLAGS` and the flag key. Each
+decoder must reach `io.EOF` after its value, so trailing data is an error. A JSON decoder alone
+stops after the first value. The parse checks each rule of the spec requirement "Invalid flag
+configuration stops the start". It also rejects a list that is present and empty, as it rejects
+an empty entry. An empty string, only white space and `{}` each parse to no flag entry, which
+is the meaning of an empty `ENGRAM_FLAGS`. Each
 error names `ENGRAM_FLAGS` and the flag key. `runServe` returns it through `usageErrorf`, so the
 process exits 2 before it listens.
 
@@ -138,8 +146,13 @@ YAML, not a JSON string.
 configuration sets a `default`, it replaces the declared one. Each flag with rules gets a
 `ContextEvaluator`. It walks the rules in order and returns the variant of the first rule that
 matches. It sets the reason `TARGETING_MATCH` for a rule with a variant and `SPLIT` for a split.
-When no rule matches, it returns no value, and the provider falls back to the default variant
-with the reason `STATIC`. The provider holds no network client.
+When no rule matches, it returns the value of the effective default variant, with that variant
+name and the reason `DEFAULT`. The effective default is the configured `default`, else the
+declared one. The evaluator must return the value itself. `InMemoryFlag.Resolve` in go-sdk
+v1.20.0 (`openfeature/memprovider/in_memory_provider.go`) returns the result of the evaluator as
+it is. It reads `DefaultVariant` only for a flag with no evaluator. A nil value then fails the
+type check, and the caller gets the declared default with an error. A flag with no rule gets no
+evaluator, so `Resolve` returns `DefaultVariant` with the reason `STATIC`. The provider holds no network client.
 
 If each list of a rule contains the context value, the rule matches. Lists compare whole
 strings. An empty context value never matches a list, because the parse rejects an empty entry.
@@ -171,7 +184,8 @@ service. So the owner value leaves the process, to the service that the operator
 configure guide states this.
 
 `Config.Validate` checks the provider keys: the enum, the absolute `http` or `https` URL, and that
-`ofrep` and a non-empty `ENGRAM_FLAGS` are not set together.
+`ofrep` and a non-empty `ENGRAM_FLAGS` are not set together. Empty has the meaning of D4, so
+`ofrep` with `{}` starts. If `memory.flags` holds no entry, the chart renders no `ENGRAM_FLAGS`.
 
 - Alternative: the flagd provider in RPC mode. Rejected. It ties engram to one service. A flagd
   server also speaks OFREP, so the OFREP provider reaches flagd and other services.
@@ -204,7 +218,11 @@ The metrics hook records `feature_flag.evaluation_requests_total`,
 `feature_flag.evaluation_success_total`, `feature_flag.evaluation_error_total` and
 `feature_flag.evaluation_active_count`. Its attributes are the flag key, the provider name, the
 variant and the reason. The traces hook adds a `feature_flag.evaluation` event to the span in the
-context. Neither hook reads the evaluation context, and the metadata dimension option stays off.
+context. Neither hook reads the evaluation context, and the metadata dimension option stays off. In
+v0.3.8, `eventAttributes` in `pkg/traces.go` reads the flag key, the provider name, the value,
+the variant and the reason. It also reads the flag metadata keys `contextId`, `flagSetId` and
+`version`. The
+configuration provider sets no flag metadata.
 So no owner, client or scope value reaches an attribute.
 
 - Alternative: a hand-made hook that calls the SDK `telemetry.CreateEvaluationEvent`. Rejected.
@@ -258,21 +276,34 @@ keys are the candidates:
 
 The egress allowlists stay configuration in every case, because they are limits, not rollout.
 
-### D13: Test kinds
+### D13: The reference page and its gate
+
+docs-site `reference/flags.md` (new) holds one table with the columns key, type, variants,
+default, issue and removal condition, one row per declared flag. Variants are written as
+`name=value` pairs, in sorted name order and separated by commas. The issue is `#<n>`.
+
+`TestFlagsReferenceDoc` in `internal/flags/docs_test.go` (new) parses the rows into records. It
+compares them with `Declared` in both directions: the set of keys must be equal, and each field
+of a row must equal the field of its declaration. Each mismatch names the key and the column.
+The test runs the comparison through a helper that takes the declarations as an argument. Its
+red-control subtests pass a test declaration with no row, a row with no declaration and a row
+with another default.
+
+### D14: Test kinds
 
 | Requirement | Test kind |
 |---|---|
 | Each flag declares its owner and its end | scenario `TestValidateDecl`, plus `TestDeclared` over the real registry |
-| The flags reference lists every declared flag | scenario `TestFlagsReferenceDoc`, after `internal/config/decisions_docs_test.go` |
+| The flags reference lists every declared flag | scenario `TestFlagsReferenceDoc` with red-control subtests (D13) |
 | An unconfigured flag resolves to its default variant | scenario `TestEvaluate` |
 | The configuration provider is the default | scenario `TestEvaluate` |
 | A configuration rule targets owner, client and scope | scenario `TestConfigRules`, plus `TestPropertyFirstMatch` |
 | A percentage split is stable per owner | `TestPropertySplitStable`, plus scenario `TestSplitWeights` |
-| The evaluation context names the owner, the client and the scope | scenario `TestFlagContextLanes`, `internal/server` |
+| The evaluation context names the owner, the client and the scope | scenario `TestFlagContextLanes`, `internal/server`, through a real flag client |
 | Invalid flag configuration stops the start | scenario `TestParseRules`, `FuzzParseRules`, plus `TestServeFlagsExit` in `cmd/engram` |
 | The OFREP provider is opt-in | scenario `TestOFREPProvider` against an `httptest` OFREP fake |
 | Invalid provider configuration stops the start | scenario `TestFlagsProviderSettings`, `internal/config` |
-| A flag evaluation never fails a request | scenario `TestEvaluateFailure`, plus `TestStartupGate` gains a subtest |
+| A flag evaluation never fails a request | scenario `TestEvaluateFailure`, `TestOFREPProvider` and `TestNewDoesNotWaitForService` |
 | Flag evaluations appear in telemetry | scenario `TestFlagTelemetry` on an SDK manual reader and an in-memory span recorder |
 | A design invariant is never a flag | scenario `TestParseRules` (undeclared key), plus a review step for the docs page |
 
@@ -283,6 +314,14 @@ property, so it needs no model.
 `TestPropertySplitStable` draws a flag key, an owner and weights. It checks that two providers
 built from the same configuration give the same variant, and that the variant is one with a
 positive weight.
+
+`TestFlagContextLanes` builds a flag client with the configuration provider and a test
+declaration. It asserts the evaluated variant per lane, not only the context values.
+
+`TestNewDoesNotWaitForService` points the OFREP provider at an `httptest` server whose handler
+blocks until the test ends. `flags.New` must return within 100 ms, and an evaluation must return
+the declared default within 1.5 s. This test holds I6. The readiness gate has no flag input,
+because `runServe` never passes the flag client to it.
 
 `TestOFREPProvider` checks our wiring: the URL, the bearer token, the context that reaches the
 fake, and the change of answer without a new client. It asserts nothing about the provider's own
@@ -313,7 +352,7 @@ owner, client and scope values. It does not test the hook's counter logic as suc
 | Requirement | Decision |
 |---|---|
 | Each flag declares its owner and its end | D3 |
-| The flags reference lists every declared flag | D3, D11 |
+| The flags reference lists every declared flag | D3, D13 |
 | An unconfigured flag resolves to its default variant | D1, D5 |
 | The configuration provider is the default | D4, D5, D10 |
 | A configuration rule targets owner, client and scope | D5 |
@@ -321,7 +360,7 @@ owner, client and scope values. It does not test the hook's counter logic as suc
 | The evaluation context names the owner, the client and the scope | D8 |
 | Invalid flag configuration stops the start | D4 |
 | The OFREP provider is opt-in | D7, D10 |
-| Invalid provider configuration stops the start | D7, D10 |
+| Invalid provider configuration stops the start | D4, D7, D10 |
 | A flag evaluation never fails a request | D1, D7 |
 | Flag evaluations appear in telemetry | D9 |
 | A design invariant is never a flag | D3, D4, D11 |
@@ -345,19 +384,20 @@ owner, client and scope values. It does not test the hook's counter logic as suc
 - `cmd/engram/serve.go` builds the flag client after `telemetry.InitLayerMetrics`.
 - The chart values follow `charts/engram/values.yaml` and the secret pattern of
   `ENGRAM_OIDC_CLIENT_SECRET` in `charts/engram/templates/_helpers.tpl`.
-- `internal/flags/docs_test.go` (new) follows `internal/config/decisions_docs_test.go`.
+- `internal/flags/docs_test.go` (new) follows `internal/config/decisions_docs_test.go`, and
+  parses table rows as D13 describes.
 - `docs-site/src/content/docs/reference/flags.md` (new) and
   `docs-site/src/content/docs/contributing/feature-flags.md` (new) follow
   `docs-site/src/content/docs/contributing/testing.md`.
 
 ## Invariants
 
-- I1: Every evaluation returns a declared variant of its flag, whatever the configuration or the provider answer. Enforced: `internal/flags/flags.go`. Test: `TestEvaluateFailure`.
+- I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. Enforced: `internal/flags/flags.go`. Test: `TestEvaluateFailure`.
 - I2: Configuration can name only declared flags and declared variants. Enforced: `internal/flags/config.go`. Test: `FuzzParseRules`.
 - I3: For a fixed configuration, the variant of a caller depends only on the flag key, the owner, the client and the scope. Enforced: `internal/flags/configprovider.go`. Test: `TestPropertySplitStable`.
 - I4: The first matching rule decides the variant. Enforced: `internal/flags/configprovider.go`. Test: `TestPropertyFirstMatch`.
 - I5: No telemetry attribute carries the owner, client or scope value under the configuration provider. Enforced: `internal/flags/telemetry.go`. Test: `TestFlagTelemetry`.
-- I6: The start and readiness of `engram serve` do not wait on the flag service. Enforced: `internal/flags/flags.go`. Test: `TestStartupGate`.
+- I6: The start and readiness of `engram serve` do not wait on the flag service. Enforced: `internal/flags/flags.go`. Test: `TestNewDoesNotWaitForService`.
 
 ## Not covered
 

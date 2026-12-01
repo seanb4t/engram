@@ -39,6 +39,18 @@ differ, THEN `task` SHALL fail.
 - **WHEN** `task` runs
 - **THEN** it fails and names the flag key
 
+#### Scenario: A row with no declaration
+
+- **GIVEN** a row of `reference/flags.md` whose key no declaration holds
+- **WHEN** `task` runs
+- **THEN** it fails and names the key of the row
+
+#### Scenario: A row with another default
+
+- **GIVEN** a row whose default variant differs from the default of its declaration
+- **WHEN** `task` runs
+- **THEN** it fails and names the flag key and the column
+
 ### Requirement: An unconfigured flag resolves to its default variant
 
 WHEN no provider configuration names a flag, an evaluation of that flag SHALL return its
@@ -81,6 +93,13 @@ default variant SHALL apply.
 - **GIVEN** a rule with the client list `codex` and the scope list `repo:github.com/x/y`, and the variant `on`
 - **WHEN** a `codex` caller runs the flagged behavior in scope `repo:github.com/x/y`, and again in another scope
 - **THEN** it behaves as `on` in the first scope and as the default variant in the other scope
+
+#### Scenario: No rule matches
+
+- **GIVEN** `example.behavior` is declared with default `on`
+- **AND** `ENGRAM_FLAGS` sets its default to `off` and holds one rule with the owner list `a@example.com` and the variant `on`
+- **WHEN** owner `b@example.com` runs the flagged behavior
+- **THEN** it behaves as `off`, the configured default
 
 #### Scenario: The first matching rule wins
 
@@ -141,12 +160,23 @@ work that no request started, it SHALL be `server`. The scope value SHALL be the
 
 IF `ENGRAM_FLAGS` is not valid, THEN `engram serve` SHALL exit 2 before it listens. Its stderr
 SHALL name `ENGRAM_FLAGS` and the flag key at fault. The scenarios below name
-each invalid form.
+each invalid form. An empty string, only white space and `{}` each count as an
+empty `ENGRAM_FLAGS`.
 
 #### Scenario: Not JSON
 
 - **WHEN** `engram serve` starts with `ENGRAM_FLAGS` equal to `on`
 - **THEN** it exits 2 and its stderr names `ENGRAM_FLAGS`
+
+#### Scenario: Trailing data after the object
+
+- **WHEN** `ENGRAM_FLAGS` is `{"example.behavior":{"default":"off"}} on`
+- **THEN** `engram serve` exits 2 and its stderr names `ENGRAM_FLAGS`
+
+#### Scenario: An unknown rule field
+
+- **WHEN** a rule of `example.behavior` holds the field `owner` in place of `owners`
+- **THEN** `engram serve` exits 2 and its stderr names `ENGRAM_FLAGS` and `example.behavior`
 
 #### Scenario: An undeclared flag
 
@@ -156,6 +186,16 @@ each invalid form.
 #### Scenario: An undeclared variant
 
 - **WHEN** `ENGRAM_FLAGS` sets `example.behavior` to the variant `maybe`
+- **THEN** `engram serve` exits 2 and its stderr names `example.behavior` and `maybe`
+
+#### Scenario: An undeclared variant in a rule
+
+- **WHEN** a rule of `example.behavior` holds the owner list `a@example.com` and the variant `maybe`
+- **THEN** `engram serve` exits 2 and its stderr names `example.behavior` and `maybe`
+
+#### Scenario: An undeclared variant in a split
+
+- **WHEN** a rule of `example.behavior` splits `maybe` 100
 - **THEN** `engram serve` exits 2 and its stderr names `example.behavior` and `maybe`
 
 #### Scenario: A rule with no list
@@ -168,6 +208,11 @@ each invalid form.
 - **WHEN** a rule of `example.behavior` holds the owner list `[""]`
 - **THEN** `engram serve` exits 2 and its stderr names `example.behavior`
 
+#### Scenario: An empty list
+
+- **WHEN** a rule of `example.behavior` holds the owner list `[]` and the client list `codex`
+- **THEN** `engram serve` exits 2 and its stderr names `example.behavior`
+
 #### Scenario: Both a variant and a split
 
 - **WHEN** a rule of `example.behavior` holds the variant `on` and a split
@@ -177,6 +222,16 @@ each invalid form.
 
 - **WHEN** a rule of `example.behavior` splits `on` 30 and `off` 60
 - **THEN** `engram serve` exits 2 and its stderr names `example.behavior`
+
+#### Scenario: Weights that sum to more than 100
+
+- **WHEN** a rule of `example.behavior` splits `on` 51 and `off` 50
+- **THEN** `engram serve` exits 2 and its stderr names `example.behavior`
+
+#### Scenario: A zero weight
+
+- **WHEN** a rule of `example.behavior` holds a client list and splits `on` 0 and `off` 100
+- **THEN** `engram serve` starts, and every matching caller gets `off`
 
 #### Scenario: A negative weight
 
@@ -223,6 +278,11 @@ provider, OFREP with no URL or a URL that is not `http` or `https`, and OFREP to
 - **WHEN** `ENGRAM_FLAGS_OFREP_URL` is `ftp://flags.example.com`
 - **THEN** `engram serve` exits 2 and its stderr names `ENGRAM_FLAGS_OFREP_URL`
 
+#### Scenario: OFREP with an empty object
+
+- **WHEN** `ENGRAM_FLAGS_PROVIDER` is `ofrep`, `ENGRAM_FLAGS_OFREP_URL` is set and `ENGRAM_FLAGS` is `{}`
+- **THEN** `engram serve` starts with the OFREP provider
+
 #### Scenario: OFREP and configuration rules together
 
 - **WHEN** `ENGRAM_FLAGS_PROVIDER` is `ofrep` and `ENGRAM_FLAGS` is not empty
@@ -230,8 +290,8 @@ provider, OFREP with no URL or a URL that is not `http` or `https`, and OFREP to
 
 ### Requirement: A flag evaluation never fails a request
 
-IF a provider fails or answers with a value of the wrong type, THEN the evaluation SHALL return
-the declared default variant of the flag. The request SHALL
+IF a provider fails or answers with an undeclared value, THEN the evaluation SHALL return the
+declared default variant of the flag. The request SHALL
 continue with that variant. The start and the readiness of the server SHALL NOT
 depend on the flag service.
 
@@ -246,6 +306,13 @@ depend on the flag service.
 - **GIVEN** the service answers the boolean flag `example.enabled` with the string `yes`
 - **WHEN** a caller runs the flagged behavior
 - **THEN** it behaves as the declared default of `example.enabled`
+
+#### Scenario: An undeclared value from the service
+
+- **GIVEN** the string flag `example.mode` declares the values `a` and `b`
+- **AND** the service answers `example.mode` with `banana`
+- **WHEN** a caller runs the flagged behavior
+- **THEN** it behaves as the declared default of `example.mode`
 
 #### Scenario: Ready without the service
 
