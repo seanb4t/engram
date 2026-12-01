@@ -34,8 +34,9 @@ The workflows of the Project set most of the status. You set the rest by hand.
 | The issue opens again | Next |
 | You choose the next item. For a change, it is the next change of the plan | Next, by hand |
 | The work starts | In progress, by hand |
+| You move the item to Done | The Project closes the issue |
 
-The "Sync with issue status" setting of the Project stays off. With it on, a move to Done closes the issue with no comment.
+The "Sync with issue status" setting of the Project stays off. Before you move an item to Done by hand, write a comment on the issue that gives the evidence: a commit, a pull request, or a file and line.
 
 A pull request names its issue with `Closes #<number>` in its body. The merge then closes the issue, and the Project moves it to Done. A pull request that belongs to an issue but does not finish it writes `Part of #<number>`. Examples are an archive and a follow-up to merged work. Only a trivial fix, such as a typo or a format change, writes `Closes: none` and the reason. Renovate and release-please pull requests need no line.
 
