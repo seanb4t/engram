@@ -397,6 +397,16 @@ the request, never by which headers the caller sent.
 Source: `internal/config` (the `connect.headless` registry row) + `cmd/engram/serve.go`
 (`connectHeadlessGuard`, `connectResolverFor`) + `internal/server/connectbearer.go`.
 
+### Consent form key
+
+The [consent form](/reference/tools/#consent-form) signs its request state with a key
+derived from `ENGRAM_UI_COOKIE_KEY`, also when the web UI is off. Without that variable,
+each process uses its own random key.
+
+If you run more than one replica, set `ENGRAM_UI_COOKIE_KEY` to the same value on every
+replica. Otherwise a replica rejects an answer to a form that another replica sent. The
+server does not start when the value does not decode to 32 bytes.
+
 ## Logging
 
 | Environment variable | Default | Description |

@@ -206,7 +206,9 @@ in caller-supplied order (`archived` / `already_archived` / `restored` /
 `not_archived` / `not_found`), owner-only — a record you do not own reads
 `not_found`, indistinguishable from a nonexistent id, and never echoes its
 UUID. Agent use is gated on the user agreeing to it in the conversation, never
-on the agent's own judgment; the client-tier `engram archive <id>...` /
+on the agent's own judgment (for a client that declares form elicitation,
+`archive_memory`, `restore_memory`, `delete_memory` and `delete_all` also ask
+the user in a form, and a refusal returns `hint=consent_declined`); the client-tier `engram archive <id>...` /
 `engram restore <id>...` run the same batch as the caller's own principal,
 while `engram spine-review archive` / `restore` remain the operator-tier
 path, unchanged. `archived_at` shares supersession's soft-hidden-

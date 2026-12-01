@@ -3084,22 +3084,31 @@ func (s *Store) DeleteAll(ctx context.Context, scope string, subj Subject) (err 
 		}
 	}()
 
-	owner, kind, ok := principalParams(subj)
-	if !ok {
-		return fmt.Errorf("%w: nil subject", ErrNotFound)
+	filter, err := s.deleteAllFilter(ctx, scope, subj)
+	if err != nil || filter == nil {
+		return err
 	}
-	if !s.decideBucket(ctx, owner, kind, authz.ActionDelete, authz.BucketOwn).Allow {
-		return nil
-	}
-	filter := &qdrant.Filter{Must: []*qdrant.Condition{
-		qdrant.NewMatch("scope", scope),
-		qdrant.NewMatch("owner", owner),
-	}}
 	_, err = s.client.Delete(ctx, &qdrant.DeletePoints{
 		CollectionName: s.collection, Wait: qdrant.PtrOf(true),
 		Points: qdrant.NewPointsSelectorFilter(filter),
 	})
 	return err
+}
+
+// deleteAllFilter selects the records DeleteAll removes: the subject's own in
+// scope. A nil filter with no error means the policy grants nothing.
+func (s *Store) deleteAllFilter(ctx context.Context, scope string, subj Subject) (*qdrant.Filter, error) {
+	owner, kind, ok := principalParams(subj)
+	if !ok {
+		return nil, fmt.Errorf("%w: nil subject", ErrNotFound)
+	}
+	if !s.decideBucket(ctx, owner, kind, authz.ActionDelete, authz.BucketOwn).Allow {
+		return nil, nil
+	}
+	return &qdrant.Filter{Must: []*qdrant.Condition{
+		qdrant.NewMatch("scope", scope),
+		qdrant.NewMatch("owner", owner),
+	}}, nil
 }
 
 // PruneExpired deletes every record whose not_after is strictly before the given

@@ -385,6 +385,49 @@ func (s *spyStore) DeleteAll(_ context.Context, scope string, subj store.Subject
 	return nil
 }
 
+// The previews mirror the fake writes above without mutating or recording, so
+// call-log assertions keep seeing only the writes.
+func (s *spyStore) PreviewArchive(_ context.Context, id string, subj store.Subject) (store.ArchiveResult, store.Memory, error) {
+	return s.previewArchiveState(id, subj, func(m store.Memory) bool { return m.ArchivedAt == nil })
+}
+
+func (s *spyStore) PreviewRestore(_ context.Context, id string, subj store.Subject) (store.ArchiveResult, store.Memory, error) {
+	return s.previewArchiveState(id, subj, func(m store.Memory) bool { return m.ArchivedAt != nil })
+}
+
+func (s *spyStore) previewArchiveState(id string, subj store.Subject, changes func(store.Memory) bool) (store.ArchiveResult, store.Memory, error) {
+	m, err := s.PreviewDelete(context.Background(), id, subj)
+	if err != nil {
+		return store.ArchiveResult{ID: id, Outcome: store.ArchiveOutcomeNotFound}, store.Memory{}, err
+	}
+	if !changes(m) {
+		return store.ArchiveResult{ID: id, Outcome: store.ArchiveOutcomeAlready}, m, nil
+	}
+	return store.ArchiveResult{ID: id, Outcome: store.ArchiveOutcomeChanged}, m, nil
+}
+
+func (s *spyStore) PreviewDelete(_ context.Context, id string, subj store.Subject) (store.Memory, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.records[id]
+	if !ok || m.Owner != ownerOfSubject(subj) {
+		return store.Memory{}, fmt.Errorf("%w: %s", store.ErrNotFound, id)
+	}
+	return m, nil
+}
+
+func (s *spyStore) PreviewDeleteAll(_ context.Context, scope string, subj store.Subject) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for id, m := range s.records {
+		if m.Scope == scope && m.Owner == ownerOfSubject(subj) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
 func (s *spyStore) List(_ context.Context, scope string, subj store.Subject, opts store.ListOptions) ([]store.Memory, uint64, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

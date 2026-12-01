@@ -15,10 +15,8 @@ import (
 )
 
 // CSRFCookieName and CSRFHeaderName are the server-side copies of the wire
-// contract minted by webauth.CSRFCookieName / webauth.CSRFHeaderName. The two
-// packages cannot import each other (resolver.go precedent: internal/server
-// already depends on internal/webauth's Resolve func value, never the
-// reverse), so these constants are re-declared here and cross-checked by a
+// contract minted by webauth.CSRFCookieName / webauth.CSRFHeaderName. The
+// Connect lane keeps its own copies, which are cross-checked by a
 // cmd/engram test (plan 03) that asserts they are byte-for-byte equal.
 const (
 	CSRFCookieName = "engram_csrf"

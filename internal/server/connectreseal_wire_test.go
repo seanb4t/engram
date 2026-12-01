@@ -31,8 +31,7 @@ import (
 // REAL (non-nil, non-spy) codec-backed resealFunc, mounted over a real
 // httptest.NewServer alongside the rest of the interceptor chain.
 //
-// internal/server deliberately does not import internal/webauth (see
-// CSRFCookieName's comment atop connectcsrf.go), so testSessionCodec below is
+// The interceptor takes a resealFunc and knows no codec, so testSessionCodec below is
 // a small, independent, real AES-256-GCM seal/unseal pair — same algorithm
 // and payload shape ({owner, exp, v}) as webauth.SessionCodec — used only to
 // drive a resealFunc that performs the identical unseal -> guard ->

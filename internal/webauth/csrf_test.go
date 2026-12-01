@@ -4,6 +4,7 @@
 package webauth
 
 import (
+	"bytes"
 	"testing"
 	"time"
 )
@@ -93,5 +94,32 @@ func TestNewCSRFSigner_KeyGuard(t *testing.T) {
 	}
 	if _, err := NewCSRFSigner(make([]byte, 32)); err != nil {
 		t.Fatalf("rejected a valid 32-byte key: %v", err)
+	}
+}
+
+// TestDeriveKeyLabelSeparation pins the domain separation that lets a second
+// purpose derive its own sub-key from ui.cookie_key without colliding with
+// k_csrf, and that DeriveCSRFKey stays the csrfInfoLabel derivation.
+func TestDeriveKeyLabelSeparation(t *testing.T) {
+	csrf, err := DeriveCSRFKey(testKey())
+	if err != nil {
+		t.Fatalf("DeriveCSRFKey: %v", err)
+	}
+	same, err := DeriveKey(testKey(), csrfInfoLabel)
+	if err != nil {
+		t.Fatalf("DeriveKey: %v", err)
+	}
+	other, err := DeriveKey(testKey(), "engram-other-v1")
+	if err != nil {
+		t.Fatalf("DeriveKey: %v", err)
+	}
+	if !bytes.Equal(csrf, same) {
+		t.Fatal("DeriveCSRFKey differs from DeriveKey under the csrf label")
+	}
+	if bytes.Equal(csrf, other) {
+		t.Fatal("two labels derived the same key")
+	}
+	if len(other) != 32 {
+		t.Fatalf("derived key length = %d, want 32", len(other))
 	}
 }

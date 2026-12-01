@@ -502,6 +502,14 @@ longer useful, reversibly. The three verbs never overlap.
 agrees to it in this conversation — never on your own judgment, and never as
 routine tidy-up.
 
+**The server can also ask.** If your client supports form elicitation,
+`archive_memory`, `restore_memory`, `delete_memory` and `delete_all` ask the
+user in a form before they change anything. That form does not replace the
+consent rule: agree with the user first, then call. A `hint=consent_declined`
+result means nothing changed. If the detail says that the user declined or
+cancelled, report it and do not retry. If it says that the request expired or
+the records changed, tell the user and ask before you call again.
+
 Both tools take `ids`: 1 to 1000 ids, each a full UUID or `short_id`. The
 result carries one outcome per id, in the caller-supplied order:
 `archived` / `already_archived` / `restored` / `not_archived` / `not_found`.

@@ -147,7 +147,7 @@ func seedRecallHiddenFixture(t *testing.T, st *store.Store, ownerA, ownerB, scop
 }
 
 // numFromAny converts a value read out of an MCP CallTool's StructuredContent
-// (JSON round-tripped, so a stored uint64 arrives as float64) into a uint64
+// (JSON round-tripped, so a stored uint64 arrives as a JSON number) into a uint64
 // for comparison against the Connect proto's native uint64 fields.
 func numFromAny(t *testing.T, v any) uint64 {
 	t.Helper()

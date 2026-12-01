@@ -47,8 +47,9 @@ its tests run against the fixed behavior.
 ### D1: A consent step in the MCP handler, after a read-only preview in the store
 
 Each of the four handlers first asks the store what the call will change, without writing. If
-nothing changes, the handler calls the core method as today and returns its result. Otherwise it
-runs the consent step. If the step passes, the handler calls the core method unchanged.
+nothing changes, the handler returns the result that the call returns today and does not call the
+write, so a record that arrives after the preview is not changed without a form. Otherwise it runs
+the consent step. If the step passes, the handler calls the core method unchanged.
 
 Today no such preview exists. The owner gate and the already-archived check run inside
 `Store.ArchiveAs` and `Store.RestoreAs` in `internal/store/spine.go`, under the record lock, as
@@ -61,7 +62,7 @@ The change adds one read-only preview in `internal/store/preview.go`:
 - `PreviewArchive` and `PreviewRestore` return the outcome that each id would get (`archived`,
   `already_archived`, `restored`, `not_archived` or `not_found`).
 - `PreviewDelete` returns whether the caller can delete the id.
-- `PreviewDeleteAll` returns the count of records in the scope that the caller owns.
+- `PreviewDeleteAll` returns the ids of the records in the scope that the caller owns.
 
 Each preview resolves the record through `getWritable` with the same action as the write, so a
 record the caller cannot write, including another caller's `shared` record, reads `not_found`.
@@ -69,9 +70,12 @@ The write paths call the same classification function after they take the lock. 
 the write therefore share one copy of the rule and cannot drift. `TestStorePreviewMatchesWrite`
 runs each preview and then the write on the same records, and asserts equal outcomes.
 
-The preview runs without the record lock, so a record can change between the preview and the
-write. The write still applies its own check, so a race can only make the write do less than the
-form named, never more.
+The handler previews again on the retry, and the request state binds the previewed ids (D4). If
+the set changed while the form was open, the answer does not count.
+
+The last preview runs without the record lock, so a record can still change in the moment between
+that preview and the write. The write applies its own ownership check, but it can then act on a
+record of the same call that the form did not list. See Not covered.
 
 Alternative rejected: elicit before any preview. Then the form cannot name the records, and a call
 that changes nothing still interrupts the user.
@@ -117,11 +121,12 @@ empty object. If the client lacks form support, the handler skips the consent st
 
 The request state is a base64 value with an HMAC-SHA256 tag. The decoder is
 `base64.RawURLEncoding.Strict()`. The default decoders map two strings that differ only in their
-trailing bits to the same bytes, so a mutated value can verify. The strict decoder rejects it. It carries five values:
+trailing bits to the same bytes, so a mutated value can verify. The strict decoder rejects it. It carries six values:
 
 - the tool name,
 - the caller's owner value,
 - a SHA-256 hash of the canonical tool arguments,
+- a SHA-256 hash of the sorted ids that the preview says the call changes,
 - the input request id,
 - an expiry ten minutes after issue.
 
@@ -129,19 +134,33 @@ If all of the following hold, a retry counts as consent:
 
 - the tag verifies,
 - the state is not expired,
-- tool, owner and argument hash match the current call,
+- tool, owner, argument hash and the hash of the previewed ids match the current call,
 - `InputResponses` holds an accepting answer under the issued request id.
 
 Any other retry gets a fresh input request and changes nothing. The spec scenarios list the cases:
-no state, a state for another record, another caller, or an expired state.
+no state, a state for another record, another caller, a changed record set, or an expired state.
+
+A retry that carries a decline or cancel fails with `consent_declined` before the capability
+check, the preview and the state check. A refusal can only prevent a write, so it needs no
+verification.
+
+The id set is bound rather than a count, because one record that leaves and one that arrives keep
+the count. For `delete_all`, the preview therefore reads every id that the caller owns in the
+scope.
+
+Alternative rejected: bind only tool, caller and arguments. An accept then applies to whatever the
+call would change at that moment, up to ten minutes after the form.
 
 The expiry check reads the time through an injected clock, so that tests can step it to one
 second before and one second after the ten-minute limit.
 
-On a legacy session, go-sdk calls the handler once more with the answers. If the state expired by
-then, the handler returns the `consent_declined` refusal instead of a fresh input request. A fresh
-request at that point reaches the client as an empty result without an error, which reads as
-success.
+On a legacy session, go-sdk elicits during the call and runs the handler again, once for each new
+input request. The gate shows at most one form for each call: if the state expired, the record set
+changed or no decision arrived, the handler returns the `consent_declined` refusal. A session is
+legacy when the request `_meta` names no protocol version of 2026-07-28 or later. The version that
+a client asks for in `initialize` does not tell, because go-sdk negotiates it down.
+
+A rejected answer is logged with its reason, never with the state.
 
 The key is an HKDF-SHA256 sub-key with its own info label. The change adds
 `webauth.DeriveKey(cookieKey, label)` next to `DeriveCSRFKey` in `internal/webauth/csrf.go`, and
@@ -164,7 +183,8 @@ default. If a later deployment needs a separate secret, a key can be added then.
 
 A refusal returns the standard rejection envelope with `hint=consent_declined`. The field is the
 tool's target field: `ids` for archive and restore, `id` for `delete_memory`, `scope` for
-`delete_all`. The text says whether the user declined or cancelled. Success output stays the same,
+`delete_all`. The text says whether the user declined or cancelled, or, on a legacy session, why
+the answer did not count. Success output stays the same,
 so no structured output schema changes. The Connect mapping of this code is not needed, because
 Connect never elicits. `reference/errors.md` lists the code as MCP-only.
 
@@ -184,8 +204,8 @@ an agent can miss it. An error is the clearest signal that nothing happened.
   before the client answers.
 - `TestStorePreviewMatchesWrite` (rapid) runs each store preview and then its write on the same
   records, and asserts that they give the same outcome per id.
-- `TestPropertyConsentRequestState` (rapid): a state verifies only for the exact tool, owner and
-  argument hash it was issued for, and only before expiry. Distinct id lists give distinct
+- `TestPropertyConsentRequestState` (rapid): a state verifies only for the exact tool, owner,
+  argument hash and record set it was issued for, and only before expiry. Distinct id lists give distinct
   argument hashes.
 - `TestModelConsentGate` (rapid state machine against the real store): random sequences of the
   four tools with random answers. The model maps each record id to its state: live, archived,
@@ -210,7 +230,8 @@ an agent can miss it. An error is the clearest signal that nothing happened.
 
 ## Migration Plan
 
-No data migration. Deploy as a normal release. To roll back, deploy the previous release. A request
+No data migration. A set `ENGRAM_UI_COOKIE_KEY` is now checked with the web UI off, so a malformed
+value stops startup. Deploy as a normal release. To roll back, deploy the previous release. A request
 state from the new release that reaches an old server is ignored, and the call runs as before.
 
 ## Requirement map
@@ -224,6 +245,7 @@ state from the new release that reaches an old server is ignored, and the call r
 | A call that changes nothing shows no form | D1, D2 |
 | A client without form elicitation keeps today's behavior | D3 |
 | Only an answer to the server's own request counts as consent | D3, D4 |
+| A changed record set voids the answer | D1, D4 |
 | Consent works on both protocol generations | D2 |
 | No sequence of calls mutates without consent | D1, D4 |
 
@@ -250,7 +272,7 @@ state from the new release that reaches an old server is ignored, and the call r
 ## Invariants
 
 - I1: A consent-gated tool never mutates a record unless the client accepted a form, or the client declared no form elicitation. Enforced: `internal/server/consent.go`. Test: `TestModelConsentGate`.
-- I2: A request state verifies only for the tool, owner, argument hash and request id it was issued for, and only before it expires. Enforced: `internal/server/consent.go`. Test: `TestPropertyConsentRequestState`.
+- I2: A request state verifies only for the tool, owner, argument hash, record set and request id it was issued for, and only before it expires. Enforced: `internal/server/consent.go`. Test: `TestPropertyConsentRequestState`.
 - I3: The request-state decoder never panics and never verifies a mutated value. Enforced: `internal/server/consent.go`. Test: `FuzzConsentRequestState`.
 - I4: Records of another caller never change, whatever the answers. Enforced: `internal/store/store.go`. Test: `TestModelConsentGate`.
 - I5: A store preview gives each id the outcome that the write gives it. Enforced: `internal/store/preview.go`. Test: `TestStorePreviewMatchesWrite`.
@@ -259,9 +281,13 @@ state from the new release that reaches an old server is ignored, and the call r
 
 - A host that renders the form poorly or accepts it without the user. The gate is only as strong
   as the host, and the skill's consent rule stays as a second gate.
-- A replayed accepted answer inside its ten-minute lifetime. All four tools are idempotent, so the
-  replay repeats an effect that already happened.
+- A replayed accepted answer inside its ten-minute lifetime. It applies again if the same records
+  can change again, for example after an archive and then a restore. Only the client that holds the
+  answer can replay it.
+- The summary on the form is the caller's own record text. `update_memory` changes it with no form.
 - A retry that reaches another replica when `ENGRAM_UI_COOKIE_KEY` is not set. Verification fails
   and the user sees a new form. Nothing mutates.
-- A record that changes between the preview and the write. The write keeps its own check, so the
-  call can only do less than the form named.
+- A record of the call that changes in the moment between the last preview and the write. The write
+  keeps its ownership check, but it can act on a record that the form did not list. Closing this
+  needs a write that checks the expected set under its lock, and a `delete_all` by id instead of by
+  filter.
