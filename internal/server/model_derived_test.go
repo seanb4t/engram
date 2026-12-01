@@ -148,6 +148,18 @@ var parityFixtures = map[protoreflect.Name]parityFixture{
 			return callWrite(context.Background(), c.SetVisibility, m.(*engramv1.SetVisibilityRequest), wireActor)
 		},
 	},
+	"FetchSourceRequest": {
+		tool: "fetch_source",
+		request: func(fixtureInput) proto.Message {
+			return &engramv1.FetchSourceRequest{Url: "https://pkg.go.dev/", Question: "valid"}
+		},
+		args: func(fixtureInput) map[string]any {
+			return map[string]any{"url": "https://pkg.go.dev/", "question": "valid"}
+		},
+		send: func(c engramv1connect.EngramServiceClient, m proto.Message) error {
+			return callWrite(context.Background(), c.FetchSource, m.(*engramv1.FetchSourceRequest), wireActor)
+		},
+	},
 	"StoreDiscoveryRequest": {
 		tool:      "store_discovery",
 		discovery: true,
@@ -165,10 +177,20 @@ var parityFixtures = map[protoreflect.Name]parityFixture{
 
 // fieldEdit is one value for one field: a string, or a list of copies of the
 // fixture's first element.
+// fieldEdit sets a field to text, or pads the fixture's own value to padTo
+// bytes so that a shaped field (a URL) stays valid at its bound.
 type fieldEdit struct {
 	text  string
+	padTo int
 	list  bool
 	items int
+}
+
+func (e fieldEdit) value(current string) string {
+	if e.padTo == 0 {
+		return e.text
+	}
+	return current + strings.Repeat("x", e.padTo-len(current))
 }
 
 func (e fieldEdit) applyProto(m protoreflect.Message, path []protoreflect.FieldDescriptor) {
@@ -177,7 +199,7 @@ func (e fieldEdit) applyProto(m protoreflect.Message, path []protoreflect.FieldD
 	}
 	fd := path[len(path)-1]
 	if !e.list {
-		m.Set(fd, protoreflect.ValueOfString(e.text))
+		m.Set(fd, protoreflect.ValueOfString(e.value(m.Get(fd).String())))
 		return
 	}
 	list := m.Mutable(fd).List()
@@ -194,7 +216,8 @@ func (e fieldEdit) applyArgs(args map[string]any, path []string) {
 	}
 	name := path[len(path)-1]
 	if !e.list {
-		args[name] = e.text
+		current, _ := args[name].(string)
+		args[name] = e.value(current)
 		return
 	}
 	args[name] = slices.Repeat(args[name].([]map[string]any)[:1], e.items)
@@ -253,7 +276,7 @@ func (r declaredRule) breakEdits() ([]fieldEdit, bool) {
 func (r declaredRule) boundEdit() (fieldEdit, bool) {
 	switch r.id {
 	case "string.max_bytes":
-		return fieldEdit{text: strings.Repeat("x", int(r.value.Uint()))}, true
+		return fieldEdit{padTo: int(r.value.Uint())}, true
 	case "repeated.max_items":
 		return fieldEdit{list: true, items: int(r.value.Uint())}, true
 	}
