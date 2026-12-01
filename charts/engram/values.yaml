@@ -177,6 +177,21 @@ memory:
     model: "" # ENGRAM_DECISIONS_MODEL; empty means the binary default, pinned "typesafe/jev-1.13" (do not use ~typesafe/jev-latest)
     timeout: "" # ENGRAM_DECISIONS_TIMEOUT; empty means the binary default of 10s
     concurrency: "" # ENGRAM_DECISIONS_CONCURRENCY; empty means the binary default of 4
+  # Fetch through engram (fetch_source). Off by default: an empty provider
+  # renders no ENGRAM_FETCH_* variable, so a fetch call answers enabled=false
+  # and sends no request. "builtin" needs memory.summarize.model and at least
+  # one host in memory.egress.allowedHosts.
+  fetch:
+    provider: "" # ENGRAM_FETCH_PROVIDER; "" (default, off) | "builtin"
+    maxAnswerChars: "" # ENGRAM_FETCH_MAX_ANSWER_CHARS; empty means the binary default of 2000
+    reduceInputChars: "" # ENGRAM_FETCH_REDUCE_INPUT_CHARS; empty means the binary default of 60000
+    reduceTimeout: "" # ENGRAM_FETCH_REDUCE_TIMEOUT; empty means the binary default of 60s
+  # Outbound requests to URLs that a caller supplies. The fetch tool and
+  # source revalidation share these values.
+  egress:
+    allowedHosts: [] # ENGRAM_EGRESS_ALLOWED_HOSTS; exact lower-case host names, no wildcard, no IP address
+    timeout: "" # ENGRAM_EGRESS_TIMEOUT; empty means the binary default of 10s
+    maxBytes: "" # ENGRAM_EGRESS_MAX_BYTES; empty means the binary default of 2097152
   # Search reranking (Jev). The default "lexical" renders no search variable,
   # so search order and response shape stay as shipped (D-10). "jev" reorders
   # search_memory / search_discovery results by the decision provider's

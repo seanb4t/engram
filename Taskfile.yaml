@@ -533,7 +533,7 @@ tasks:
         # must be a deliberate, verified change (re-run the byte-identical
         # Deployment render diff manually) — this checksum guards against
         # silent drift.
-        EXPECTED_CHECKSUM="5dfeade153a1eec5841701f853ec269dad1562b55007f16d2729f63dff147349"
+        EXPECTED_CHECKSUM="564e4bce5dc8b39361cbc09564fc7db1b5308d2e0533b303003b3eb4aadf1e8f"
         ACTUAL_CHECKSUM=$(awk '/define "engram.containerEnv"/{f=1} f{print} f && /^\{\{- end -\}\}$/{exit}' charts/engram/templates/_helpers.tpl | shasum -a 256 | awk '{print $1}')
         if [ "$ACTUAL_CHECKSUM" != "$EXPECTED_CHECKSUM" ]; then
           echo "chart:validate: engram.containerEnv block in _helpers.tpl has drifted (checksum $ACTUAL_CHECKSUM != expected $EXPECTED_CHECKSUM)."
