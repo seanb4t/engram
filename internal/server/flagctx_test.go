@@ -102,6 +102,9 @@ func TestFlagContextLanes(t *testing.T) {
 		if !fc.Bool(t.Context(), laneFlag, flagContextConnect(connectContext(auth.LaneCookie, "a@example.com"), "repo:github.com/x/y")) {
 			t.Error("the scope rule did not match its scope")
 		}
+		if !fc.Bool(t.Context(), laneFlag, flagContextMCP(authedContext(t, "a@example.com"), mcpRequest("claude-code"), "repo:github.com/x/y")) {
+			t.Error("the scope rule did not match an MCP request in its scope")
+		}
 	})
 	t.Run("work that no request started", func(t *testing.T) {
 		fc := newLaneFlagClient(t, `{"example.behavior":{"rules":[{"clients":["server"],"variant":"on"}]}}`)
