@@ -99,7 +99,8 @@ def plan_gaps(
     """Gaps between the changes of a phase and the sub-issues of its plan.
 
     Each change with the milestone of a plan is a sub-issue of that plan. A change with
-    the status Next is the first open sub-issue that no open issue blocks.
+    the status Next is the first open sub-issue that no open issue blocks and that
+    is not in progress or in review.
     """
     gaps: list[str] = []
     by_milestone = {plan["milestone"]: plan for plan in plans if plan["milestone"]}
@@ -116,7 +117,13 @@ def plan_gaps(
             continue
         if status.get(n) == "Next":
             first = next(
-                (s["number"] for s in plan["subs"] if s["open"] and not s["blocked"]),
+                (
+                    s["number"]
+                    for s in plan["subs"]
+                    if s["open"]
+                    and not s["blocked"]
+                    and status.get(s["number"]) not in ACTIVE
+                ),
                 None,
             )
             if n != first:

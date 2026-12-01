@@ -48,6 +48,12 @@ class PlanGaps(unittest.TestCase):
             ["next-out-of-order #4 (the first open, unblocked: #3)"],
         )
 
+    def test_next_skips_a_change_in_progress(self) -> None:
+        subs = plan((1, True, False), (2, True, False))
+        changes = [change(1), change(2)]
+        status = {1: "In progress", 2: "Next"}
+        self.assertEqual(plan_gaps(changes, status, [subs]), [])
+
     def test_a_blocked_change_is_not_next(self) -> None:
         self.assertEqual(
             plan_gaps([change(2)], {2: "Next"}, [plan((2, True, True))]),
