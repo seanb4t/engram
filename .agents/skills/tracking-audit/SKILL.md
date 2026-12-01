@@ -25,13 +25,13 @@ The script runs with `uv run --script` and needs a `gh` login with the `project`
 | `duplicate-body` | Close the newer issue as a duplicate of the older one, and add the `duplicate` label |
 | `pr-closes-no-issue` (a body with `Part of #n`, `Refs #n` or `Closes: none` passes) | If the issue of that work is still open, close it by hand. Otherwise edit the body to name the issue it belongs to. Older pull requests are history only |
 | `pr-links-no-issue` | The body names a number that is no issue, such as a pull request. Edit the body |
-| `too-many-in-progress` (more than one change, or more than one spike) | Ask the owner which item goes back to Next |
+| `too-many-in-progress` (more than one spike. Changes have no limit) | Ask the owner which spike goes back to Next |
 | `change-without-proposal` | An empty folder in `openspec/changes/`. Look at it, then delete it |
 | `change-names-no-issue`, `change-issue-status` | Add `This change comes from #<number>.` to the proposal. If the issue is Parked, ask the owner whether the change is Next |
 | `archived-change-issue-open` | If the change is merged, close the issue |
 | `change-not-in-plan` | Add the change as a sub-issue of the plan, at its place in the order: `gh api -X POST repos/seanb4t/engram/issues/<plan>/sub_issues -F sub_issue_id=<id>`, then `gh api -X PATCH repos/seanb4t/engram/issues/<plan>/sub_issues/priority -F sub_issue_id=<id> -F after_id=<id of the change before it>`. The id is the `id` field of `gh api repos/seanb4t/engram/issues/<n>`, not the number |
 | `duplicate-plan` | Two open `kind:plan` issues share a milestone. Ask the owner which plan holds the order, move its missing sub-issues over, and close the other plan with a comment that names the one it duplicates |
-| `next-out-of-order` | Ask the owner which change is next. Then move the other change back to Parked, or change the order or the blockers of the plan: `gh api -X POST repos/seanb4t/engram/issues/<n>/dependencies/blocked_by -F issue_id=<id of the blocker>` |
+| `blocked-in-progress` (a change is In progress or In review while an open issue blocks it) | Ask the owner. Then move the change back to Next, or remove the blocker when the change no longer needs it: `gh api -X DELETE repos/seanb4t/engram/issues/<n>/dependencies/blocked_by/<id of the blocker>` |
 
 ## 2. Check what the script cannot check
 
