@@ -306,10 +306,10 @@ with another default.
 | The evaluation context names the owner, the client and the scope | scenario `TestFlagContextLanes`, `internal/server`, through a real flag client |
 | Invalid flag configuration stops the start | scenario `TestParseRules`, `FuzzParseRules`, plus `TestServeFlagsExit` in `cmd/engram` |
 | The OFREP provider is opt-in | scenario `TestOFREPProvider` against an `httptest` OFREP fake |
-| Invalid provider configuration stops the start | scenario `TestFlagsProviderSettings`, `internal/config` |
-| A flag evaluation never fails a request | scenario `TestEvaluateFailure`, `TestOFREPProvider` and `TestNewDoesNotWaitForService` |
+| Invalid provider configuration stops the start | scenario `TestFlagsProviderSettings`, `internal/config`, plus `TestServeFlagsExit` in `cmd/engram`, because serve checks the provider keys before `flags.New` |
+| A flag evaluation never fails a request | scenario `TestEvaluateFailure`, `TestOFREPProvider` and `TestNewDoesNotWaitForService`, plus `TestServeReadyWithoutFlagService` in `internal/e2e`, which starts the binary with no OFREP service and asserts `GET /readyz` 200 |
 | Flag evaluations appear in telemetry | scenario `TestFlagTelemetry` on an SDK manual reader and an in-memory span recorder |
-| A design invariant is never a flag | scenario `TestParseRules` (undeclared key), plus a review step for the docs page |
+| A design invariant is never a flag | scenario `TestParseRules` (undeclared key), plus `TestFeatureFlagsPage`, which reads the contributing page for the concern table and the three invariants |
 
 `TestPropertyFirstMatch` draws a rule list and a context, and compares the evaluator with a
 reference written from the spec: the first rule whose every list holds the value. It is a pure

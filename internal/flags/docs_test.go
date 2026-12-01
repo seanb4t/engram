@@ -157,3 +157,38 @@ func TestFlagsReferenceDoc(t *testing.T) {
 		})
 	}
 }
+
+const featureFlagsPagePath = "../../docs-site/src/content/docs/contributing/feature-flags.md"
+
+// TestFeatureFlagsPage covers the scenario "The rule is written down": the
+// contributing page places each concern of #1108 in one home and names the
+// three invariants that are never a flag.
+func TestFeatureFlagsPage(t *testing.T) {
+	raw, err := os.ReadFile(featureFlagsPagePath)
+	if err != nil {
+		t.Fatalf("read %s: %v", featureFlagsPagePath, err)
+	}
+	page := string(raw)
+	for _, row := range []string{
+		"| Who can do what | Authorization policy |",
+		"| Wiring and limits | The configuration registry in `internal/config` |",
+		"| The policy of a user, such as how strictly a rule is enforced | Data in engram |",
+		"| Rollout, kill switch, experiment | A feature flag |",
+		"| Design invariants: no auto-extraction, consent, a worker job never changes content | Code. Never a flag |",
+	} {
+		if !strings.Contains(page, row) {
+			t.Errorf("the concern table has no row %q", row)
+		}
+	}
+	_, section, ok := strings.Cut(page, "## The three invariants")
+	if !ok {
+		t.Fatal("the page has no section \"## The three invariants\"")
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
+	for i, phrase := range []string{"never extracts a memory on its own", "consent of the user", "worker job never changes the content"} {
+		item := fmt.Sprintf("%d. ", i+1)
+		if !strings.Contains(section, item) || !strings.Contains(section, phrase) {
+			t.Errorf("invariant %d (%q) is missing from the section", i+1, phrase)
+		}
+	}
+}
