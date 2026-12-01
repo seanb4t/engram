@@ -1,9 +1,9 @@
 ---
 verdict: approve
 phase: implementation
-reviewed_at: 2026-11-30T23:46:22+00:00
-head: ee6b19ea107e25cc9a35aea3450f71d842f2176a
-round: 6
+reviewed_at: 2026-12-01T00:11:28+00:00
+head: cc8ae8a037c6c12b912351d10ca4e8cb8c40ce00
+round: 7
 next_id: 63
 lenses:
   spec-lint: not-applicable
@@ -41,6 +41,7 @@ None.
 | 4 | implementation | retry | 00eba52736754e9d87b5238e84d98354fe9d84e7 | f8351bdd0506fc2ca64d689380db0c991ff2a3a44e4e4fde0bb2f3d8d3572e37 | cafa017dbeb4 | approve | 0 | 0 | 0 | 23 |  |
 | 5 | implementation | pass | 42bf7521ea62ae467302066d9572c8de621ce99c | a8a3f3ea862165e32b52990eb2ac2108d6cd75fed9e4d2b9d93d8f8a51731d64 | daacd7dba823 | changes-requested | 5 | 0 | 0 | 0 |  |
 | 6 | implementation | retry | ee6b19ea107e25cc9a35aea3450f71d842f2176a | a8a3f3ea862165e32b52990eb2ac2108d6cd75fed9e4d2b9d93d8f8a51731d64 | daacd7dba823 | approve | 0 | 0 | 0 | 5 |  |
+| 7 | implementation | pass | cc8ae8a037c6c12b912351d10ca4e8cb8c40ce00 | a8a3f3ea862165e32b52990eb2ac2108d6cd75fed9e4d2b9d93d8f8a51731d64 | daacd7dba823 | approve | 0 | 0 | 0 | 0 |  |
 
 ## Judge
 
@@ -50,58 +51,58 @@ judge: 0 questions, 0.000 USD
 
 | requirement | grade | evidence | reason | round |
 |---|---|---|---|---|
-| Consent-gated tools ask the user before they mutate | MET | internal/server/tools.go:3275 — "if reply, err := d.archiveConsent(ctx, req, c, "archive_memory", "archive", outcomeAlreadyArchived, a, d.st.PreviewArchi"; internal/server/consent.go:257 — "return &mcp.CallToolResult{"; internal/server/consent_scenarios_test.go:328 — "if want := slices.Repeat([]string{g.before}, len(targets)); !slices.Equal(open, want) {" |  | 5 |
-| The form names what the call changes | MET | internal/server/consent.go:367 — "lines = append(lines, d.consentRecordLine(m))"; internal/store/preview.go:50 — "cur, err = s.getWritable(ctx, id, subj, authz.ActionArchive)"; internal/server/consent_scenarios_test.go:377 — "if strings.Contains(form, shared.ShortID) \|\| strings.Contains(form, shared.Summary) {"; internal/server/consent_gate_test.go:366 — "case n > consentFormMaxRecords && (len(got) != consentFormMaxRecords+2 \|\| got[len(got)-1] != "and "+strconv.Itoa(n-conse" |  | 5 |
-| An accepted form runs the call unchanged | MET | internal/server/tools.go:3279 — "rs, err := d.archiveMemory(ctx, c, a)"; internal/server/consent_scenarios_test.go:403 — "if got := results(t, res); !slices.Equal(got, want) {"; internal/server/consent_scenarios_test.go:416 — "if got := resultText(res); got != "scope cleared" {" |  | 5 |
-| A declined or cancelled form changes nothing | MET | internal/server/consent.go:187 — "func refusedAnswer(req *mcp.CallToolRequest, field string) error {"; internal/server/consent.go:404 — "if err := refusedAnswer(req, "scope"); err != nil {"; internal/server/consent.go:269 — "return argErrf(classPrecondition, HintConsentDeclined, field, "%s; nothing changed", why)"; internal/server/consent_scenarios_test.go:344 — "wantRefusal(t, c.tool(t, g.tool, g.args(e, m)), g.field)"; internal/server/consent_gate_test.go:210 — "e.wantStates(t, before, m)"; internal/server/consent_gate_test.go:186 — "e.wantStates(t, "live", m)" |  | 6 |
-| A call that changes nothing shows no form | MET | internal/server/consent.go:371 — "return &gateReply{result: textResult(archiveSummaryText(unchanged)), output: map[string]any{"results": unchanged}}, nil"; internal/server/consent.go:394 — "return nil, fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)"; internal/server/consent.go:415 — "return &gateReply{result: textResult("scope cleared")}, nil"; internal/server/consent_scenarios_test.go:458 — "want = "not found: " + m.ID"; internal/server/consent_scenarios_test.go:460 — "want = "scope cleared""; internal/server/consent_gate_test.go:138 — "if got := g.writeLog(); got != "" {" |  | 6 |
-| A client without form elicitation keeps today's behavior | MET | internal/server/consent.go:172 — "return caps.Elicitation.Form != nil \|\| caps.Elicitation.URL == nil"; internal/server/consent_scenarios_test.go:482 — "wantOK(t, c.tool(t, "delete_memory", map[string]any{"id": m.ID}))"; internal/server/consent_scenarios_test.go:494 — "wantForms(t, c, 1)" |  | 5 |
-| Only an answer to the server's own request counts as consent | MET | internal/server/consent.go:152 — "if s.now().UnixNano() >= st.Expires {"; internal/server/consent.go:239 — "if answer, ok := req.Params.InputResponses[requestID].(*mcp.ElicitResult); ok && answer.Action == "accept" {"; internal/server/consent_scenarios_test.go:683 — "wantFreshForm(t, res, first)"; internal/server/consent_test.go:81 — "if got != want {" |  | 5 |
-| A changed record set voids the answer | MET | internal/server/consent.go:221 — "return consentBinding{Tool: c.tool, Owner: c.owner, ArgsHash: args, Targets: set}, nil"; internal/server/consent.go:250 — "return nil, consentRefusal(call.field, why)"; internal/server/consent_scenarios_test.go:648 — "wantFreshForm(t, retry(t, c, "delete_all", args, first), first)"; internal/server/consent_scenarios_test.go:531 — "wantRefusal(t, c.tool(t, "archive_memory", ids(named, later)), "ids")" |  | 5 |
-| Consent works on both protocol generations | MET | internal/server/consent.go:181 — "return version < multiRoundTripVersion"; internal/server/consent_scenarios_test.go:505 — "if !res.NeedsInput() \|\| len(res.InputRequests) != 1 \|\| res.RequestState == "" {"; internal/server/consent_scenarios_test.go:541 — "wantRefusal(t, c.tool(t, "archive_memory", ids(m)), "ids")"; internal/server/consent_gate_test.go:289 — "if !strings.Contains(string(m.Result), "hint=consent_declined") {" |  | 5 |
-| No sequence of calls mutates without consent | MET | internal/store/store.go:3110 — "qdrant.NewMatch("owner", owner),"; internal/server/model_consent_test.go:168 — "res := m.call(t, r.owner, &mcp.CallToolParams{Name: "get_memory", Arguments: map[string]any{"id": r.id}})"; internal/server/model_consent_test.go:183 — "if (got.ArchivedAt != nil) != r.archived \|\| (got.SupersededBy != nil) != r.superseded {" |  | 5 |
+| Consent-gated tools ask the user before they mutate | MET | internal/server/tools.go:3275 — "if reply, err := d.archiveConsent(ctx, req, c, "archive_memory", "archive", outcomeAlreadyArchived, a, d.st.PreviewArchi"; internal/server/consent.go:258 — "InputRequests: mcp.InputRequestMap{requestID: &mcp.ElicitParams{"; internal/server/consent_scenarios_test.go:328 — "if want := slices.Repeat([]string{g.before}, len(targets)); !slices.Equal(open, want) {"; internal/server/consent_scenarios_test.go:327 — "wantForms(t, c, 1)" |  | 7 |
+| The form names what the call changes | MET | internal/server/consent.go:372 — "lines = append(lines, d.consentRecordLine(m))"; internal/store/preview.go:50 — "cur, err = s.getWritable(ctx, id, subj, authz.ActionArchive)"; internal/server/consent.go:301 — "lines = append(lines[:consentFormMaxRecords:consentFormMaxRecords], fmt.Sprintf("and %d more", extra))"; internal/server/consent_scenarios_test.go:360 — "if !strings.Contains(form, live.ShortID+": "+live.Summary) {"; internal/server/consent_scenarios_test.go:377 — "if strings.Contains(form, shared.ShortID) \|\| strings.Contains(form, shared.Summary) {"; internal/server/consent_scenarios_test.go:388 — "if form := wantForms(t, c, 1)[0]; !strings.Contains(form, e.scope) {" |  | 7 |
+| An accepted form runs the call unchanged | MET | internal/server/consent.go:239 — "if answer, ok := req.Params.InputResponses[requestID].(*mcp.ElicitResult); ok && answer.Action == "accept" {"; internal/server/tools.go:3279 — "rs, err := d.archiveMemory(ctx, c, a)"; internal/server/consent_scenarios_test.go:403 — "if got := results(t, res); !slices.Equal(got, want) {"; internal/server/consent_scenarios_test.go:416 — "if got := resultText(res); got != "scope cleared" {" |  | 7 |
+| A declined or cancelled form changes nothing | MET | internal/server/consent.go:339 — "if err := refusedAnswer(req, "ids"); err != nil {"; internal/server/consent.go:193 — "return consentRefusal(field, "the user declined the request")"; internal/server/consent_scenarios_test.go:344 — "wantRefusal(t, c.tool(t, g.tool, g.args(e, m)), g.field)"; internal/server/consent_gate_test.go:210 — "e.wantStates(t, before, m)"; internal/server/consent_gate_test.go:185 — "wantRefusal(t, res, "id")" |  | 7 |
+| A call that changes nothing shows no form | MET | internal/server/consent.go:376 — "return &gateReply{result: textResult(archiveSummaryText(unchanged)), output: map[string]any{"results": unchanged}}, nil"; internal/server/consent.go:420 — "return &gateReply{result: textResult("scope cleared")}, nil"; internal/server/consent_scenarios_test.go:452 — "if res.IsError != today.IsError \|\| resultText(res) != resultText(today) {"; internal/server/consent_scenarios_test.go:458 — "want = "not found: " + m.ID"; internal/server/consent_gate_test.go:138 — "if got := g.writeLog(); got != "" {" |  | 7 |
+| A client without form elicitation keeps today's behavior | MET | internal/server/consent.go:172 — "return caps.Elicitation.Form != nil \|\| caps.Elicitation.URL == nil"; internal/server/consent.go:342 — "if !supportsFormElicitation(req.ClientCapabilities()) \|\| validateArchiveIDs(a.IDs) != nil {"; internal/server/consent_scenarios_test.go:500 — "e.wantStates(t, "deleted", m)"; internal/server/consent_scenarios_test.go:507 — "o.Capabilities = &mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapabilities{}}"; internal/server/consent_test.go:233 — ""empty object":    {&mcp.ClientCapabilities{Elicitation: &mcp.ElicitationCapabilities{}}, true}," |  | 7 |
+| Only an answer to the server's own request counts as consent | MET | internal/server/consent.go:149 — "if err := json.Unmarshal(payload, &st); err != nil \|\| st.consentBinding != b {"; internal/server/consent.go:152 — "if s.now().UnixNano() >= st.Expires {"; internal/server/consent_scenarios_test.go:612 — "res := c.call(t, &mcp.CallToolParams{Name: "delete_all", Arguments: map[string]any{"scope": e.scope}, InputResponses: ac"; internal/server/consent_scenarios_test.go:684 — "{name: "Request state just inside its lifetime", age: consentStateTTL - time.Second, restore: true},"; internal/server/consent_scenarios_test.go:699 — "wantFreshForm(t, res, first)" |  | 7 |
+| A changed record set voids the answer | MET | internal/server/consent.go:221 — "return consentBinding{Tool: c.tool, Owner: c.owner, ArgsHash: args, Targets: set}, nil"; internal/server/consent.go:250 — "return nil, consentRefusal(call.field, why)"; internal/server/consent_scenarios_test.go:646 — "wantFreshForm(t, res, first)"; internal/server/consent_scenarios_test.go:665 — "e.wantStates(t, "live", kept, added)"; internal/server/consent_scenarios_test.go:547 — "wantRefusal(t, c.tool(t, "archive_memory", ids(named, later)), "ids")" |  | 7 |
+| Consent works on both protocol generations | MET | internal/server/consent.go:181 — "return version < multiRoundTripVersion"; internal/server/consent_scenarios_test.go:521 — "if !res.NeedsInput() \|\| len(res.InputRequests) != 1 \|\| res.RequestState == "" {"; internal/server/consent_scenarios_test.go:557 — "wantRefusal(t, c.tool(t, "archive_memory", ids(m)), "ids")"; internal/server/consent_gate_test.go:295 — "if !strings.Contains(string(m.Result), "hint=consent_declined") {" |  | 7 |
+| No sequence of calls mutates without consent | MET | internal/server/consent.go:253 — "requestID, state, err := s.issue(binding)"; internal/store/store.go:3110 — "qdrant.NewMatch("owner", owner),"; internal/server/model_consent_test.go:183 — "if (got.ArchivedAt != nil) != r.archived \|\| (got.SupersededBy != nil) != r.superseded {"; internal/server/model_consent_test.go:169 — "if res.IsError != r.deleted {" |  | 7 |
 
 ## Coverage matrix
 
 | scenario | covered by | status | verified | added |
 |---|---|---|---|---|
-| archive_memory asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/archive_memory asks first | covered | pass | 5 |
-| delete_all asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all asks first | covered | pass | 5 |
-| delete_memory asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory asks first | covered | pass | 5 |
-| restore_memory asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/restore_memory asks first | covered | pass | 5 |
-| Archive form lists only the caller's records that change | internal/server/consent_scenarios_test.go: TestConsent/<version>/Archive form lists only the caller's records that change | covered | pass | 5 |
-| Archive form leaves out another caller's shared record | internal/server/consent_scenarios_test.go: TestConsent/<version>/Archive form leaves out another caller's shared record | covered | pass | 5 |
-| delete_all form names the scope | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all form names the scope | covered | pass | 5 |
-| Accepted archive | internal/server/consent_scenarios_test.go: TestConsent/<version>/Accepted archive | covered | pass | 5 |
-| Accepted delete_all | internal/server/consent_scenarios_test.go: TestConsent/<version>/Accepted delete_all | covered | pass | 5 |
-| Declined archive | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined archive | covered | pass | 6 |
-| Cancelled delete_all | internal/server/consent_scenarios_test.go: TestConsent/<version>/Cancelled delete_all | covered | pass | 6 |
-| Declined delete_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined delete_memory | covered | pass | 6 |
-| Declined restore_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined restore_memory | covered | pass | 6 |
-| Cancel after the form expired | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Cancel after the form expired | covered | pass | 6 |
-| Decline from a retry without the capability | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Decline from a retry without the capability | covered | pass | 6 |
-| Every id is not found | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is not found | covered | pass | 6 |
-| Every id is already archived | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is already archived | covered | pass | 6 |
-| delete_memory for a record the caller does not own | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for a record the caller does not own | covered | pass | 6 |
-| delete_memory for another caller's shared record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for another caller's shared record | covered | pass | 6 |
-| delete_all on a scope with no owned record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all on a scope with no owned record | covered | pass | 6 |
-| Client without elicitation archives | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client without elicitation archives | covered | pass | 5 |
-| Client with only URL elicitation deletes | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client with only URL elicitation deletes | covered | pass | 5 |
-| Client with an empty elicitation object | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client with an empty elicitation object | covered | pass | 5 |
-| Answer without a server request | internal/server/consent_scenarios_test.go: TestConsentForgedState/Answer without a server request | covered | pass | 5 |
-| Request state from a different call | internal/server/consent_scenarios_test.go: TestConsentForgedState/Request state from a different call | covered | pass | 5 |
-| Request state from another caller | internal/server/consent_scenarios_test.go: TestConsentForgedState/Request state from another caller | covered | pass | 5 |
-| Request state just inside its lifetime | internal/server/consent_scenarios_test.go: TestConsentForgedState/Request state just inside its lifetime | covered | pass | 5 |
-| Expired request state | internal/server/consent_scenarios_test.go: TestConsentForgedState/Expired request state | covered | pass | 5 |
-| Records changed since the form | internal/server/consent_scenarios_test.go: TestConsentForgedState/Records changed since the form | covered | pass | 5 |
-| delete_all scope changed since the form | internal/server/consent_scenarios_test.go: TestConsentForgedState/delete_all scope changed since the form | covered | pass | 5 |
-| Declined after the records stopped changing | internal/server/consent_scenarios_test.go: TestConsentForgedState/Declined after the records stopped changing | covered | pass | 5 |
-| Legacy session sees the records change | internal/server/consent_scenarios_test.go: TestConsent/Legacy session sees the records change | covered | pass | 5 |
-| 2026-07-28 call gets an input-required result | internal/server/consent_scenarios_test.go: TestConsent/2026-07-28 call gets an input-required result | covered | pass | 5 |
-| Legacy session gets an elicitation request | internal/server/consent_scenarios_test.go: TestConsent/Legacy session gets an elicitation request | covered | pass | 5 |
-| Legacy session answers after expiry | internal/server/consent_scenarios_test.go: TestConsent/Legacy session answers after expiry | covered | pass | 5 |
-| Legacy initialize that asks for the current version | internal/server/consent_gate_test.go: TestConsentLegacyInitialize/Legacy initialize that asks for the current version | covered | pass | 5 |
-| Mixed answers over many calls | internal/server/model_consent_test.go: TestModelConsentGate | covered | pass | 5 |
+| archive_memory asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/archive_memory asks first | covered | pass | 7 |
+| delete_all asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all asks first | covered | pass | 7 |
+| delete_memory asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory asks first | covered | pass | 7 |
+| restore_memory asks first | internal/server/consent_scenarios_test.go: TestConsent/<version>/restore_memory asks first | covered | pass | 7 |
+| Archive form lists only the caller's records that change | internal/server/consent_scenarios_test.go: TestConsent/<version>/Archive form lists only the caller's records that change | covered | pass | 7 |
+| Archive form leaves out another caller's shared record | internal/server/consent_scenarios_test.go: TestConsent/<version>/Archive form leaves out another caller's shared record | covered | pass | 7 |
+| delete_all form names the scope | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all form names the scope | covered | pass | 7 |
+| Accepted archive | internal/server/consent_scenarios_test.go: TestConsent/<version>/Accepted archive | covered | pass | 7 |
+| Accepted delete_all | internal/server/consent_scenarios_test.go: TestConsent/<version>/Accepted delete_all | covered | pass | 7 |
+| Declined archive | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined archive | covered | pass | 7 |
+| Cancelled delete_all | internal/server/consent_scenarios_test.go: TestConsent/<version>/Cancelled delete_all | covered | pass | 7 |
+| Declined delete_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined delete_memory | covered | pass | 7 |
+| Declined restore_memory | internal/server/consent_scenarios_test.go: TestConsent/<version>/Declined restore_memory | covered | pass | 7 |
+| Cancel after the form expired | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Cancel after the form expired | covered | pass | 7 |
+| Decline from a retry without the capability | internal/server/consent_gate_test.go: TestConsentRefusalIsAlwaysHonored/Decline from a retry without the capability | covered | pass | 7 |
+| Every id is not found | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is not found | covered | pass | 7 |
+| Every id is already archived | internal/server/consent_scenarios_test.go: TestConsent/<version>/Every id is already archived | covered | pass | 7 |
+| delete_memory for a record the caller does not own | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for a record the caller does not own | covered | pass | 7 |
+| delete_memory for another caller's shared record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_memory for another caller's shared record | covered | pass | 7 |
+| delete_all on a scope with no owned record | internal/server/consent_scenarios_test.go: TestConsent/<version>/delete_all on a scope with no owned record | covered | pass | 7 |
+| Client without elicitation archives | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client without elicitation archives | covered | pass | 7 |
+| Client with only URL elicitation deletes | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client with only URL elicitation deletes | covered | pass | 7 |
+| Client with an empty elicitation object | internal/server/consent_scenarios_test.go: TestConsent/<version>/Client with an empty elicitation object | covered | pass | 7 |
+| Answer without a server request | internal/server/consent_scenarios_test.go: TestConsentForgedState/Answer without a server request | covered | pass | 7 |
+| Request state from a different call | internal/server/consent_scenarios_test.go: TestConsentForgedState/Request state from a different call | covered | pass | 7 |
+| Request state from another caller | internal/server/consent_scenarios_test.go: TestConsentForgedState/Request state from another caller | covered | pass | 7 |
+| Request state just inside its lifetime | internal/server/consent_scenarios_test.go: TestConsentForgedState/Request state just inside its lifetime | covered | pass | 7 |
+| Expired request state | internal/server/consent_scenarios_test.go: TestConsentForgedState/Expired request state | covered | pass | 7 |
+| Records changed since the form | internal/server/consent_scenarios_test.go: TestConsentForgedState/Records changed since the form | covered | pass | 7 |
+| delete_all scope changed since the form | internal/server/consent_scenarios_test.go: TestConsentForgedState/delete_all scope changed since the form | covered | pass | 7 |
+| Declined after the records stopped changing | internal/server/consent_scenarios_test.go: TestConsentForgedState/Declined after the records stopped changing | covered | pass | 7 |
+| Legacy session sees the records change | internal/server/consent_scenarios_test.go: TestConsent/Legacy session sees the records change | covered | pass | 7 |
+| 2026-07-28 call gets an input-required result | internal/server/consent_scenarios_test.go: TestConsent/2026-07-28 call gets an input-required result | covered | pass | 7 |
+| Legacy session gets an elicitation request | internal/server/consent_scenarios_test.go: TestConsent/Legacy session gets an elicitation request | covered | pass | 7 |
+| Legacy session answers after expiry | internal/server/consent_scenarios_test.go: TestConsent/Legacy session answers after expiry | covered | pass | 7 |
+| Legacy initialize that asks for the current version | internal/server/consent_gate_test.go: TestConsentLegacyInitialize/Legacy initialize that asks for the current version | covered | pass | 7 |
+| Mixed answers over many calls | internal/server/model_consent_test.go: TestModelConsentGate | covered | pass | 7 |
 
 ### Not run
 
@@ -169,10 +170,11 @@ None.
 
 ## Lens notes
 
-- verify: R-58 is gone: 'Cancel after the form expired' now reads the record state before the refused retry, asserts it is live, and asserts it is unchanged after the refusal (consent_gate_test.go:205-213).
-- verify: R-59 is gone: both delete_memory no-form rows compare the result with a no-elicitation client's result and assert the exact text 'not found: <input id>' (consent_scenarios_test.go:451-464).
-- verify: R-60 is gone: the delete_all no-owned-record row asserts the result text 'scope cleared' and equality with the no-elicitation client's result (consent_scenarios_test.go:459-464).
-- verify: R-61 and R-62 are gone: both retried requirements grade MET at head.
+- verify: All 17 tasks of apply.json are done; verification-runs.txt records 53 runs, none failed.
+- verify: The Qdrant-backed tests (TestConsent, TestConsentForgedState, TestModelConsentGate, TestStorePreviewMatchesWrite) skip when neither ENGRAM_QDRANT_TEST_ADDR nor Docker is available (internal/store/storetest/storetest.go:110). verification-runs.txt records exit codes only, so the grades assume those runs executed rather than skipped.
+- verify: unlisted-edge: on a legacy session, when the record set shrinks to empty while the form is open and the client accepts, archiveConsent returns today's no-change outcomes as a success (consent.go:375) rather than hint=consent_declined. Nothing is written. The 'Legacy session sees the records change' scenario names consent_declined for a changed set, while 'A call that changes nothing shows no form' names today's result; D1 and task 3.7 choose the latter, so this is not graded as a defect.
+- verify: Invariants I1-I5 each have their Enforced path and Test at head: consent.go (I1-I3), store.go getWritable and deleteAllFilter (I4), preview.go (I5); TestModelConsentGate, TestPropertyConsentRequestState, FuzzConsentRequestState and TestStorePreviewMatchesWrite exist.
+- verify: No decision drift found: D2 field-less schema (consent.go:262), D3 capability rule (consent.go:172), D4 strict decoder, bound targets, injected clock and legacy refusal (consent.go:140, 221, 152, 249), D5 hint code via consentRefusal (consent.go:269).
 
 ## Ledger
 
@@ -227,8 +229,8 @@ None.
 | internal/server/connectcsrf_test.go | 5b2ab5f7046c911d8efd8c6b905417211cc95ffe |
 | internal/server/connectreseal_test.go | 77ac524f8e40203661ba385b7d867f60d0e2e2ae |
 | internal/server/connectreseal_wire_test.go | f131a73473eb24fcc5b63e3472204fc1f453074d |
-| internal/server/consent.go | e25ecb32445fd569fdc280cb4afc181e4db5ab98 |
-| internal/server/consent_gate_test.go | dd06eae5190d48742030e1b1b376a5c1f735ea99 |
+| internal/server/consent.go | 884fa55d04437ebd212b70c183b6149cd16b38a4 |
+| internal/server/consent_gate_test.go | dda3c1d539ed19499ce49cdf2192ab5fe0a97e57 |
 | internal/server/consent_scenarios_test.go | 38aee652d99c77de652800d95b51334b0145b8d4 |
 | internal/server/consent_test.go | a7d471255fbca67509bde7990f51a7de69e8b7ba |
 | internal/server/fakestore_test.go | 298709ee1b08c0ed475de09fd9e03b34454f2eec |
