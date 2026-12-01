@@ -53,7 +53,7 @@ def gh(*args: str) -> object:
 PLANS = """
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
-    issues(first: 100, states: OPEN, labels: ["kind:plan"]) {
+    issues(first: 50, states: OPEN, labels: ["kind:plan"]) {
       nodes {
         number
         milestone { title }
