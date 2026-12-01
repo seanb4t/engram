@@ -55,7 +55,10 @@ The current state, checked in the code on 2026-12-01:
 own provider, and no test leaks a provider into another.
 
 `flags.New(cfg, decls)` checks the declarations and the provider configuration, registers the
-provider with the non-blocking `SetProvider`, and adds the telemetry hooks of D9. It returns a
+provider with `SetProviderAndWait`, and adds the telemetry hooks of D9. Neither provider has an
+init step, so the call returns at once and makes no network call. The first evaluation then
+never meets a provider that is not ready. A later provider with an init step must use the
+non-blocking `SetProvider`, because of I6. It returns a
 `*flags.Client`. A later change declares a flag as a typed handle, `flags.Bool` or
 `flags.String`, and evaluates it with `client.Bool(ctx, handle, ec)` or `client.String(ctx,
 handle, ec)`. The evaluation passes the declared default as the SDK default value, so every SDK
@@ -218,12 +221,13 @@ The metrics hook records `feature_flag.evaluation_requests_total`,
 `feature_flag.evaluation_success_total`, `feature_flag.evaluation_error_total` and
 `feature_flag.evaluation_active_count`. Its attributes are the flag key, the provider name, the
 variant and the reason. The traces hook adds a `feature_flag.evaluation` event to the span in the
-context. Neither hook reads the evaluation context, and the metadata dimension option stays off. In
-v0.3.8, `eventAttributes` in `pkg/traces.go` reads the flag key, the provider name, the value,
-the variant and the reason. It also reads the flag metadata keys `contextId`, `flagSetId` and
-`version`. The
-configuration provider sets no flag metadata.
-So no owner, client or scope value reaches an attribute.
+context. The metrics hook reads no evaluation context, and its metadata dimension option stays
+off. In v0.3.8, `eventAttributes` in `pkg/traces.go` reads the flag key, the provider name, the
+value, the variant and the reason. It also sets `feature_flag.context.id` from the targeting key,
+which is the owner, or from the flag metadata key `contextId` that an OFREP service can send.
+So `internal/flags/telemetry.go` wraps the traces hook in `redactingTracesHook`. Its `Finally`
+hands the contrib hook an empty evaluation context and flag metadata without `contextId`. Then no
+owner, client or scope value reaches an attribute, under either provider.
 
 - Alternative: a hand-made hook that calls the SDK `telemetry.CreateEvaluationEvent`. Rejected.
   That event adds `feature_flag.context.id`, which is the targeting key, so it exports the owner.
@@ -336,10 +340,10 @@ owner, client and scope values. It does not test the hook's counter logic as suc
 
 - [The OFREP service gets the owner value.] → The service is the operator's choice. The configure
   guide states which values leave the process. The configuration provider sends nothing.
-- [An OFREP service returns flag metadata with `contextId`.] → The traces hook then adds
-  `feature_flag.context.id` to the span event, and a service that echoes the targeting key there
-  exports the owner. engram cannot stop a remote service from doing this. The configure guide
-  warns about it. See Not covered.
+- [The contrib traces hook exports the targeting key as `feature_flag.context.id`.] →
+  `redactingTracesHook` hides the evaluation context and the `contextId` metadata from it (D9).
+  A later version of the hook can read another source. If the owner reaches any attribute,
+  `TestFlagTelemetry` fails, so a module bump shows it.
 - [A slow OFREP service adds latency.] → One second at most per evaluation, then the default.
   The evaluation error counter shows it.
 - [A flag lives longer than its purpose.] → Each declaration names its issue and its removal
@@ -396,13 +400,11 @@ owner, client and scope values. It does not test the hook's counter logic as suc
 - I2: Configuration can name only declared flags and declared variants. Enforced: `internal/flags/config.go`. Test: `FuzzParseRules`.
 - I3: For a fixed configuration, the variant of a caller depends only on the flag key, the owner, the client and the scope. Enforced: `internal/flags/configprovider.go`. Test: `TestPropertySplitStable`.
 - I4: The first matching rule decides the variant. Enforced: `internal/flags/configprovider.go`. Test: `TestPropertyFirstMatch`.
-- I5: No telemetry attribute carries the owner, client or scope value under the configuration provider. Enforced: `internal/flags/telemetry.go`. Test: `TestFlagTelemetry`.
+- I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/telemetry.go`. Test: `TestFlagTelemetry`.
 - I6: The start and readiness of `engram serve` do not wait on the flag service. Enforced: `internal/flags/flags.go`. Test: `TestNewDoesNotWaitForService`.
 
 ## Not covered
 
-- Flag metadata from an OFREP service. A service that puts the targeting key in `contextId`
-  exports the owner through the span event (Risks).
 - A run-time change under the configuration provider. It needs a restart, by the owner's choice.
 - Stable client ids. The MCP client value is the name that the client sends, lowercased. Two
   builds of one client can send different names until #1087 maps them.
