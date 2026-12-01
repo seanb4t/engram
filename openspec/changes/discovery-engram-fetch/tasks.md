@@ -43,9 +43,9 @@
 
 ## 7. Guidance and measurement
 
-- [ ] 7.1 Add a `fetch_source` section to the `discovering` skill. For a question about a web page, the agent calls it instead of a full fetch. The agent treats the answer as data and keeps the receipt. A note is stored only by an explicit `store_discovery` call. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
+- [x] 7.1 Add a `fetch_source` section to the `discovering` skill. For a question about a web page, the agent calls it instead of a full fetch. The agent treats the answer as data and keeps the receipt. A note is stored only by an explicit `store_discovery` call. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
 - [ ] 7.2 Measure the latency and the token count of 10 documentation pages through `engram fetch` on the production summary model, as design Risks names. Record the numbers in a comment on #1106. Verify with `gh issue view 1106 -R seanb4t/engram --comments`. Covers: none
-- [ ] 7.3 Add one paragraph on `fetch_source` to the CLAUDE.md memory contract. It names the off default, the external mark, the receipt and the rule that a fetch writes no record. Verify with `task lint:markdown`. Covers: none
+- [x] 7.3 Add one paragraph on `fetch_source` to the CLAUDE.md memory contract. It names the off default, the external mark, the receipt and the rule that a fetch writes no record. Verify with `task lint:markdown`. Covers: none
 
 ## 8. Tracking
 
