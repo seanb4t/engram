@@ -19,6 +19,9 @@ env:
   # ci.yaml and release.yaml pin the same Renovate-tracked value.
   # renovate: datasource=github-releases depName=goreleaser/goreleaser
   GORELEASER_VERSION: v2.20.3
+  # ci.yaml, deep-test.yaml and release.yaml pin the same Renovate-tracked value.
+  # renovate: datasource=github-releases depName=go-task/task extractVersion=^v(?<version>.*)$
+  TASK_VERSION: 3.54.0
 
 # CI installs each gate via its official action (the runner is bare; the local
 # `task lint`/`fmt` suite assumes the tools are already on PATH). `task` remains
@@ -225,21 +228,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
       - name: helm lint
         run: helm lint charts/engram
       # Run the D-07/D-08 CronJob invariants + the D-09 engram.containerEnv
-      # drift-pin on every PR. Task is installed via `go install` (mirroring the
-      # actionlint job) since the runner is bare; without this step the
-      # chart:validate guardrail never executes and containerEnv drift stays
-      # green.
+      # drift-pin on every PR. The runner is bare, so the job installs the
+      # pinned Task release, as deep-test.yaml and release.yaml do; without
+      # this step the chart:validate guardrail never executes and containerEnv
+      # drift stays green.
+      - uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
+        with:
+          version: ${{ env.TASK_VERSION }}
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: chart validate
-        run: |
-          go install github.com/go-task/task/v3/cmd/task@latest
-          "$(go env GOPATH)/bin/task" chart:validate
+        run: task chart:validate
 
   workflows:
     name: actionlint
