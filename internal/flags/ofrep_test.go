@@ -22,6 +22,7 @@ type ofrepFake struct {
 	mu      sync.Mutex
 	answers map[string]any
 	meta    map[string]any // flag metadata of every answer
+	details string         // when set, every answer is an error with these details
 	auth    string
 	context map[string]any
 	srv     *httptest.Server
@@ -39,8 +40,14 @@ func newOFREPFake(t *testing.T, answers map[string]any) *ofrepFake {
 		f.mu.Lock()
 		f.auth, f.context = r.Header.Get("Authorization"), body.Context
 		value, known := f.answers[key]
-		meta := f.meta
+		meta, details := f.meta, f.details
 		f.mu.Unlock()
+		if details != "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{"key": key, "errorCode": "INVALID_CONTEXT", "errorDetails": details})
+			return
+		}
 		if !ok || !known {
 			w.WriteHeader(http.StatusNotFound)
 			_ = json.NewEncoder(w).Encode(map[string]any{"key": key, "errorCode": "FLAG_NOT_FOUND"})

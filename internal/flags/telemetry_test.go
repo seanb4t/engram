@@ -116,6 +116,18 @@ func TestFlagTelemetry(t *testing.T) {
 		_, values := r.sums(t, exampleBehavior.Key)
 		assertNoSecret(t, append(values, eventValues(r)...), ec)
 	})
+	t.Run("no owner from an OFREP error message", func(t *testing.T) {
+		ec := Context{Owner: "a@example.com", Client: "codex", Scope: "repo:github.com/x/y"}
+		fake := newOFREPFake(t, map[string]any{"example.behavior": false})
+		fake.details = "bad context " + ec.Owner + " " + ec.Client + " " + ec.Scope
+		r := newTelemetryRig(t, Options{Provider: ProviderOFREP, OFREPURL: fake.srv.URL})
+		r.evaluate(t, ec)
+		totals, values := r.sums(t, exampleBehavior.Key)
+		if totals["feature_flag.evaluation_error_total"] != 1 {
+			t.Fatalf("the service error was not counted: totals %v", totals)
+		}
+		assertNoSecret(t, append(values, eventValues(r)...), ec)
+	})
 }
 
 // eventValues returns every attribute value of every recorded span event.
