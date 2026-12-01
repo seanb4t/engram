@@ -197,7 +197,12 @@ def audit(root: Path) -> list[str]:
             gaps.append(f"no-status #{n} {title}")
         if is_open and not labels:
             gaps.append(f"no-label #{n} {title}")
-        if is_open and st is not None and not priority.get(n):
+        if (
+            is_open
+            and st is not None
+            and "kind:plan" not in labels
+            and not priority.get(n)
+        ):
             gaps.append(f"no-priority #{n} {title}")
         if not is_open and "kind:change" in labels and issue["milestone"] is None:
             gaps.append(f"change-no-milestone #{n} {title}")

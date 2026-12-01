@@ -20,7 +20,7 @@ The script runs with `uv run --script` and needs a `gh` login with the `project`
 | `not-on-board` | `gh project item-add 3 --owner seanb4t --url <issue url>`. The Project workflow sets Parked |
 | `closed-not-done`, `open-but-done`, `no-status` | Set the Status field with `gh project item-edit` |
 | `no-label` | Add one kind or type label. The page lists them |
-| `no-priority` | Set the Priority field with `gh project item-edit`. Ask the owner when the level is not clear |
+| `no-priority` (a `kind:plan` issue has no priority) | Set the Priority field with `gh project item-edit`. Ask the owner when the level is not clear |
 | `change-no-milestone` | Set the milestone of the phase that the change served |
 | `duplicate-body` | Close the newer issue as a duplicate of the older one, and add the `duplicate` label |
 | `pr-closes-no-issue` (a body with `Part of #n`, `Refs #n` or `Closes: none` passes) | If the issue of that work is still open, close it by hand. Otherwise edit the body to name the issue it belongs to. Older pull requests are history only |
