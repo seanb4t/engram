@@ -34,8 +34,6 @@ split on 2026-12-01 (clarify Q1).
 - A fetch returns a receipt: a token that the server signs. It binds the caller, the canonical
   URL, the status, the validators, the content hash, the media class and the fetch time. The
   server also logs one audit line and counts each outcome. A fetch writes no record.
-- One read point for the on-or-off decision, so that a feature flag (#1108) can replace the
-  configuration key with a small change.
 
 Out of scope, and why:
 
@@ -74,6 +72,8 @@ Out of scope, and why:
   `ENGRAM_FETCH_MAX_ANSWER_CHARS`, `ENGRAM_FETCH_REDUCE_INPUT_CHARS`,
   `ENGRAM_FETCH_REDUCE_TIMEOUT`, `ENGRAM_EGRESS_ALLOWED_HOSTS`, `ENGRAM_EGRESS_TIMEOUT` and
   `ENGRAM_EGRESS_MAX_BYTES`. design.md D10 lists them.
+- Feature flags (issue #1108): deliberately unchanged here. The handler reads the switch at one
+  point (design.md D13), so that a flag can replace the configuration key with a small change.
 - Stored payload keys: deliberately unchanged. A fetch writes nothing to the store.
 - CLI: affected. New verb `engram fetch`, with a catalog row.
 - Console (`ui/`): deliberately unchanged, except the regenerated Connect types.

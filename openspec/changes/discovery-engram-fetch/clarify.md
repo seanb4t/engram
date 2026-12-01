@@ -29,3 +29,10 @@ sets the flag. Both land with the first external provider. The owner gave this a
 **Answer:** A token that the server signs, with no stored state. The key derives from the
 `ui.cookie_key` configuration key, after the pattern of the consent form state. The owner gave this answer
 on 2026-12-01.
+
+### Q5: Does a fetch that ends with `too_large` or `redirect_blocked` carry a receipt?
+
+**Answer:** No. The outcomes `ok`, `no_text`, `reduce_failed` and `http_error` read a whole
+answer, and only they carry a receipt. A `too_large` or `redirect_blocked` outcome reports
+its status, but carries no hash and no receipt. The owner gave this answer on 2026-12-01, after
+the plan review asked it.

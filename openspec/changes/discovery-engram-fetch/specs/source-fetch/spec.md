@@ -28,6 +28,12 @@ be empty.
 - **WHEN** a caller calls `FetchSource` with a valid URL and question
 - **THEN** the response has `enabled=false` and no `answer`
 
+#### Scenario: A host that the empty default allowlist does not hold
+
+- **GIVEN** `ENGRAM_FETCH_PROVIDER` and `ENGRAM_EGRESS_ALLOWED_HOSTS` are not set
+- **WHEN** a caller calls `fetch_source` with `https://pkg.go.dev/` and a question
+- **THEN** the result has `enabled=false` and the call does not fail with `hint=enum`
+
 #### Scenario: A rejected input on a server with the default configuration
 
 - **GIVEN** `ENGRAM_FETCH_PROVIDER` is not set
@@ -84,6 +90,11 @@ server SHALL then send no outbound request.
 - **WHEN** a caller calls `fetch_source` with a `question` of 1025 bytes
 - **THEN** the call fails with `field=question hint=too_long`
 
+#### Scenario: An empty URL
+
+- **WHEN** a caller calls `fetch_source` with an empty `url` and a question
+- **THEN** the call fails with `field=url hint=required`
+
 #### Scenario: A URL over the bound
 
 - **WHEN** a caller calls `fetch_source` with a `url` of 2049 bytes
@@ -108,6 +119,12 @@ saw: the canonical URL, the final URL, the status, the media class, the `ETag`, 
 - **GIVEN** `ENGRAM_FETCH_MAX_ANSWER_CHARS` is `100`
 - **WHEN** the model returns 300 characters
 - **THEN** the `answer` holds the first 100 characters
+
+#### Scenario: A long model answer of multi-byte characters
+
+- **GIVEN** `ENGRAM_FETCH_MAX_ANSWER_CHARS` is `100`
+- **WHEN** the model returns 300 characters of `€`
+- **THEN** the `answer` holds exactly 100 characters and is valid UTF-8
 
 ### Requirement: The reduction treats the page as data
 
@@ -175,9 +192,9 @@ fetch SHALL not fail the call.
 
 ### Requirement: A fetch returns a receipt that the server signed
 
-WHEN the source answered with a status, the result SHALL carry a `receipt`. The receipt SHALL hold
-the caller owner, the canonical URL, the final URL and the status. It SHALL also hold the
-validators, the content hash, the media class, the fetch time and a server signature. IF the
+WHEN a fetch ends with `ok`, `no_text`, `reduce_failed` or `http_error`, the result SHALL carry
+a `receipt`. The receipt SHALL hold the caller, the URLs, the status, the validators, the hash,
+the media class, the time and a server signature. IF the
 signature is not valid for every byte of the payload, THEN the server SHALL refuse the receipt.
 
 #### Scenario: A receipt for a successful fetch
@@ -195,6 +212,16 @@ signature is not valid for every byte of the payload, THEN the server SHALL refu
 
 - **WHEN** a fetch ends with `timeout`
 - **THEN** the result carries no receipt
+
+#### Scenario: A body over the bound
+
+- **WHEN** a fetch ends with `too_large` after a `200` answer
+- **THEN** the result has the status 200, no content hash and no receipt
+
+#### Scenario: A receipt for a 404 answer
+
+- **WHEN** the source answers `404`
+- **THEN** the result carries a receipt with the status 404
 
 ### Requirement: A fetch writes no record
 
