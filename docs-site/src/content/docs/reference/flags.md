@@ -1,0 +1,13 @@
+---
+title: Feature Flags
+description: Every feature flag that engram declares, with its type, variants, default, owning issue and removal condition.
+---
+
+This page lists every feature flag that engram declares in code. A flag guards the rollout of a new behavior and ends when that behavior is settled. The [configure guide](/guides/configure/#feature-flags) explains how to target a flag, and the [feature flags](/contributing/feature-flags/) contributing page explains what a flag can gate.
+
+If you configure nothing, each flag resolves to its default variant. The variants column shows each variant as `name=value`. A test in `internal/flags` compares this table with the declarations in `internal/flags/registry.go`, so the two always agree.
+
+No flag is declared yet.
+
+| Key | Type | Variants | Default | Issue | Remove when |
+|-----|------|----------|---------|-------|-------------|
