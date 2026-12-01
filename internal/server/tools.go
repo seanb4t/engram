@@ -28,6 +28,7 @@ import (
 	"github.com/seanb4t/engram/internal/config"
 	"github.com/seanb4t/engram/internal/decide"
 	"github.com/seanb4t/engram/internal/embed"
+	"github.com/seanb4t/engram/internal/flags"
 	"github.com/seanb4t/engram/internal/migrate"
 	"github.com/seanb4t/engram/internal/store"
 	"github.com/seanb4t/engram/internal/summarize"
@@ -38,6 +39,9 @@ import (
 type deps struct {
 	// ping is the Qdrant health check behind serve's readiness route.
 	ping func(context.Context) error
+	// flags evaluates feature flags (#1108). Nil resolves every flag to its
+	// declared default.
+	flags *flags.Client
 	// st is the narrow memStore interface (not the concrete *store.Store) so a
 	// fake can substitute for it in tests without a live Qdrant (D-10
 	// prerequisite). buildDepsFromEnv still constructs and assigns a concrete
