@@ -277,10 +277,6 @@ type DecisionsConfig struct {
 	VerdictStateChars string `koanf:"verdict_state_chars"`
 }
 
-// SearchConfig selects the search-path (`search_memory`/`search_discovery`)
-// reranker (D-01, D-09) and query understanding (milestone 2026-09-25.01
-// Phase 6, D-01). Values stay strings, like DecisionsConfig, and are
-// validated by Config.Validate only when the relevant feature is on.
 // FlagsConfig selects the feature-flag provider (#1108). internal/flags
 // parses Rules against the declared flags when the server starts.
 type FlagsConfig struct {
@@ -294,6 +290,10 @@ type FlagsConfig struct {
 	OFREPToken string `koanf:"ofrep_token"`
 }
 
+// SearchConfig selects the search-path (`search_memory`/`search_discovery`)
+// reranker (D-01, D-09) and query understanding (milestone 2026-09-25.01
+// Phase 6, D-01). Values stay strings, like DecisionsConfig, and are
+// validated by Config.Validate only when the relevant feature is on.
 type SearchConfig struct {
 	// Ranker is "" or "lexical" (default, off) or "jev" (search-path
 	// reranking enabled). "jev" requires Decisions.Provider to be set — it
