@@ -49,7 +49,7 @@
 
 ## 8. Tracking
 
-- [ ] 8.1 Open the follow-up issue for Part B: lookup first, and `store_discovery` with a `receipt`. Issues #1093 and #1094 block it. Open a second issue for the first external provider, with the routing rule of design D6. Put both under the parent issue of #1106. Verify with `gh issue list -R seanb4t/engram --search "fetch in:title" --state open`. Covers: none
+- [x] 8.1 Open the follow-up issue for Part B: lookup first, and `store_discovery` with a `receipt`. Issues #1093 and #1094 block it. Open a second issue for the first external provider, with the routing rule of design D6. Put both under the parent issue of #1106. Verify with `gh issue list -R seanb4t/engram --search "fetch in:title" --state open`. Covers: none
 - [x] 8.2 Comment on #1094 with the edits that design D2 lists. Verify with `gh issue view 1094 -R seanb4t/engram --comments`. Covers: none
 
 ## 9. Quality gate

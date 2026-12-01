@@ -156,8 +156,8 @@ The check runs before canonicalization on the raw input, then on the canonical f
 2. A parse failure, a scheme other than `https`, a port other than 443 and any user information
    fail with `field=url hint=format`. The error text never echoes the user information.
 3. A canonical host that is not an allowlist entry fails with `field=url hint=enum`. The detail
-   text names the host and says that it is not on the operator allowlist. It does not list the
-   allowlist.
+   text says that the host is not on the operator allowlist. It does not echo the host and does
+   not list the allowlist, after the no-echo rule of the error envelope.
 
 The allowlist loads once at start. `Config.Validate` refuses each entry that breaks one of these
 rules, and the error names the key and the entry:
