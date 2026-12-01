@@ -55,9 +55,10 @@ tasks:
     cmds:
       - go test ./...
   test:python:
-    desc: Run the engram skill-plugin hook tests
+    desc: Run the Python tests (skill-plugin hooks, tracking-audit)
     cmds:
       - uv run --with pytest pytest skill/engram/hooks/tests -q
+      - uv run --with pytest pytest .agents/skills/tracking-audit -q
   test:e2e:
     desc: Run only the binary-level tier (builds engram, runs it, drives the MCP transport)
     cmds:
@@ -147,10 +148,10 @@ tasks:
     cmds:
       - rumdl check .
   lint:python:
-    desc: Lint the engram skill-plugin hooks (ruff)
+    desc: Lint the Python sources (ruff) of the skill-plugin hooks and tracking-audit
     cmds:
-      - uv run --with ruff=={{.RUFF_VERSION}} ruff check skill/engram/hooks
-      - uv run --with ruff=={{.RUFF_VERSION}} ruff format --check skill/engram/hooks
+      - uv run --with ruff=={{.RUFF_VERSION}} ruff check skill/engram/hooks .agents/skills/tracking-audit
+      - uv run --with ruff=={{.RUFF_VERSION}} ruff format --check skill/engram/hooks .agents/skills/tracking-audit
 
   fmt:
     desc: Format all sources
@@ -165,9 +166,9 @@ tasks:
     cmds:
       - yamlfmt .
   fmt:python:
-    desc: Format the engram skill-plugin hooks (ruff)
+    desc: Format the Python sources (ruff) of the skill-plugin hooks and tracking-audit
     cmds:
-      - uv run --with ruff ruff format skill/engram/hooks
+      - uv run --with ruff ruff format skill/engram/hooks .agents/skills/tracking-audit
   fmt:check:
     cmds:
       - gofmt -l .

@@ -18,6 +18,8 @@ OAuth-secured memory MCP server for coding agents (Go + Qdrant).
   2026-08-12 onward; milestones through `v0.13.x` keep their SemVer-style labels. They label
   milestones **only** — they are not release versions (see **Releases** below), so
   milestone → release is a lookup, never an inference. No new milestone label is ever stamped.
+  GitHub milestones are a separate thing: each is a `Phase <n>: <name>` of the GitHub Project
+  (see **Issue Tracking**), never a release.
 - **Task runner:** `task` (see `Taskfile.yaml`). `task` = lint + test.
 - **Protobuf/buf:** the `EngramService` Connect API is defined in `proto/` and
   generated via `go tool buf` (`task proto:lint` / `task proto:gen`); the
@@ -283,6 +285,13 @@ the memory `actor`. No issuer → validation disabled (logged loudly).
 GitHub Issues (label `from-beads`). The GSD backlog was migrated the same way on 2026-10-03
 (label `from-gsd`); `.planning/BACKLOG.md` is a stale index, so list issues with `gh` instead.
 Do not use markdown TODO lists for durable tracking.
+
+The GitHub Project "engram" (`gh project view 3 --owner seanb4t`) holds the status (Parked, Next,
+In progress, In review, Done) and the priority (Critical, High, Medium, Low) of each issue; there
+are no priority labels. Each issue has one `kind:*` or type label, a milestone is a phase with a
+`kind:plan` issue whose sub-issues are its work in order, and a PR body says `Closes #n`,
+`Part of #n` or `Closes: none`. The rules are on docs-site `contributing/tracking.md`; the
+`tracking-audit` skill checks them.
 
 Durable project memory (decisions, conventions, gotchas) → the **engram** MCP store (see
 "Memory contract" above) — not `MEMORY.md` files.

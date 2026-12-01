@@ -76,3 +76,8 @@ internal/curationeval/testdata/local/
 
 # Archify explainer pages (local drafts)
 .archify/
+
+# Python bytecode and test caches
+__pycache__/
+*.pyc
+.pytest_cache/
