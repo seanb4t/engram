@@ -199,6 +199,20 @@ memory:
     understanding: "" # ENGRAM_SEARCH_UNDERSTANDING; "" (default) follows memory.decisions.provider, "off", or "jev"
     understandingTimeout: "" # ENGRAM_SEARCH_UNDERSTANDING_TIMEOUT; empty means the binary default of 2s — one attempt, no retry
     understandingAudit: "" # ENGRAM_SEARCH_UNDERSTANDING_AUDIT; "true" logs each understood console query's TEXT and suggestion labels, never content; empty means off
+  # Feature flags (OpenFeature). Read the configure guide's "Feature flags"
+  # section and the flags reference first. Each declared flag resolves to its
+  # default until it is targeted here.
+  # flags is a map of flag key to {default, rules}, rendered with toJson into
+  # ENGRAM_FLAGS. An empty map (the default) renders no variable.
+  flags: {}
+  flagsProvider: "" # ENGRAM_FLAGS_PROVIDER; empty means the binary default "config", or "ofrep"
+  flagsOfrep:
+    url: "" # ENGRAM_FLAGS_OFREP_URL; the OFREP service, required with flagsProvider "ofrep"
+    # The bearer token is secret-backed only. Under "ofrep" every evaluation
+    # sends the caller's owner, client and scope to the service.
+    tokenSecret:
+      name: "" # Secret holding ENGRAM_FLAGS_OFREP_TOKEN
+      key: ""
   qdrant:
     collection: "memory"
     # ENGRAM_QDRANT_QUANTIZATION: "int8" keeps an int8 copy of every vector
