@@ -4,6 +4,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -495,6 +496,8 @@ func (c *Config) Validate() error {
 		errs = append(errs, errors.New("ENGRAM_SUMMARY_QUEUE_SIZE must be greater than 0"))
 	}
 
+	errs = append(errs, c.Flags.validate()...)
+
 	if len(errs) == 0 {
 		return nil
 	}
@@ -608,4 +611,41 @@ func ParseNonNegativeIntCap(value string) (int, error) {
 		return 0, errors.New("must be a non-negative integer")
 	}
 	return n, nil
+}
+
+// validate checks the provider keys of #1108. internal/flags checks the
+// content of ENGRAM_FLAGS against the declared flags at server start.
+func (f FlagsConfig) validate() []error {
+	var errs []error
+	switch f.Provider {
+	case "", "config":
+	case "ofrep":
+		switch u, err := url.Parse(f.OFREPURL); {
+		case f.OFREPURL == "":
+			errs = append(errs, errors.New("ENGRAM_FLAGS_OFREP_URL is empty: required when ENGRAM_FLAGS_PROVIDER=ofrep"))
+		case err != nil:
+			errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_OFREP_URL %q: must be a valid URL: %w", f.OFREPURL, err))
+		case u.Scheme != "http" && u.Scheme != "https":
+			errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_OFREP_URL %q: scheme must be http or https", f.OFREPURL))
+		case u.Host == "":
+			errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_OFREP_URL %q: missing host", f.OFREPURL))
+		}
+		if !flagRulesEmpty(f.Rules) {
+			errs = append(errs, errors.New("ENGRAM_FLAGS and ENGRAM_FLAGS_PROVIDER=ofrep cannot be set together: the OFREP service holds the targeting"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_PROVIDER %q: must be \"config\" or \"ofrep\"", f.Provider))
+	}
+	return errs
+}
+
+// flagRulesEmpty reports whether ENGRAM_FLAGS holds no flag entry: an empty
+// string, only white space, or {}.
+func flagRulesEmpty(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return true
+	}
+	var entries map[string]json.RawMessage
+	return json.Unmarshal([]byte(trimmed), &entries) == nil && len(entries) == 0
 }

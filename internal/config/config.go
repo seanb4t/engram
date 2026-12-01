@@ -29,6 +29,7 @@ type Config struct {
 	OpenAI      OpenAIConfig      `koanf:"openai"`
 	Decisions   DecisionsConfig   `koanf:"decisions"`
 	Search      SearchConfig      `koanf:"search"`
+	Flags       FlagsConfig       `koanf:"flags"`
 	OIDC        OIDCConfig        `koanf:"oidc"`
 	ServiceAuth ServiceAuthConfig `koanf:"service_auth"`
 	UI          UIConfig          `koanf:"ui"`
@@ -280,6 +281,19 @@ type DecisionsConfig struct {
 // reranker (D-01, D-09) and query understanding (milestone 2026-09-25.01
 // Phase 6, D-01). Values stay strings, like DecisionsConfig, and are
 // validated by Config.Validate only when the relevant feature is on.
+// FlagsConfig selects the feature-flag provider (#1108). internal/flags
+// parses Rules against the declared flags when the server starts.
+type FlagsConfig struct {
+	// Rules is ENGRAM_FLAGS: a JSON object of flag key to configuration.
+	Rules string `koanf:"rules"`
+	// Provider is ENGRAM_FLAGS_PROVIDER: "config" (default) or "ofrep".
+	Provider string `koanf:"provider"`
+	// OFREPURL is ENGRAM_FLAGS_OFREP_URL, required with Provider "ofrep".
+	OFREPURL string `koanf:"ofrep_url"`
+	// OFREPToken is ENGRAM_FLAGS_OFREP_TOKEN, sent as a bearer token.
+	OFREPToken string `koanf:"ofrep_token"`
+}
+
 type SearchConfig struct {
 	// Ranker is "" or "lexical" (default, off) or "jev" (search-path
 	// reranking enabled). "jev" requires Decisions.Provider to be set — it

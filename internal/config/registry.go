@@ -160,6 +160,13 @@ var registry = []field{
 	{Key: "search.understanding", Env: "ENGRAM_SEARCH_UNDERSTANDING"},
 	{Key: "search.understanding_timeout", Env: "ENGRAM_SEARCH_UNDERSTANDING_TIMEOUT", Default: "2s"},
 	{Key: "search.understanding_audit", Env: "ENGRAM_SEARCH_UNDERSTANDING_AUDIT", Default: "false"},
+	// flags.* (#1108): env-only deployment keys, no Legacy value and no
+	// Flag. flags.rules holds the ENGRAM_FLAGS JSON that internal/flags
+	// parses against the declared flags. flags.ofrep_token is a secret.
+	{Key: "flags.rules", Env: "ENGRAM_FLAGS"},
+	{Key: "flags.provider", Env: "ENGRAM_FLAGS_PROVIDER", Default: "config"},
+	{Key: "flags.ofrep_url", Env: "ENGRAM_FLAGS_OFREP_URL"},
+	{Key: "flags.ofrep_token", Env: "ENGRAM_FLAGS_OFREP_TOKEN"},
 	{Key: "oidc.issuer", Env: "ENGRAM_OIDC_ISSUER", Legacy: "MEM_OIDC_ISSUER", Flag: "oidc-issuer"},
 	{Key: "oidc.audience", Env: "ENGRAM_OIDC_AUDIENCE", Legacy: "MEM_OIDC_AUDIENCE", Flag: "oidc-audience"},
 	{Key: "oidc.client_id", Env: "ENGRAM_OIDC_CLIENT_ID", Legacy: "MEM_OIDC_CLIENT_ID", Flag: "oidc-client-id"},
