@@ -53,7 +53,7 @@ def gh(*args: str) -> object:
 PLANS = """
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
-    issues(first: 20, labels: ["kind:plan"]) {
+    issues(first: 100, states: OPEN, labels: ["kind:plan"]) {
       nodes {
         number
         milestone { title }
@@ -109,6 +109,14 @@ def plan_gaps(
     is not in progress or in review.
     """
     gaps: list[str] = []
+    per_milestone: dict[str, list[int]] = defaultdict(list)
+    for plan in plans:
+        if plan["milestone"]:
+            per_milestone[plan["milestone"]].append(plan["number"])
+    for milestone, numbers in sorted(per_milestone.items()):
+        if len(numbers) > 1:
+            refs = " ".join(f"#{n}" for n in sorted(numbers))
+            gaps.append(f"duplicate-plan {milestone}: {refs}")
     by_milestone = {plan["milestone"]: plan for plan in plans if plan["milestone"]}
     for issue in issues:
         labels = {label["name"] for label in issue["labels"]}

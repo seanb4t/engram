@@ -54,6 +54,13 @@ class PlanGaps(unittest.TestCase):
         status = {1: "In progress", 2: "Next"}
         self.assertEqual(plan_gaps(changes, status, [subs]), [])
 
+    def test_two_plans_on_one_milestone(self) -> None:
+        second = {**plan(), "number": 62}
+        self.assertEqual(
+            plan_gaps([], {}, [plan(), second]),
+            ["duplicate-plan Phase 1: #61 #62"],
+        )
+
     def test_a_blocked_change_is_not_next(self) -> None:
         self.assertEqual(
             plan_gaps([change(2)], {2: "Next"}, [plan((2, True, True))]),

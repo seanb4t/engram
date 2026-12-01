@@ -30,6 +30,7 @@ The script runs with `uv run --script` and needs a `gh` login with the `project`
 | `change-names-no-issue`, `change-issue-status` | Add `This change comes from #<number>.` to the proposal. If the issue is Parked, ask the owner whether the change is Next |
 | `archived-change-issue-open` | If the change is merged, close the issue |
 | `change-not-in-plan` | Add the change as a sub-issue of the plan, at its place in the order: `gh api -X POST repos/seanb4t/engram/issues/<plan>/sub_issues -F sub_issue_id=<id>`, then `gh api -X PATCH repos/seanb4t/engram/issues/<plan>/sub_issues/priority -F sub_issue_id=<id> -F after_id=<id of the change before it>`. The id is the `id` field of `gh api repos/seanb4t/engram/issues/<n>`, not the number |
+| `duplicate-plan` | Two open `kind:plan` issues share a milestone. Ask the owner which plan holds the order, move its missing sub-issues over, and close the other plan with a comment that names the one it duplicates |
 | `next-out-of-order` | Ask the owner which change is next. Then move the other change back to Parked, or change the order or the blockers of the plan: `gh api -X POST repos/seanb4t/engram/issues/<n>/dependencies/blocked_by -F issue_id=<id of the blocker>` |
 
 ## 2. Check what the script cannot check
