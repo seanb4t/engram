@@ -61,17 +61,17 @@ WHILE revalidation is on, the server SHALL fetch a citation `ref` only under thr
 - **GIVEN** an allowlisted source answers `302` with a `Location` on a host that is not on the allowlist
 - **WHEN** the worker checks the source
 - **THEN** the server does not follow the redirect, and the check fails with class `redirect_blocked`
-- **AND** the note does not become stale because of this check
+- **AND** this check alone does not mark the note `changed` or `gone`
 
 ### Requirement: The outbound guard blocks special-purpose addresses
 
-WHEN the server dials for a revalidation request, it SHALL refuse each special-purpose address after DNS resolution. This includes private, loopback, link-local, unspecified and multicast ranges. The rule SHALL apply to each redirect hop. A refused dial SHALL fail the check with class `blocked_address`. It SHALL NOT mark the note stale.
+WHEN the server dials for a revalidation request, it SHALL refuse each special-purpose address after DNS resolution. This includes private, loopback, link-local, unspecified and multicast ranges. The rule SHALL apply to each redirect hop. A refused dial SHALL fail the check with class `blocked_address`. It SHALL NOT mark the note `changed` or `gone`. The failure counts toward `unverified` only as the requirement "A source that keeps failing becomes stale after its limit" states.
 
 #### Scenario: An allowlisted host that resolves to loopback is refused
 
 - **GIVEN** the allowlist holds `docs.internal.test`, which resolves to `127.0.0.1`
 - **WHEN** the worker checks a note that cites `https://docs.internal.test/a`
-- **THEN** no connection opens, the check fails with class `blocked_address`, and the note is not stale
+- **THEN** no connection opens, the check fails with class `blocked_address`, and the note does not become `changed` or `gone`
 
 #### Scenario: The cloud metadata address is refused
 
@@ -81,13 +81,13 @@ WHEN the server dials for a revalidation request, it SHALL refuse each special-p
 
 ### Requirement: The outbound guard bounds each response
 
-WHEN the server fetches a source, it SHALL stop at `ENGRAM_REVALIDATE_MAX_BYTES` of body, at `ENGRAM_REVALIDATE_TIMEOUT` for the whole exchange, and at 3 redirects. It SHALL send no cookie, no credential and no `Authorization` header. A check that passes a bound SHALL fail with its class and SHALL NOT mark the note stale.
+WHEN the server fetches a source, it SHALL stop at `ENGRAM_REVALIDATE_MAX_BYTES` of body, at `ENGRAM_REVALIDATE_TIMEOUT` for the whole exchange, and at 3 redirects. It SHALL send no cookie, no credential and no `Authorization` header. A check that passes a bound SHALL fail with its class and SHALL NOT mark the note `changed` or `gone`. The failure counts toward `unverified` only as the requirement "A source that keeps failing becomes stale after its limit" states.
 
 #### Scenario: A body over the size bound fails the check
 
 - **GIVEN** `ENGRAM_REVALIDATE_MAX_BYTES` is 1048576 and the source answers `200` with a body of 1048577 bytes
 - **WHEN** the worker checks the source
-- **THEN** the check fails with class `too_large`, the pin keeps its earlier values, and the note is not stale
+- **THEN** the check fails with class `too_large`, the pin keeps its earlier values, and the note does not become `changed` or `gone`
 
 #### Scenario: A body at the size bound is read
 
@@ -99,7 +99,7 @@ WHEN the server fetches a source, it SHALL stop at `ENGRAM_REVALIDATE_MAX_BYTES`
 
 - **GIVEN** `ENGRAM_REVALIDATE_TIMEOUT` is 10s and the source sends its body over 30 seconds
 - **WHEN** the worker checks the source
-- **THEN** the check fails with class `timeout` after at most 10 seconds, and the note is not stale
+- **THEN** the check fails with class `timeout` after at most 10 seconds, and the note does not become `changed` or `gone`
 
 #### Scenario: A fourth redirect fails the check
 
@@ -212,7 +212,7 @@ WHEN a GET answers `200` with a new main-content hash, the server SHALL set `sta
 
 - **GIVEN** a marked note with a checked pin, and the source answers `503`
 - **WHEN** the worker checks it
-- **THEN** the check fails with class `http_error`, the pin keeps its values, and the note is not stale
+- **THEN** the check fails with class `http_error`, the pin keeps its values, and the note does not become `changed` or `gone`
 
 #### Scenario: A stale note stays stale until an owner write
 
