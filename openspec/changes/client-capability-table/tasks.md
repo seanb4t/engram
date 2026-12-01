@@ -1,0 +1,64 @@
+# Tasks
+
+## 1. Tracking: the parked issues
+
+- [ ] 1.1 File the three parked issues of design.md D8 (P-codex, P-elicit, P-hosted) with `gh issue create -R seanb4t/engram`. Give each the label `kind:followup`, the milestone `Phase 7: In-session surface`, the Project status Parked and a priority. Each body names the cells it covers, the verification steps or the upstream change of D3, and #1087. Record the three numbers in a comment on #1087. Verify with `gh issue view 1087 -R seanb4t/engram --comments`. Covers: none
+
+## 2. The registry
+
+- [ ] 2.1 Add `internal/surfaces/clients.go` with `Clients()`, `Capabilities()` and `ClientByID`. Add the declaration literal of design.md D3, with the issue numbers from task 1.1. Add `ValidateClients()` as design.md D2 describes. Add `TestValidateClients` in `internal/surfaces/clients_test.go`. It runs each subtest on a changed copy of the table. Add the subtests `Complete table`, `Missing pair` and `Duplicate pair`. Verify with `go test -v ./internal/surfaces -run TestValidateClients` and its `--- PASS: TestValidateClients` line. Covers: Each client declares each capability once
+- [ ] 2.2 Add the subtests `Level outside the set`, `Supported without evidence` and `Planned without an issue` to `TestValidateClients`. Verify with `go test -v ./internal/surfaces -run TestValidateClients` and its `--- PASS` lines. Covers: A declaration has exactly one level
+- [ ] 2.3 Add the subtest `Unknown without steps` to `TestValidateClients`. Verify with `go test -v ./internal/surfaces -run 'TestValidateClients/Unknown'` and its `--- PASS` line. Covers: An unknown cell names its verification
+- [ ] 2.4 Add the subtests `Gap without an issue` and `Supported cell carries no issue` to `TestValidateClients`. Verify with `go test -v ./internal/surfaces -run TestValidateClients` and its `--- PASS` lines. Covers: Each gap names its tracking issue
+- [ ] 2.5 Add the subtest `Client id with a capital letter` to `TestValidateClients`. Verify with `go test -v ./internal/surfaces -run 'TestValidateClients/Client_id'` and its `--- PASS` line. Covers: Client ids are stable
+- [ ] 2.6 Add the subtest `Rule judge today` to `TestValidateClients`. Verify with `go test -v ./internal/surfaces -run 'TestValidateClients/Rule_judge'` and its `--- PASS` line. Covers: No client is declared to enforce rules until a judge ships
+- [ ] 2.7 Add `RuleEnforcementLine` and `RuleEnforcementSentence` to `internal/surfaces/clients.go` as design.md D7 describes. Add `TestPropertyRuleEnforcementLine`, a rapid property over drawn tables and client ids, as design.md D10 states. Verify with `go test -v ./internal/surfaces -run TestPropertyRuleEnforcementLine` and its `--- PASS` line. Covers: The primer states rule enforcement
+
+## 3. The generated page and regions
+
+- [ ] 3.1 Add `docs-site/src/content/docs/reference/clients.md` with its title and the meaning of the five levels. Add a note that the per-client correction count arrives with #1084. Add an empty `client-capabilities` anchor pair. Add `rule-enforcement` anchor pairs under `list_rules` in `docs-site/src/content/docs/reference/tools.md` and in the Rules section of `skill/engram/skills/curating-memory/SKILL.md`. Verify with `task lint:markdown`. Covers: none
+- [ ] 3.2 Extend `internal/surfacesgen/main.go` with the two writers of design.md D4, run `ValidateClients()` before any write, then run the generator and re-vendor the skill. Verify with `task surfaces:gen && task skills:vendor && go test ./internal/skills ./internal/surfacesgen && git diff --stat -- docs-site/ skill/ internal/skills/data/`. Covers: The reference page renders the registry
+- [ ] 3.3 Run the scenario `Regenerated page` by hand: change one level in a scratch edit, run `task surfaces:gen`, and make sure that only the region of `reference/clients.md` changes. Then run the scenario `Stale page`: keep the scratch edit, restore the page, and run the CI step `go run ./internal/surfacesgen && git diff --exit-code -- docs-site/`. Record both results in the PR description and revert the scratch edit. Verify with `git status --short` showing no scratch change. Covers: The reference page renders the registry
+- [ ] 3.4 Link the new page from `docs-site/src/content/docs/guides/agent-setup.md` (the setup report and the "Cursor and other clients" section) and from `docs-site/src/content/docs/guides/plugin.md` (the hook sections). Verify with `task lint:markdown`. Covers: none
+
+## 4. Conformance against our own adapters
+
+- [ ] 4.1 Add `internal/setupgen/clients_conformance_test.go` with `TestClientCapabilityConformance` as design.md D9 describes. Factor the comparison into a helper that takes a declaration table. Each subtest then feeds a changed copy. Add the subtests `Declared hook without the hook`, `Shipped adapter declared as none` and `Skills delivery agrees with setup`. Add one subtest that runs the real table and passes. Verify with `go test -v ./internal/setupgen -run TestClientCapabilityConformance` and its `--- PASS` line. Covers: Declarations agree with our own adapters
+- [ ] 4.2 Add the subtest `Setup runtime without a client` to `TestClientCapabilityConformance`. Verify with `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Setup_runtime'` and its `--- PASS` line. Covers: Client ids are stable
+
+## 5. The setup report
+
+- [ ] 5.1 Add `Capabilities` to `setupRuntimeRow` in `cmd/engram/setup.go` and fill it in `setupRuntimeRowFromResult`. Add the closing line of the text report, as design.md D5 describes. Add `TestSetupCapabilities` in `cmd/engram/setup_capabilities_test.go`. Add the subtests `JSON row carries the levels`, `Claude Code row`, `Absent runtime still reports its levels`, `Generic row` and `Text report names the page`. Verify with `go test -v ./cmd/engram -run TestSetupCapabilities` and its `--- PASS` line. Covers: Setup rows report client capability levels
+- [ ] 5.2 Add the subtest `A gap is not a failure` to `TestSetupCapabilities`. It runs `--apply` against fake runtimes that converge. Verify with `go test -v ./cmd/engram -run 'TestSetupCapabilities/A_gap'` and its `--- PASS` line. Covers: Capability levels never change a setup outcome
+- [ ] 5.3 Document the `capabilities` field and the closing line in `docs-site/src/content/docs/guides/agent-setup.md`. Verify with `task lint:markdown && go test ./cmd/engram -run TestAgentSetupDocs`. Covers: none
+
+## 6. The primer
+
+- [ ] 6.1 Add the `prime.client` row to `internal/config/registry.go`, with `ENGRAM_CLIENT` and `--client`. Add `Client` to `PrimeConfig` and the `--client` flag to `engram prime`. Add the lookup of design.md D6 in `cmd/engram/prime.go`. Add `TestPrimeClient` in `cmd/engram/prime_test.go`, one subtest per scenario of the requirement. Title each subtest with its scenario name. Verify with `go test -v ./cmd/engram -run TestPrimeClient` and its `--- PASS` line. Covers: Prime takes a client name
+- [ ] 6.2 Write the enforcement line in `renderPrimeText` and the `client` and `rule_enforcement` keys in the JSON primer. Add `TestPrimeRuleEnforcement`, one subtest per scenario: `Claude Code today`, `No client named`, `No rules`, `Client that enforces rules` (on a test table) and `JSON primer`. Verify with `go test -v ./cmd/engram -run TestPrimeRuleEnforcement` and its `--- PASS` line. Covers: The primer states rule enforcement
+- [ ] 6.3 Regenerate the help and catalog goldens for the new flag. Verify with `task surfaces:gen && go test ./cmd/engram -run 'TestHelpGolden|TestCatalogGolden'`. Covers: none
+- [ ] 6.4 Document `--client` and `ENGRAM_CLIENT` in the session primer section of `docs-site/src/content/docs/guides/cli.md`. Verify with `task lint:markdown`. Covers: none
+
+## 7. The session-start hook
+
+- [ ] 7.1 Change `skill/engram/hooks/session-start-memory-recall`. Set `ENGRAM_CLIENT=claude-code` in the environment of the prime process only. Add the `claude-code` enforcement line to the fallback text, before its `list_rules` instruction. Add the pytest cases `test_primer_path`, `test_older_binary` and `test_fallback_path` to `skill/engram/hooks/tests/test_session_start_memory_recall.py`. Verify with `uv run --with pytest pytest skill/engram/hooks/tests -q -k 'primer_path or older_binary or fallback_path'`. Covers: The session-start hook names its client
+- [ ] 7.2 Add the subtest `Hook fallback carries the line` to `TestClientCapabilityConformance`: the hook file contains `surfaces.RuleEnforcementLine("claude-code")` verbatim. Verify with `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Hook'` and its `--- PASS` line. Covers: The session-start hook names its client
+- [ ] 7.3 Describe the enforcement line in the SessionStart section of `docs-site/src/content/docs/guides/plugin.md`. Verify with `task lint:markdown`. Covers: none
+
+## 8. The list_rules description
+
+- [ ] 8.1 Append `surfaces.RuleEnforcementSentence()` to the `list_rules` description in `internal/server/tools.go`. Add `TestListRulesDescription` in `internal/server/tools_test.go`, one subtest per scenario: `No client enforces rules`, `Description and reference agree` (read the region of `reference/tools.md` with `surfaces.ReadRegion`) and `Input schema unchanged`. Verify with `go test -v ./internal/server -run TestListRulesDescription` and its `--- PASS` line. Covers: list_rules states where rules are enforced
+
+## 9. Guidance
+
+- [ ] 9.1 Add one sentence to the CLAUDE.md memory contract, under the rule tools paragraph: no client enforces rules at tool time today, and docs-site `reference/clients.md` holds the level of each client and capability. Verify with `task lint:markdown`. Covers: none
+
+## 10. Integration
+
+- [ ] 10.1 Run the full gate. `charts/` and `ui/` do not change. Verify with `task`. Covers: none
+
+## Workflow follow-up
+
+- Run `/sb:openspec-review client-capability-table implementation` before the last task group, as `openspec/config.yaml` requires.
+- After merge, archive the change and make sure that `openspec/specs/client-capabilities/spec.md` exists.
+- When a parked issue records a verification result, update the cell in `internal/surfaces/clients.go` in its own change.

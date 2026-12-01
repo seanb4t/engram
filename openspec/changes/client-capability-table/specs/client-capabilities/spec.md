@@ -1,0 +1,151 @@
+# Spec Delta
+
+## Purpose
+
+Declares the level of each engram capability in each client that reaches engram. Each difference
+between clients is then documented, tested against our own adapters, and tracked to the upstream
+change that can close it.
+
+## ADDED Requirements
+
+### Requirement: Each client declares each capability once
+
+The client capability registry SHALL hold exactly one declaration for each pair of a declared
+client and a declared capability. The clients SHALL be `claude-code`, `codex`, `opencode`,
+`generic`, `claude-ai` and `chatgpt`. The capabilities SHALL be `mcp-tools`, `session-primer`,
+`capture-nudge`, `skills`, `form-elicitation`, `host-hooks`, `rule-judge`, `review-surface`,
+`events-consumer` and `observation`.
+
+#### Scenario: Complete table
+
+- **WHEN** a contributor runs the registry validation
+- **THEN** it reports 60 declarations, one for each of the 6 clients and each of the 10 capabilities
+
+#### Scenario: Missing pair
+
+- **WHEN** the registry has no declaration for `opencode` and `skills`
+- **THEN** the registry validation fails and names `opencode` and `skills`
+
+#### Scenario: Duplicate pair
+
+- **WHEN** the registry has two declarations for `codex` and `session-primer`
+- **THEN** the registry validation fails and names `codex` and `session-primer`
+
+### Requirement: A declaration has exactly one level
+
+Each declaration SHALL have exactly one level from `supported`, `partial`, `none`, `unknown` and
+`planned`. `supported` and `partial` SHALL name the adapter that engram ships and its evidence.
+`none` SHALL state that engram ships no adapter. `planned` SHALL name the issue of the planned
+work.
+
+#### Scenario: Level outside the set
+
+- **WHEN** a declaration has the level `beta`
+- **THEN** the registry validation fails and names the client, the capability and the level `beta`
+
+#### Scenario: Supported without evidence
+
+- **WHEN** a declaration is `supported` and names no evidence path
+- **THEN** the registry validation fails and names the client and the capability
+
+#### Scenario: Planned without an issue
+
+- **WHEN** the `claude-code` and `rule-judge` declaration is `planned` and names no issue
+- **THEN** the registry validation fails and names `claude-code` and `rule-judge`
+
+### Requirement: An unknown cell names its verification
+
+IF the repository holds no evidence for a third-party client feature, THEN the declaration SHALL
+be `unknown` and SHALL name the steps that verify it. The registry SHALL NOT
+declare a third-party feature as `supported` on the strength of a guess.
+
+#### Scenario: Unknown without steps
+
+- **WHEN** the `codex` and `session-primer` declaration is `unknown` and names no verification steps
+- **THEN** the registry validation fails and names `codex` and `session-primer`
+
+#### Scenario: Unknown cell on the page
+
+- **WHEN** a reader opens the client capability page
+- **THEN** each `unknown` cell shows its verification steps beside it
+
+### Requirement: Each gap names its tracking issue
+
+Each declaration at `partial`, `none`, `unknown` or `planned` SHALL name a GitHub issue in this
+repository. For `partial`, `none` and `unknown` the issue SHALL name the upstream change, or the
+verification, that can change the level. Several declarations can share one issue.
+
+#### Scenario: Gap without an issue
+
+- **WHEN** the `chatgpt` and `skills` declaration is `none` and names no issue
+- **THEN** the registry validation fails and names `chatgpt` and `skills`
+
+#### Scenario: Supported cell carries no issue
+
+- **WHEN** the `claude-code` and `mcp-tools` declaration is `supported`
+- **THEN** the registry validation accepts it without an issue
+
+### Requirement: Client ids are stable
+
+Each client id SHALL be lowercase kebab-case and unique. The id of each `engram setup` target
+SHALL equal that target's `--runtime` name. A client id SHALL NOT change once a release ships it,
+because the observation lane will count corrections by this id.
+
+#### Scenario: Setup runtime without a client
+
+- **WHEN** `engram setup` registers a runtime whose name no client declaration uses
+- **THEN** the conformance test fails and names that runtime
+
+#### Scenario: Client id with a capital letter
+
+- **WHEN** a client declaration has the id `ChatGPT`
+- **THEN** the registry validation fails and names `ChatGPT`
+
+### Requirement: The reference page renders the registry
+
+`task surfaces:gen` SHALL write the registry into the anchored region of the docs-site page
+`reference/clients.md`. The region SHALL hold a table with one row for each capability and one column
+for each client. It SHALL also hold a gap list. Each gap shows its level, its verification
+steps and its issue. A page that differs from
+the registry SHALL fail the CI surfaces gate.
+
+#### Scenario: Regenerated page
+
+- **WHEN** a contributor changes a declaration and runs `task surfaces:gen`
+- **THEN** the region in `reference/clients.md` shows the new level and nothing outside the region changes
+
+#### Scenario: Stale page
+
+- **WHEN** a pull request changes a declaration without running `task surfaces:gen`
+- **THEN** the CI surfaces job fails and says to run `task surfaces:gen`
+
+### Requirement: Declarations agree with our own adapters
+
+The conformance test SHALL compare each declaration with the adapter that engram ships for it. A
+`supported` or `partial` cell SHALL have that adapter. A `none` cell SHALL have none. The test
+SHALL NOT start, call or assert the behavior of a third-party client.
+
+#### Scenario: Declared hook without the hook
+
+- **WHEN** `claude-code` and `capture-nudge` are `supported` and the plugin `hooks.json` declares no PostToolUse hook
+- **THEN** the conformance test fails and names `claude-code` and `capture-nudge`
+
+#### Scenario: Shipped adapter declared as none
+
+- **WHEN** `engram setup` installs the plugin tree with its hooks into Codex and `codex` and `session-primer` are `none`
+- **THEN** the conformance test fails, because engram ships an adapter there, and the level must be `unknown` or better
+
+#### Scenario: Skills delivery agrees with setup
+
+- **WHEN** `opencode` and `skills` are `supported` and the opencode setup plan carries no native skills target
+- **THEN** the conformance test fails and names `opencode` and `skills`
+
+### Requirement: No client is declared to enforce rules until a judge ships
+
+WHILE no rule judge is released for a client, the `rule-judge` declaration of that client SHALL
+NOT be `supported` or `partial`.
+
+#### Scenario: Rule judge today
+
+- **WHEN** a reader opens the client capability page before #1085 ships
+- **THEN** no client shows `supported` or `partial` in the `rule-judge` row
