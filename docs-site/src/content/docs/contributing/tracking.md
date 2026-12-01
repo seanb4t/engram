@@ -20,7 +20,7 @@ Each change, spike, decision and fix is one issue in the Project. The Project ha
 - Status: Parked, Next, In progress, In review or Done.
 - Priority: Critical, High, Medium or Low. Each open issue except a `kind:plan` issue has one value. The repository has no priority labels.
 
-Only one change and one spike are in progress at a time. A new idea becomes a Parked issue. It does not become a task in an open change. The owner reads the Parked issues at the end of each phase. The acceptance outcome of a phase decides that the phase is done. A finished task list does not.
+Several changes can be in progress at the same time, each in its own worktree. Only one spike is in progress at a time. A new idea becomes a Parked issue. It does not become a task in an open change. The owner reads the Parked issues at the end of each phase. The acceptance outcome of a phase decides that the phase is done. A finished task list does not.
 
 ### What sets the status
 
@@ -32,7 +32,7 @@ The workflows of the Project set most of the status. You set the rest by hand.
 | A pull request links to the issue | In review |
 | The issue closes | Done |
 | The issue opens again | Next |
-| You choose the next item. For a change, it is the next change of the plan | Next, by hand |
+| You choose an item as next, or a change gets its proposal | Next, by hand |
 | The work starts | In progress, by hand |
 | You move the item to Done | The Project closes the issue |
 
@@ -49,7 +49,7 @@ Each issue has at least one kind label or type label.
 
 A milestone is a phase of work, named `Phase <n>: <name>`. Its description gives the outcome that finishes the phase. A phase milestone is not a release: release-please owns the releases and their SemVer versions. The milestone of an issue is the phase that it serves. An issue with no milestone is not planned for a phase yet. A change that closes gets the milestone of its phase.
 
-Each phase has one plan issue with the label `kind:plan`. The sub-issues of the plan are the work of the phase, in order. If an item needs another item first, the issue of the first item blocks the issue of the second, as a GitHub issue dependency. The next item is the first open sub-issue that no open issue blocks and that is not In progress or In review. The plan issue holds no status, because the Project holds it. So an archive does not edit the plan.
+Each phase has one plan issue with the label `kind:plan`. The sub-issues of the plan are the work of the phase, in order. If an item needs another item first, the issue of the first item blocks the issue of the second, as a GitHub issue dependency. The order is the recommended order, and several items can be Next at the same time. A change does not go to In progress or In review while an open issue blocks it. The plan issue holds no status, because the Project holds it. So an archive does not edit the plan.
 
 ### Follow-up issues
 

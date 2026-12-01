@@ -1,3 +1,4 @@
 schema: spec-driven-reviewed
 created: 2026-12-01
-goal: "A `url` citation gains a typed pin. A worker job revalidates the source with a conditional GET, and a changed source marks the note stale."
+goal: "A `url` citation gains a typed pin. A worker job revalidates the source with a conditional GET, and a changed source
+  marks the note stale."
