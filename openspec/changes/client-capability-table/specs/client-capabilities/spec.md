@@ -104,8 +104,8 @@ because the observation lane will count corrections by this id.
 ### Requirement: The reference page renders the registry
 
 `task surfaces:gen` SHALL write the registry into the anchored region of the docs-site page
-`reference/clients.md`. The region SHALL hold a table with one row for each client and one column
-for each capability. It SHALL also hold a gap list. Each gap shows its level, its verification
+`reference/clients.md`. The region SHALL hold a table with one row for each capability and one column
+for each client. It SHALL also hold a gap list. Each gap shows its level, its verification
 steps and its issue. A page that differs from
 the registry SHALL fail the CI surfaces gate.
 
@@ -148,4 +148,4 @@ NOT be `supported` or `partial`.
 #### Scenario: Rule judge today
 
 - **WHEN** a reader opens the client capability page before #1085 ships
-- **THEN** no client shows `supported` or `partial` in the `rule-judge` column
+- **THEN** no client shows `supported` or `partial` in the `rule-judge` row

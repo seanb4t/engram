@@ -152,7 +152,7 @@ The evidence of each cell:
 `internal/surfacesgen/main.go` gains two writers, after the `tool-blast-radius` writer:
 
 - Region `client-capabilities` in `docs-site/src/content/docs/reference/clients.md` (new): the
-  table of D3 with one column per capability, then the gap list. Each gap row shows the client,
+  table of D3 with one column per client, then the gap list. Each gap row shows the client,
   the capability, the level, the verification steps and a link to the issue. The page text above
   the region states the five levels and says that a per-client correction count arrives with
   #1084.
