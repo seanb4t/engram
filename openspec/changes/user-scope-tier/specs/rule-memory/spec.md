@@ -1,0 +1,112 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: A rule is stored over Connect
+
+The Connect `EngramService` SHALL offer a `StoreRule` RPC. It takes `content`, `scope`,
+`summary`, `tags` and an optional `id`. It stores the rule through the same core that the
+`store_rule` MCP tool uses, and returns the rule's `id` and `short_id`. The rule's visibility SHALL follow its
+tier: `shared` in `rule:repo:*` and `rule:project:*`, and private in `rule:user`. Its `actor` and
+`owner` SHALL be server-set, and the response SHALL be identical in meaning to the MCP tool's.
+
+#### Scenario: Rule stored
+
+- **WHEN** an authenticated caller sends `StoreRule` with `scope: rule:repo:x`, a one-line `summary` and non-empty `content`
+- **THEN** the rule is stored as `shared`, and the response carries its `id` and `short_id`
+
+#### Scenario: User-tier rule stored
+
+- **WHEN** an authenticated caller sends `StoreRule` with `scope: rule:user`, a one-line `summary` and non-empty `content`
+- **THEN** the rule is stored as private, and the response carries its `id` and `short_id`
+
+#### Scenario: Replace in place
+
+- **WHEN** `id` names a rule the caller owns
+- **THEN** the rule's content, summary and tags are replaced and its `short_id` is preserved
+
+#### Scenario: Replace a rule the caller does not own
+
+- **WHEN** `id` names a rule owned by another caller
+- **THEN** the call fails as not found and never echoes the rule's UUID
+
+## ADDED Requirements
+
+### Requirement: A rule's visibility follows its tier on every lane
+
+The server SHALL store a rule in `rule:repo:*` or `rule:project:*` as `shared`. It SHALL store a
+rule in `rule:user` as private. `store_rule`, `StoreRule` and `engram store-rule` SHALL apply the
+same rule. A replace in place SHALL keep the visibility of the new scope.
+
+#### Scenario: MCP store_rule in the user tier
+
+- **WHEN** an authenticated caller calls `store_rule` with `scope: rule:user`
+- **THEN** the stored rule has `visibility` private
+
+#### Scenario: MCP store_rule in the project tier
+
+- **WHEN** an authenticated caller calls `store_rule` with `scope: rule:project:infra`
+- **THEN** the stored rule has `visibility` `shared`
+
+#### Scenario: Replace moves a rule into the user tier
+
+- **GIVEN** the caller owns a `shared` rule in `rule:repo:a/b`
+- **WHEN** the caller calls `store_rule` with that `id` and `scope: rule:user`
+- **THEN** the rule is stored in `rule:user` as private, with the same `short_id`
+
+### Requirement: A rule's visibility cannot change
+
+IF `set_visibility` names a rule, THEN the server SHALL reject the call with the
+rule-immutability error. The rejected call SHALL NOT change the rule. IF `update_memory` names a
+`shared` value that differs from the rule's tier, THEN the server SHALL reject it the same way. Connect SHALL map the
+rejection to `failed_precondition`. The message SHALL say that a rule's visibility follows its
+tier.
+
+#### Scenario: Share a user-tier rule
+
+- **GIVEN** the caller owns a rule in `rule:user`
+- **WHEN** the caller calls `update_memory` with that id and `shared: true`
+- **THEN** the call fails with the rule-immutability error and the rule stays private
+
+#### Scenario: Make a repository rule private
+
+- **GIVEN** the caller owns a rule in `rule:repo:a/b`
+- **WHEN** the caller calls `update_memory` with that id and `shared: false`
+- **THEN** the call fails with the rule-immutability error and the rule stays `shared`
+
+#### Scenario: set_visibility on a user-tier rule
+
+- **GIVEN** the caller owns a rule in `rule:user`
+- **WHEN** the caller calls `set_visibility` with that id and `shared: false`
+- **THEN** the call fails with the rule-immutability error
+
+#### Scenario: Another caller targets a user-tier rule
+
+- **GIVEN** caller A owns a rule in `rule:user`
+- **WHEN** authenticated caller B calls `set_visibility` with that id
+- **THEN** the call fails as not found, not with the rule-immutability error
+
+### Requirement: The cross-scope rule read includes the caller's user tier
+
+WHEN `list_rules` or `ListRules` runs with no scopes, the result SHALL hold the caller's own
+`rule:user` rules beside the readable repository and project rules. The result SHALL hold no
+user-tier rule of another owner. For a caller who owns a readable rule in `rule:user`,
+`searched_scopes` SHALL name it. For any other caller, it SHALL NOT.
+
+#### Scenario: Owner lists every rule
+
+- **GIVEN** caller A owns a rule in `rule:user` and caller B owns a `shared` rule in `rule:repo:a/b`
+- **WHEN** caller A calls `list_rules` with no scopes
+- **THEN** the result holds both rules and `searched_scopes` names `rule:user` and `rule:repo:a/b`
+
+#### Scenario: Another caller lists every rule
+
+- **GIVEN** caller A owns a rule in `rule:user` and caller B owns no user-tier rule
+- **WHEN** caller B calls `list_rules` with no scopes
+- **THEN** the result holds no rule of caller A in `rule:user`, and `searched_scopes` does not name `rule:user`
+
+#### Scenario: Explicit user-tier scope
+
+- **GIVEN** caller A owns two rules in `rule:user`, one of them archived
+- **WHEN** caller A calls `list_rules` with `scopes: [rule:user]`
+- **THEN** the result holds only the rule that is not archived
