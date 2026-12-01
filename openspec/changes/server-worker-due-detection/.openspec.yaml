@@ -1,3 +1,4 @@
 schema: spec-driven-reviewed
 created: 2026-12-01
-goal: "The server gains a worker role that runs background jobs. The first job notices a scheduled record at the moment it becomes due. A due record gains an acknowledge state."
+goal: "The server gains a worker role that runs background jobs. The first job notices a scheduled record at the moment it
+  becomes due. A due record gains an acknowledge state."
