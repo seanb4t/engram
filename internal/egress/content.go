@@ -17,6 +17,7 @@ import (
 // MediaClass is the coarse type of an answer.
 type MediaClass string
 
+// The media classes of an answer.
 const (
 	MediaHTML  MediaClass = "html"
 	MediaPDF   MediaClass = "pdf"

@@ -99,10 +99,10 @@ func TestEgressRedirects(t *testing.T) {
 			http.Redirect(w, req, "https://example.com/", http.StatusFound)
 		})
 		_, err := r.get(t, r.client(1024, 5*time.Second), 0, "/x")
-		if classOf(err) != ClassRedirectBlocked || !strings.Contains(err.(*Failure).cause.Error(), "allowlist") {
+		if classOf(err) != ClassRedirectBlocked || !strings.Contains(failureOf(t, err).cause.Error(), "allowlist") {
 			t.Fatalf("err = %v, want redirect_blocked from the target check", err)
 		}
-		if f := err.(*Failure); f.Status != http.StatusFound {
+		if f := failureOf(t, err); f.Status != http.StatusFound {
 			t.Fatalf("status = %d, want the 302 of the refused hop", f.Status)
 		}
 	})
@@ -141,7 +141,7 @@ func TestEgressRedirects(t *testing.T) {
 func TestEgressBounds(t *testing.T) {
 	t.Run("A slow answer", func(t *testing.T) {
 		release := make(chan struct{})
-		r := newRig(t, func(w http.ResponseWriter, req *http.Request) {
+		r := newRig(t, func(_ http.ResponseWriter, req *http.Request) {
 			select {
 			case <-release:
 			case <-req.Context().Done():
@@ -162,7 +162,7 @@ func TestEgressBounds(t *testing.T) {
 		if classOf(err) != ClassTooLarge || resp.Body != nil {
 			t.Fatalf("got %d bytes, %v; want too_large and no body", len(resp.Body), err)
 		}
-		if f := err.(*Failure); f.Status != http.StatusOK {
+		if f := failureOf(t, err); f.Status != http.StatusOK {
 			t.Fatalf("status = %d, want 200", f.Status)
 		}
 	})
@@ -236,4 +236,14 @@ func TestEgressBlockedAddress(t *testing.T) {
 			}
 		})
 	}
+}
+
+// failureOf returns the *Failure in err's chain, or fails the test.
+func failureOf(t *testing.T, err error) *Failure {
+	t.Helper()
+	f, ok := errors.AsType[*Failure](err)
+	if !ok {
+		t.Fatalf("err = %v, want a *Failure", err)
+	}
+	return f
 }

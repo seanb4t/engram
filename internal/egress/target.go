@@ -24,6 +24,7 @@ const MaxURLBytes = 2048
 // codes of the server's argument errors.
 type TargetHint string
 
+// The target hints.
 const (
 	HintRequired TargetHint = "required"
 	HintTooLong  TargetHint = "too_long"

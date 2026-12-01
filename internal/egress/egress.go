@@ -31,6 +31,7 @@ const (
 // Class is one failure class of an outbound request. The set is closed.
 type Class string
 
+// The failure classes.
 const (
 	ClassBlockedAddress  Class = "blocked_address"
 	ClassRedirectBlocked Class = "redirect_blocked"

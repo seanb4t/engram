@@ -1,3 +1,4 @@
 schema: spec-driven-reviewed
 created: 2026-12-01
-goal: "Engram offers the fetch itself. A tool looks up a stored research note first. On a miss it fetches the page through a fetch provider, returns a reduced answer to the question, and records what the server saw."
+goal: "Engram offers the fetch itself. A tool looks up a stored research note first. On a miss it fetches the page through
+  a fetch provider, returns a reduced answer to the question, and records what the server saw."
