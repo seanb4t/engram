@@ -31,9 +31,9 @@
 
 ## 5. The Connect lane
 
-- [ ] 5.1 Add `FetchSource`, `FetchSourceRequest`, `FetchSourceResponse` and `FetchedSource` to `proto/engram/v1/engram.proto`, with the protovalidate bounds of design D14, and regenerate. Verify with `task proto:lint && task proto:gen && go build ./...`. Covers: none
-- [ ] 5.2 Add the Connect handler in `internal/server/connectapi.go`, and add `FetchSource` to `csrfWriteProcedures` in `internal/server/connectcsrf.go`. Add `TestFetchSourceConnect` with the Connect scenarios of the covered requirements, titled by the scenario. The off scenario runs with an empty allowlist, and one subtest carries a multi-byte answer through the response. Verify with `go test -v ./internal/server -run TestFetchSourceConnect` and its `--- PASS: TestFetchSourceConnect` line. Covers: The fetch is off until the operator turns it on; The answer is marked as external content; The Connect fetch is a CSRF-gated call
-- [ ] 5.3 Rebuild the console for the regenerated types. Verify with `task ui:build && git status --porcelain ui/` showing only the generated tree and the built assets. Covers: none
+- [x] 5.1 Add `FetchSource`, `FetchSourceRequest`, `FetchSourceResponse` and `FetchedSource` to `proto/engram/v1/engram.proto`, with the protovalidate bounds of design D14, and regenerate. Verify with `task proto:lint && task proto:gen && go build ./...`. Covers: none
+- [x] 5.2 Add the Connect handler in `internal/server/connectapi.go`, and add `FetchSource` to `csrfWriteProcedures` in `internal/server/connectcsrf.go`. Add `TestFetchSourceConnect` with the Connect scenarios of the covered requirements, titled by the scenario. The off scenario runs with an empty allowlist, and one subtest carries a multi-byte answer through the response. Verify with `go test -v ./internal/server -run TestFetchSourceConnect` and its `--- PASS: TestFetchSourceConnect` line. Covers: The fetch is off until the operator turns it on; The answer is marked as external content; The Connect fetch is a CSRF-gated call
+- [x] 5.3 Rebuild the console for the regenerated types. Verify with `task ui:build && git status --porcelain ui/` showing only the generated tree and the built assets. Covers: none
 
 ## 6. The CLI lane
 

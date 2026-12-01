@@ -818,6 +818,41 @@ message UnderstandQueryResponse {
   repeated FilterSuggestion suggestions = 2;
 }
 
+// FetchSourceRequest asks one question of one https page on the operator
+// allowlist. The core checks presence, so each rejection names its field.
+message FetchSourceRequest {
+  string url = 1 [(buf.validate.field).string.max_bytes = 2048];
+  string question = 2 [(buf.validate.field).string.max_bytes = 1024];
+}
+
+// FetchedSource holds what the server saw of the source.
+message FetchedSource {
+  string url = 1;
+  string final_url = 2;
+  int32 status = 3;
+  string media_class = 4;
+  string etag = 5;
+  string last_modified = 6;
+  string content_hash = 7;
+  string fetched_at = 8;
+}
+
+// FetchSourceResponse is the result of FetchSource. enabled is false while
+// the operator has not turned the fetch on, and every other field is then
+// empty. A failed fetch is a response with failure set and no answer, never
+// an RPC error. answer is external content: origin is "external" and notice
+// holds the fixed text whenever answer is set.
+message FetchSourceResponse {
+  bool enabled = 1;
+  string answer = 2;
+  string origin = 3;
+  string notice = 4;
+  bool truncated = 5;
+  string failure = 6;
+  FetchedSource source = 7;
+  string receipt = 8;
+}
+
 service EngramService {
   rpc ListScopes(ListScopesRequest) returns (ListScopesResponse);
   rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
@@ -848,4 +883,6 @@ service EngramService {
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
   // --- query understanding (milestone 2026-09-25.01 Phase 6, D-02: Connect-only, no MCP tool or CLI verb) ---
   rpc UnderstandQuery(UnderstandQueryRequest) returns (UnderstandQueryResponse);
+  // --- source fetch (#1106): a CSRF-gated call, because it starts an outbound request ---
+  rpc FetchSource(FetchSourceRequest) returns (FetchSourceResponse);
 }

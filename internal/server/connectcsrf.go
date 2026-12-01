@@ -31,6 +31,7 @@ const (
 // ArchiveMemory/RestoreMemory to the original six, and plan 03-02 (D-15)
 // added SupersedeMemory — including its validate_only path, which is still a
 // call on this write Procedure (D-08). Change cli-parity added StoreRule.
+// Change discovery-engram-fetch added FetchSource.
 var csrfWriteProcedures = map[string]bool{
 	engramv1connect.EngramServiceStoreMemoryProcedure:     true,
 	engramv1connect.EngramServiceStoreDiscoveryProcedure:  true,
@@ -42,6 +43,9 @@ var csrfWriteProcedures = map[string]bool{
 	engramv1connect.EngramServiceArchiveMemoryProcedure:   true,
 	engramv1connect.EngramServiceRestoreMemoryProcedure:   true,
 	engramv1connect.EngramServiceSupersedeMemoryProcedure: true,
+	// FetchSource writes nothing, but it starts an outbound request, which a
+	// cross-site request must not do (#1106).
+	engramv1connect.EngramServiceFetchSourceProcedure: true,
 }
 
 // newConnectCSRFInterceptor returns a unary interceptor enforcing the
