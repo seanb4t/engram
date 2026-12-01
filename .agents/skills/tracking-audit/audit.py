@@ -24,6 +24,9 @@ OWNER = os.environ.get("TRACKING_PROJECT_OWNER", "seanb4t")
 PROJECT = os.environ.get("TRACKING_PROJECT_NUMBER", "3")
 REPO = os.environ.get("TRACKING_REPO", "seanb4t/engram")
 ACTIVE = {"In progress", "In review"}
+# A change folder exists from the proposal on: the plan review runs before the work.
+CHANGE_OK = ACTIVE | {"Next"}
+ONE_AT_A_TIME = ("kind:change", "kind:spike")
 NO_ISSUE_PR = re.compile(r"^(chore|fix)\((openspec|deps)\)")
 BOTS = {
     "app/renovate",
@@ -33,6 +36,9 @@ BOTS = {
     "renovate[bot]",
 }
 ISSUE_REF = re.compile(r"#(\d+)")
+ORIGIN_REF = re.compile(
+    r"(?:comes from|Originating issue:)\s*(?:issue\s+)?#(\d+)", re.IGNORECASE
+)
 CLOSES_NONE = re.compile(r"^[\s>*-]*Closes:\s*none\b", re.IGNORECASE | re.MULTILINE)
 PART_OF = re.compile(
     r"^[\s>*-]*(?:Part of|Refs)\s+#(\d+)", re.IGNORECASE | re.MULTILINE
@@ -134,9 +140,37 @@ def plan_gaps(
     return gaps
 
 
-def first_issue(proposal: Path) -> int | None:
-    match = ISSUE_REF.search(proposal.read_text())
+def issue_of(text: str) -> int | None:
+    """The issue a proposal comes from: its origin line, else its first #N."""
+    match = ORIGIN_REF.search(text) or ISSUE_REF.search(text)
     return int(match[1]) if match else None
+
+
+def first_issue(proposal: Path) -> int | None:
+    return issue_of(proposal.read_text())
+
+
+def in_progress_gaps(issues: list[dict], status: dict[int, str]) -> list[str]:
+    """More than one change, or more than one spike, in progress."""
+    gaps: list[str] = []
+    for kind in ONE_AT_A_TIME:
+        numbers = sorted(
+            i["number"]
+            for i in issues
+            if status.get(i["number"]) == "In progress"
+            and kind in {label["name"] for label in i["labels"]}
+        )
+        if len(numbers) > 1:
+            refs = " ".join(f"#{n}" for n in numbers)
+            gaps.append(f"too-many-in-progress {kind} {refs} (rule: one at a time)")
+    return gaps
+
+
+def change_issue_gap(name: str, n: int, status: dict[int, str]) -> str | None:
+    """A change folder whose issue is not Next, In progress or In review."""
+    if status.get(n) in CHANGE_OK:
+        return None
+    return f"change-issue-status {name} #{n} is {status.get(n, 'not on the board')}"
 
 
 def audit(root: Path) -> list[str]:
@@ -237,11 +271,7 @@ def audit(root: Path) -> list[str]:
 
     gaps.extend(plan_gaps(issues, status, plans()))
 
-    in_progress = sum(1 for st in status.values() if st == "In progress")
-    if in_progress > 2:
-        gaps.append(
-            f"too-many-in-progress {in_progress} items (rule: one change and one spike)"
-        )
+    gaps.extend(in_progress_gaps(issues, status))
 
     changes = root / "openspec" / "changes"
     for folder in sorted(p for p in changes.iterdir() if p.is_dir()):
@@ -254,9 +284,8 @@ def audit(root: Path) -> list[str]:
         n = first_issue(proposal)
         if n is None:
             gaps.append(f"change-names-no-issue {folder.name}")
-        elif status.get(n) not in ACTIVE:
-            where = status.get(n, "not on the board")
-            gaps.append(f"change-issue-status {folder.name} #{n} is {where}")
+        elif gap := change_issue_gap(folder.name, n, status):
+            gaps.append(gap)
 
     for proposal in sorted((changes / "archive").glob("*/proposal.md")):
         n = first_issue(proposal)

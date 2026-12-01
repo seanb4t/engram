@@ -2,7 +2,7 @@
 
 import unittest
 
-from audit import plan_gaps
+from audit import change_issue_gap, in_progress_gaps, issue_of, plan_gaps
 
 PHASE = {"title": "Phase 1"}
 
@@ -59,6 +59,53 @@ class PlanGaps(unittest.TestCase):
             plan_gaps([change(2)], {2: "Next"}, [plan((2, True, True))]),
             ["next-out-of-order #2 (the first open, unblocked: none)"],
         )
+
+
+def labelled(n: int, *labels: str) -> dict:
+    return {"number": n, "labels": [{"name": name} for name in labels]}
+
+
+class InProgress(unittest.TestCase):
+    def test_one_change_and_one_spike_is_no_gap(self) -> None:
+        issues = [
+            labelled(1, "kind:change"),
+            labelled(2, "kind:spike"),
+            labelled(3, "bug"),
+        ]
+        status = {1: "In progress", 2: "In progress", 3: "In progress"}
+        self.assertEqual(in_progress_gaps(issues, status), [])
+
+    def test_two_changes_in_progress(self) -> None:
+        issues = [labelled(1, "kind:change"), labelled(2, "kind:change")]
+        status = {1: "In progress", 2: "In progress"}
+        self.assertEqual(
+            in_progress_gaps(issues, status),
+            ["too-many-in-progress kind:change #1 #2 (rule: one at a time)"],
+        )
+
+
+class ChangeIssue(unittest.TestCase):
+    def test_next_in_progress_and_in_review_are_no_gap(self) -> None:
+        for st in ("Next", "In progress", "In review"):
+            self.assertIsNone(change_issue_gap("c", 1, {1: st}))
+
+    def test_parked_is_a_gap(self) -> None:
+        self.assertEqual(
+            change_issue_gap("c", 1, {1: "Parked"}),
+            "change-issue-status c #1 is Parked",
+        )
+
+
+class IssueOf(unittest.TestCase):
+    def test_the_origin_line_wins_over_an_earlier_reference(self) -> None:
+        text = "The console (#819, PR #832) works. This change comes from #834."
+        self.assertEqual(issue_of(text), 834)
+
+    def test_comes_from_issue(self) -> None:
+        self.assertEqual(issue_of("See #1. This change comes from issue #1061."), 1061)
+
+    def test_the_first_reference_without_an_origin_line(self) -> None:
+        self.assertEqual(issue_of("Issue #1059. Some clients (#5)."), 1059)
 
 
 if __name__ == "__main__":
