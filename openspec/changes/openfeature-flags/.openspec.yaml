@@ -1,5 +1,4 @@
 schema: spec-driven-reviewed
 created: 2026-12-01
-goal: Add feature flags through OpenFeature. A flag guards the rollout of a new
-  behavior, gives it a kill switch at run time, and names a variant for an
-  experiment.
+goal: Add feature flags through OpenFeature. A flag guards the rollout of a new behavior, gives it a kill switch at run time,
+  and names a variant for an experiment.
