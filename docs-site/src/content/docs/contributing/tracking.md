@@ -11,14 +11,14 @@ Two tools hold the work. OpenSpec holds the content. The GitHub Project named "e
 
 - The file `openspec/config.yaml` holds the project context and the rules for each artifact.
 - A change gets a plan review before the work starts and an implementation review before the archive.
-- A change names the issue that it comes from in its proposal.
+- A change names the issue that it comes from in its proposal, with the line `This change comes from #<number>.` The change folder exists from the proposal on, so its issue is Next, In progress or In review.
 
 ## GitHub Project
 
 Each change, spike, decision and fix is one issue in the Project. The Project has two fields that you set:
 
 - Status: Parked, Next, In progress, In review or Done.
-- Priority: Critical, High, Medium or Low. Each open issue has one value. The repository has no priority labels.
+- Priority: Critical, High, Medium or Low. Each open issue except a `kind:plan` issue has one value. The repository has no priority labels.
 
 Only one change and one spike are in progress at a time. A new idea becomes a Parked issue. It does not become a task in an open change. The owner reads the Parked issues at the end of each phase. The acceptance outcome of a phase decides that the phase is done. A finished task list does not.
 
@@ -42,14 +42,14 @@ A pull request names its issue with `Closes #<number>` in its body. The merge th
 
 ### Labels and milestones
 
-Each issue has one kind label or one type label.
+Each issue has at least one kind label or type label.
 
 - Kind labels: `kind:change`, `kind:spike`, `kind:decision`, `kind:docs`, `kind:plan`, `kind:idea` and `kind:followup`.
 - Type labels: `bug`, `enhancement`, `chore`, `testing`, `documentation` and `dependencies`.
 
 A milestone is a phase of work, named `Phase <n>: <name>`. Its description gives the outcome that finishes the phase. A phase milestone is not a release: release-please owns the releases and their SemVer versions. The milestone of an issue is the phase that it serves. An issue with no milestone is not planned for a phase yet. A change that closes gets the milestone of its phase.
 
-Each phase has one plan issue with the label `kind:plan`. The sub-issues of the plan are the work of the phase, in order. If an item needs another item first, the issue of the first item blocks the issue of the second, as a GitHub issue dependency. The next item is the first open sub-issue that no open issue blocks. The plan issue holds no status, because the Project holds it. So an archive does not edit the plan.
+Each phase has one plan issue with the label `kind:plan`. The sub-issues of the plan are the work of the phase, in order. If an item needs another item first, the issue of the first item blocks the issue of the second, as a GitHub issue dependency. The next item is the first open sub-issue that no open issue blocks and that is not In progress or In review. The plan issue holds no status, because the Project holds it. So an archive does not edit the plan.
 
 ### Follow-up issues
 

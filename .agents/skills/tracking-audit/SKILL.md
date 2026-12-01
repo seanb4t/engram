@@ -20,14 +20,14 @@ The script runs with `uv run --script` and needs a `gh` login with the `project`
 | `not-on-board` | `gh project item-add 3 --owner seanb4t --url <issue url>`. The Project workflow sets Parked |
 | `closed-not-done`, `open-but-done`, `no-status` | Set the Status field with `gh project item-edit` |
 | `no-label` | Add one kind or type label. The page lists them |
-| `no-priority` (a `kind:plan` issue has no priority) | Set the Priority field with `gh project item-edit`. Ask the owner when the level is not clear |
+| `no-priority` (`kind:plan` issues are exempt) | Set the Priority field with `gh project item-edit`. Ask the owner when the level is not clear |
 | `change-no-milestone` | Set the milestone of the phase that the change served |
 | `duplicate-body` | Close the newer issue as a duplicate of the older one, and add the `duplicate` label |
 | `pr-closes-no-issue` (a body with `Part of #n`, `Refs #n` or `Closes: none` passes) | If the issue of that work is still open, close it by hand. Otherwise edit the body to name the issue it belongs to. Older pull requests are history only |
 | `pr-links-no-issue` | The body names a number that is no issue, such as a pull request. Edit the body |
-| `too-many-in-progress` | Ask the owner which item goes back to Next |
+| `too-many-in-progress` (more than one change, or more than one spike) | Ask the owner which item goes back to Next |
 | `change-without-proposal` | An empty folder in `openspec/changes/`. Look at it, then delete it |
-| `change-names-no-issue`, `change-issue-status` | Name the issue in the proposal, or set its status to In progress |
+| `change-names-no-issue`, `change-issue-status` | Add `This change comes from #<number>.` to the proposal. If the issue is Parked, ask the owner whether the change is Next |
 | `archived-change-issue-open` | If the change is merged, close the issue |
 | `change-not-in-plan` | Add the change as a sub-issue of the plan, at its place in the order: `gh api -X POST repos/seanb4t/engram/issues/<plan>/sub_issues -F sub_issue_id=<id>`, then `gh api -X PATCH repos/seanb4t/engram/issues/<plan>/sub_issues/priority -F sub_issue_id=<id> -F after_id=<id of the change before it>`. The id is the `id` field of `gh api repos/seanb4t/engram/issues/<n>`, not the number |
 | `next-out-of-order` | Ask the owner which change is next. Then move the other change back to Parked, or change the order or the blockers of the plan: `gh api -X POST repos/seanb4t/engram/issues/<n>/dependencies/blocked_by -F issue_id=<id of the blocker>` |
