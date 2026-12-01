@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Sean Brandt
+
+package fetch
+
+import (
+	"context"
+	"time"
+
+	"github.com/seanb4t/engram/internal/egress"
+)
+
+// Builtin fetches through the egress guard and extracts the main text. It
+// calls internal/egress and nothing else.
+type Builtin struct {
+	client *egress.Client
+	now    func() time.Time
+}
+
+// NewBuiltin returns the built-in provider. A nil now means time.Now.
+func NewBuiltin(client *egress.Client, now func() time.Time) *Builtin {
+	if now == nil {
+		now = time.Now
+	}
+	return &Builtin{client: client, now: now}
+}
+
+// Fetch implements Provider.
+func (b *Builtin) Fetch(ctx context.Context, target egress.Target) (Page, error) {
+	at := b.now().UTC()
+	resp, err := b.client.Get(ctx, target)
+	if err != nil {
+		return Page{URL: target.URL, FetchedAt: at}, err
+	}
+	c := egress.Extract(resp.Body, resp.ContentType, resp.FinalURL)
+	return Page{
+		URL:          target.URL,
+		FinalURL:     resp.FinalURL,
+		Status:       resp.Status,
+		ETag:         resp.ETag,
+		LastModified: resp.LastModified,
+		Media:        c.Media,
+		Text:         c.Text,
+		Hash:         c.Hash,
+		FetchedAt:    at,
+	}, nil
+}

@@ -17,8 +17,8 @@
 
 ## 3. The fetch provider and the reduction
 
-- [ ] 3.1 Add the `Provider` interface and the `Page` type in `internal/fetch/fetch.go`, and the `builtin` provider in `internal/fetch/builtin.go`, as design D6 describes. Verify with `go build ./... && go vet ./internal/fetch`. Covers: none
-- [ ] 3.2 Add `summarize.Client.Reduce` in `internal/summarize/summarize.go`, as design D7 describes. Add `TestReduceFence` with the scenario "A page that holds a fence close and an instruction", against an `httptest` chat server. Add `TestPropertyReduceFence`, a rapid property over random page text. Its scripted token source first returns a token that the page text holds. The property holds that the token in the model request never occurs inside the fenced text. Verify with `go test -v ./internal/summarize -run 'TestReduceFence|TestPropertyReduceFence'` and its two `--- PASS` lines. Covers: The reduction treats the page as data
+- [x] 3.1 Add the `Provider` interface and the `Page` type in `internal/fetch/fetch.go`, and the `builtin` provider in `internal/fetch/builtin.go`, as design D6 describes. Verify with `go build ./... && go vet ./internal/fetch`. Covers: none
+- [x] 3.2 Add `summarize.Client.Reduce` in `internal/summarize/summarize.go`, as design D7 describes. Add `TestReduceFence` with the scenario "A page that holds a fence close and an instruction", against an `httptest` chat server. Add `TestPropertyReduceFence`, a rapid property over random page text. Its scripted token source first returns a token that the page text holds. The property holds that the token in the model request never occurs inside the fenced text. Verify with `go test -v ./internal/summarize -run 'TestReduceFence|TestPropertyReduceFence'` and its two `--- PASS` lines. Covers: The reduction treats the page as data
 
 ## 4. The server core and the MCP tool
 
