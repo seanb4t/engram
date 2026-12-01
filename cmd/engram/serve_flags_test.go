@@ -9,20 +9,30 @@ import (
 )
 
 // TestServeFlagsExit covers the serve side of "Invalid flag configuration
-// stops the start": an invalid ENGRAM_FLAGS exits 2 before serve listens, and
-// the error names the key at fault.
+// stops the start" and "Invalid provider configuration stops the start": an
+// invalid ENGRAM_FLAGS* value exits 2 before serve listens, and the error
+// names the keys at fault.
 func TestServeFlagsExit(t *testing.T) {
 	cases := []struct {
-		name  string
-		flags string
-		want  []string
+		name string
+		env  map[string]string
+		want []string
 	}{
-		{"Not JSON", `on`, []string{"ENGRAM_FLAGS"}},
-		{"An undeclared flag", `{"consent.skip":{"default":"on"}}`, []string{"ENGRAM_FLAGS", "consent.skip"}},
+		{"Not JSON", map[string]string{"ENGRAM_FLAGS": `on`}, []string{"ENGRAM_FLAGS"}},
+		{"An undeclared flag", map[string]string{"ENGRAM_FLAGS": `{"consent.skip":{"default":"on"}}`}, []string{"ENGRAM_FLAGS", "consent.skip"}},
+		{"OFREP and configuration rules together", map[string]string{
+			"ENGRAM_FLAGS_PROVIDER": "ofrep", "ENGRAM_FLAGS_OFREP_URL": "http://flags.example.com",
+			"ENGRAM_FLAGS": `{"example.behavior":{"default":"on"}}`,
+		}, []string{"ENGRAM_FLAGS and", "ENGRAM_FLAGS_PROVIDER"}},
+		{"A URL that is not http", map[string]string{
+			"ENGRAM_FLAGS_PROVIDER": "ofrep", "ENGRAM_FLAGS_OFREP_URL": "ftp://flags.example.com",
+		}, []string{"ENGRAM_FLAGS_OFREP_URL"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			t.Setenv("ENGRAM_FLAGS", c.flags)
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
 			resetClientFlags(t)
 			resetEveryCommandFlagState(t, rootCmd)
 

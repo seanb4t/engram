@@ -613,6 +613,13 @@ func ParseNonNegativeIntCap(value string) (int, error) {
 	return n, nil
 }
 
+// Validate checks the provider keys of #1108. serve calls it before it builds
+// the flag client, so a provider error names the provider keys and stops the
+// start before any listener binds.
+func (f FlagsConfig) Validate() error {
+	return errors.Join(f.validate()...)
+}
+
 // validate checks the provider keys of #1108. internal/flags checks the
 // content of ENGRAM_FLAGS against the declared flags at server start.
 func (f FlagsConfig) validate() []error {

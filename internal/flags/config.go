@@ -84,6 +84,18 @@ func ParseRules(raw string, decls []Decl) (map[string]FlagConfig, error) {
 	return out, nil
 }
 
+// rulesEmpty reports whether raw holds no flag entry: an empty string, only
+// white space, or a JSON object with no key. Any other value, valid or not,
+// is an entry.
+func rulesEmpty(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return true
+	}
+	var entries map[string]json.RawMessage
+	return decodeOne([]byte(trimmed), &entries, false) == nil && len(entries) == 0
+}
+
 // decodeOne decodes exactly one JSON value from data into v. Trailing data is
 // an error, because a json.Decoder alone stops after the first value.
 func decodeOne(data []byte, v any, strict bool) error {

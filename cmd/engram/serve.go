@@ -130,8 +130,13 @@ func runServe(cmd *cobra.Command) error {
 	telemetry.InitLayerMetrics(otel.Meter("github.com/seanb4t/engram"))
 
 	// The feature-flag client (#1108) registers after the global meter so the
-	// evaluation hooks export. Bucket 1: invalid ENGRAM_FLAGS stops the start
-	// before any listener binds. New makes no network call.
+	// evaluation hooks export. Bucket 1: an invalid ENGRAM_FLAGS* value stops
+	// the start before any listener binds. The provider keys are checked
+	// first, so their error names them. New makes no network call.
+	if err := cfg.Flags.Validate(); err != nil {
+		slog.Error("invalid feature flag configuration", "err", err)
+		return usageErrorf("%w", err)
+	}
 	flagClient, err := flags.New(context.Background(), flags.Declared, flags.Options{
 		Rules:      cfg.Flags.Rules,
 		Provider:   cfg.Flags.Provider,

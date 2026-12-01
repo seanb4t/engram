@@ -81,11 +81,7 @@ func New(ctx context.Context, decls []Decl, opts Options) (*Client, error) {
 		}
 		provider = newConfigProvider(decls, cfg)
 	case ProviderOFREP:
-		cfg, err := ParseRules(opts.Rules, decls)
-		if err != nil {
-			return nil, err
-		}
-		if len(cfg) > 0 {
+		if !rulesEmpty(opts.Rules) {
 			return nil, fmt.Errorf("%s and ENGRAM_FLAGS_PROVIDER=ofrep cannot be set together", EnvKey)
 		}
 		if opts.OFREPURL == "" {
