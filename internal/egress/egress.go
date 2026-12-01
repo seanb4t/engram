@@ -41,11 +41,13 @@ const (
 )
 
 // Failure is a request that did not end with a whole 2xx answer. Status is
-// the last status the client saw, or 0 when no answer came.
+// the last status the client saw, or 0 when no answer came. FinalURL is the
+// URL that gave the answer of an http_error or a too_large failure.
 type Failure struct {
-	Class  Class
-	Status int
-	cause  error
+	Class    Class
+	Status   int
+	FinalURL string
+	cause    error
 }
 
 func (f *Failure) Error() string {
@@ -151,7 +153,7 @@ func (c *Client) Get(ctx context.Context, t Target) (Response, error) {
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		httpdrain.Drain(resp.Body, drainBytes, drainTime)
-		return Response{}, &Failure{Class: ClassHTTPError, Status: resp.StatusCode}
+		return Response{}, &Failure{Class: ClassHTTPError, Status: resp.StatusCode, FinalURL: resp.Request.URL.String()}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))
 	if err != nil {
@@ -160,7 +162,7 @@ func (c *Client) Get(ctx context.Context, t Target) (Response, error) {
 	}
 	if int64(len(body)) > c.maxBytes {
 		httpdrain.Drain(resp.Body, drainBytes, drainTime)
-		return Response{}, &Failure{Class: ClassTooLarge, Status: resp.StatusCode}
+		return Response{}, &Failure{Class: ClassTooLarge, Status: resp.StatusCode, FinalURL: resp.Request.URL.String()}
 	}
 	httpdrain.Drain(resp.Body, drainBytes, drainTime)
 	return Response{

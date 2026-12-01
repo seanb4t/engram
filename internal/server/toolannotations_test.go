@@ -54,8 +54,8 @@ func TestToolAnnotationsBothDirections(t *testing.T) {
 		}
 		if tool.Annotations.OpenWorldHint == nil {
 			t.Errorf("tool %q: Annotations.OpenWorldHint is nil", tool.Name)
-		} else if *tool.Annotations.OpenWorldHint {
-			t.Errorf("tool %q: OpenWorldHint = true, want false on every tool (D-10)", tool.Name)
+		} else if want := tool.Name == "fetch_source"; *tool.Annotations.OpenWorldHint != want {
+			t.Errorf("tool %q: OpenWorldHint = %v, want %v (only fetch_source is open-world)", tool.Name, *tool.Annotations.OpenWorldHint, want)
 		}
 
 		want, ok := surfaces.ClassForTool(tool.Name)

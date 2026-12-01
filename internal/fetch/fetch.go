@@ -19,7 +19,9 @@ type Provider interface {
 	Fetch(ctx context.Context, target egress.Target) (Page, error)
 }
 
-// Page is one whole answer and the facts the server saw.
+// Page is one whole answer and the facts the server saw. With a failure it
+// holds the URL, the fetch time and, when an answer came, its status and
+// final URL.
 type Page struct {
 	URL          string
 	FinalURL     string

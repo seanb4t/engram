@@ -5,6 +5,7 @@ package fetch
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/seanb4t/engram/internal/egress"
@@ -30,7 +31,11 @@ func (b *Builtin) Fetch(ctx context.Context, target egress.Target) (Page, error)
 	at := b.now().UTC()
 	resp, err := b.client.Get(ctx, target)
 	if err != nil {
-		return Page{URL: target.URL, FetchedAt: at}, err
+		page := Page{URL: target.URL, FetchedAt: at}
+		if f, ok := errors.AsType[*egress.Failure](err); ok {
+			page.Status, page.FinalURL = f.Status, f.FinalURL
+		}
+		return page, err
 	}
 	c := egress.Extract(resp.Body, resp.ContentType, resp.FinalURL)
 	return Page{

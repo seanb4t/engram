@@ -55,7 +55,7 @@ func TestValidateOperationsCatchesBothEmpty(t *testing.T) {
 // matching registertools_test.go's wantRegisteredToolNames inventory — with
 // no duplicate and no missing tool.
 func TestOperationsCoverEveryTool(t *testing.T) {
-	const wantToolCount = 19
+	const wantToolCount = 20
 
 	got := 0
 	for _, op := range Operations() {
@@ -105,15 +105,15 @@ func TestConservativeStanceWorkedExamples(t *testing.T) {
 	}
 }
 
-// TestEveryOperationIsClosedWorld proves D-10's "openWorldHint set
-// explicitly to false, never omitted" requirement holds across the WHOLE
-// table with no exception — a nil-defaults-to-true *bool on the wire would
-// otherwise silently advertise the opposite of the truth for this closed
-// memory domain.
+// TestEveryOperationIsClosedWorld proves that every row except fetch_source
+// sets OpenWorld false, and that fetch_source sets it true. fetch_source
+// reads a page outside engram, so it is the one open-world row. A
+// nil-defaults-to-true *bool on the wire would otherwise advertise the
+// opposite of the truth for the closed memory domain.
 func TestEveryOperationIsClosedWorld(t *testing.T) {
 	for _, op := range Operations() {
-		if op.Class.OpenWorld {
-			t.Errorf("operation MCPTool=%q CLICommand=%q has OpenWorld=true, want false on every row", op.MCPTool, op.CLICommand)
+		if want := op.MCPTool == "fetch_source"; op.Class.OpenWorld != want {
+			t.Errorf("operation MCPTool=%q CLICommand=%q has OpenWorld=%v, want %v", op.MCPTool, op.CLICommand, op.Class.OpenWorld, want)
 		}
 	}
 }
