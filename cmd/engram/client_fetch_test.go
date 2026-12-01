@@ -99,4 +99,15 @@ func TestClientFetch(t *testing.T) {
 			t.Fatalf("err=%v stdout=%q", err, stdout)
 		}
 	})
+	t.Run("a control sequence in the answer never reaches the terminal", func(t *testing.T) {
+		_, stdout, _, err := run(t, func(context.Context, *engramv1.FetchSourceRequest) (*engramv1.FetchSourceResponse, error) {
+			r := fetchAnswer()
+			r.Answer = "line one\n\x1b]52;c;cGF5bG9hZA==\x07\x1b[2Jline two"
+			r.Source.Etag = "\x1b[31mred"
+			return r, nil
+		}, "https://pkg.go.dev/net/http", "--question", "q", "--output", "text")
+		if err != nil || strings.ContainsAny(stdout, "\x1b\x07") || !strings.Contains(stdout, "line one\n") {
+			t.Fatalf("err=%v stdout=%q", err, stdout)
+		}
+	})
 }

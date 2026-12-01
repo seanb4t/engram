@@ -53,14 +53,17 @@ var fetchCmd = &cobra.Command{
 }
 
 // renderFetch writes the answer, then one "key: value" line per set field.
+// The answer and the source facts come from an external page, so each value
+// passes through consoleText: no page can send the terminal a control
+// sequence.
 func renderFetch(w io.Writer, r *engramv1.FetchSourceResponse) error {
 	var b strings.Builder
 	if r.GetAnswer() != "" {
-		b.WriteString(r.GetAnswer() + "\n\n")
+		b.WriteString(consoleText(r.GetAnswer(), true) + "\n\n")
 	}
 	line := func(k, v string) {
 		if v != "" {
-			fmt.Fprintf(&b, "%s: %s\n", k, v)
+			fmt.Fprintf(&b, "%s: %s\n", k, consoleText(v, false))
 		}
 	}
 	line("origin", r.GetOrigin())
