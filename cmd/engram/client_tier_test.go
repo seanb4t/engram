@@ -16,6 +16,8 @@ import (
 // caller types. Every client verb in this package is declared as a
 // package-level `var <x>Cmd = &cobra.Command{ Use: "<verb> ...", ...}`
 // literal, so the first word of Use is also the key commandKey resolves.
+// A subcommand literal (the due actions) resolves through its name under
+// a parent that is itself a client verb.
 var clientCommandUsePattern = regexp.MustCompile(`(?s)&cobra\.Command\{\s*Use:\s*"([a-z][a-z-]*)`)
 
 // TestClientFilesDeclareServerFlag is the structural half of the client
@@ -37,6 +39,12 @@ func TestClientFilesDeclareServerFlag(t *testing.T) {
 	for _, cmd := range walkCommands(rootCmd, commandWalkSkip) {
 		live[commandKey(cmd)] = cmd.Flags().Lookup("server") != nil
 	}
+	for _, cmd := range walkCommands(rootCmd, commandWalkSkip) {
+		parent := cmd.Parent()
+		if _, top := live[cmd.Name()]; !top && parent != rootCmd && parent.Flags().Lookup("server") != nil {
+			live[cmd.Name()] = cmd.Flags().Lookup("server") != nil
+		}
+	}
 	checked := 0
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
@@ -51,7 +59,7 @@ func TestClientFilesDeclareServerFlag(t *testing.T) {
 			checked++
 			declares, ok := live[verb]
 			if !ok {
-				t.Errorf("%s declares a cobra.Command with Use %q, which is not a live top-level command", f, verb)
+				t.Errorf("%s declares a cobra.Command with Use %q, which is not a live client command", f, verb)
 				continue
 			}
 			if !declares {

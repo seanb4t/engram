@@ -216,6 +216,7 @@ var parityClientVerbs = []string{
 	"related", "tags", "rules", "scheduled", "search-discovery",
 	"archive", "restore", "update", "set-visibility", "schedule", "supersede",
 	"store-discovery", "store-rule", "delete", "fetch",
+	"due", "due ack", "due snooze", "due done",
 }
 
 func TestCatalogOutputFlagMatchesOperatorCommandsUnionClientVerbs(t *testing.T) {

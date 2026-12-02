@@ -43,6 +43,7 @@ type stubEngramService struct {
 	listRulesFn     func(context.Context, *engramv1.ListRulesRequest) (*engramv1.ListRulesResponse, error)
 	listScheduledFn func(context.Context, *engramv1.ListScheduledRequest) (*engramv1.ListScheduledResponse, error)
 	searchDiscFn    func(context.Context, *engramv1.SearchDiscoveriesRequest) (*engramv1.SearchDiscoveriesResponse, error)
+	listDueFn       func(context.Context, *engramv1.ListDueRequest) (*engramv1.ListDueResponse, error)
 
 	// Write RPCs the parity verbs drive. Each is unimplemented when unset
 	// and, under readOnly, fails the test before fn is consulted.
@@ -56,6 +57,7 @@ type stubEngramService struct {
 	restoreFn        func(context.Context, *engramv1.RestoreMemoryRequest) (*engramv1.RestoreMemoryResponse, error)
 	supersedeFn      func(context.Context, *engramv1.SupersedeMemoryRequest) (*engramv1.SupersedeMemoryResponse, error)
 	fetchFn          func(context.Context, *engramv1.FetchSourceRequest) (*engramv1.FetchSourceResponse, error)
+	markDueFn        func(context.Context, *engramv1.MarkDueRequest) (*engramv1.MarkDueResponse, error)
 
 	// readOnly, when set, fails that test on any write RPC: the evidence
 	// that the terminal console only reads.
@@ -245,6 +247,14 @@ func (s *stubEngramService) ArchiveMemory(ctx context.Context, req *connect.Requ
 
 func (s *stubEngramService) RestoreMemory(ctx context.Context, req *connect.Request[engramv1.RestoreMemoryRequest]) (*connect.Response[engramv1.RestoreMemoryResponse], error) {
 	return stubWrite(ctx, s, "RestoreMemory", req, s.restoreFn)
+}
+
+func (s *stubEngramService) ListDue(ctx context.Context, req *connect.Request[engramv1.ListDueRequest]) (*connect.Response[engramv1.ListDueResponse], error) {
+	return stubRead(ctx, req, s.listDueFn)
+}
+
+func (s *stubEngramService) MarkDue(ctx context.Context, req *connect.Request[engramv1.MarkDueRequest]) (*connect.Response[engramv1.MarkDueResponse], error) {
+	return stubWrite(ctx, s, "MarkDue", req, s.markDueFn)
 }
 
 func (s *stubEngramService) SupersedeMemory(ctx context.Context, req *connect.Request[engramv1.SupersedeMemoryRequest]) (*connect.Response[engramv1.SupersedeMemoryResponse], error) {
