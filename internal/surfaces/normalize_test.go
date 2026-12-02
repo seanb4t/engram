@@ -98,7 +98,7 @@ var (
 	// protoUpdateMemoryFields mirrors UpdateMemoryRequest's declared fields
 	// (engram.proto): user-tier-not-shareable composes onto its shared field.
 	protoUpdateMemoryFields = []string{"id", "content", "shared", "tags", "summary", "update_mask"}
-	cobraSummarizeFields = []string{"scope", "all-scopes", "dry-run", "older-than", "limit", "timeout", "output"}
+	cobraSummarizeFields    = []string{"scope", "all-scopes", "dry-run", "older-than", "limit", "timeout", "output"}
 )
 
 // exposedForTest builds a minimal but representative exposed map covering
