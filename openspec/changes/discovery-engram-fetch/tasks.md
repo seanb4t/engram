@@ -54,7 +54,7 @@
 
 ## 9. Quality gate
 
-- [ ] 9.1 Run the implementation review. Verify with `/sb:openspec-review discovery-engram-fetch implementation` and a verdict that is not changes-requested. Covers: none
+- [x] 9.1 Run the implementation review. Verify with `/sb:openspec-review discovery-engram-fetch implementation` and a verdict that is not changes-requested. Covers: none
 - [x] 9.2 Run the full gates. Verify with `task && task chart:validate && task ui:build`. Covers: none
 
 ## Workflow follow-up

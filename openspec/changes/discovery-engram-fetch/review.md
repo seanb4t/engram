@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-02T01:22:11+00:00
-head: 104a265b474ff70383f5935262049bce158b0df8
-round: 4
+reviewed_at: 2026-12-02T01:31:52+00:00
+head: 2b0461a8069a00408f9fa4e5c76de53a58badf47
+round: 5
 next_id: 27
 lenses:
   spec-lint: not-applicable
@@ -19,8 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-25 | verify | blocker | in-change | the requirement 'A fetch call takes a URL and a question' is PARTIAL: The code applies each bound at head, and four scenarios are covered with exact field and hint assertions plus zero provider calls. The one test of 'A URL over the bound' derives its 2049 bytes from egress.MaxURLBytes, the constant the production check uses. No test holds 2048 or 2049 as a literal, so a change of the bound passes every test (ver-1). Fix: use the literals 2049 and 2048 in TestFetchSourceArgs. | review > requirement — "A fetch call takes a URL and a question" | change the code or the test so that the requirement is met, or change the delta spec | regression |  | unmet-requirement |
-| R-26 | verify | should-fix | in-change | The scenario 'A URL over the bound' names a URL of 2049 bytes. The test builds its input as egress.MaxURLBytes + 1, which is the same constant that Shape compares against. It sends 2049 bytes only while that constant is 2048. The 2048-byte accept subtest and the FuzzFetchSourceArgs oracle use the same constant, and no test holds the literal 2048 or 2049. If MaxURLBytes changes, for example to 4096, every test still passes. The requirement's 'at most 2048 bytes' would then break, and the MCP lane would drift from the Connect bound of max_bytes = 2048 in the proto. | internal/server/fetch_test.go:193 — "{"A URL over the bound", urlOfBytes(egress.MaxURLBytes + 1), "q", "url", HintTooLong}," | In TestFetchSourceArgs, use the scenario's literals: urlOfBytes(2049) for 'A URL over the bound' and urlOfBytes(2048) for the accept subtest. Or assert once that egress.MaxURLBytes == 2048. |  | repeat? R-22 0.74 | false-test |
 
 ## Repeats
 
@@ -40,10 +38,11 @@ None.
 | 2 | plan | check | 8444ebb1e4a63a59a5ecccc88ab2f8fc6784b9ba | 23d19791cceb1770a26e6d175fb6579702014e1a897c72feec653b1caeef0439 | 28588a646a17 | approve | 0 | 0 | 0 | 0 |  |
 | 3 | implementation | pass | 383ef29f7c4e583748f0e62473df35c0dfed5205 | 86e74dbc5bc9e318851f0feadeb1e0489ea7646577b12ab4a3e80b317c3a786f | 28588a646a17 | changes-requested | 7 | 0 | 0 | 17 |  |
 | 4 | implementation | retry | 104a265b474ff70383f5935262049bce158b0df8 | bbb3af545dcfad70bb1817b42e2a6b4a0fa5b42111b0d258a91c9d4e1589291e | 28588a646a17 | changes-requested | 1 | 0 | 1 | 6 |  |
+| 5 | implementation | retry | 2b0461a8069a00408f9fa4e5c76de53a58badf47 | bbb3af545dcfad70bb1817b42e2a6b4a0fa5b42111b0d258a91c9d4e1589291e | 28588a646a17 | approve | 0 | 0 | 0 | 2 |  |
 
 ## Judge
 
-judge: 3 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -62,7 +61,7 @@ judge: 3 questions, 0.000 USD
 | The main text and its hash | MET | internal/egress/content.go:84 — "return strings.Join(strings.Fields(b.String()), " ")"; internal/egress/content.go:67 — "c.Hash = hashOf(body)"; internal/egress/content_test.go:40 — "if a.Media != MediaHTML \|\| a.Text == "" \|\| a.Hash != b.Hash {"; internal/egress/content_test.go:50 — "if c.Media != MediaPDF \|\| c.Text != "" \|\| c.Hash != hashOf(body) {" |  | 3 |
 | The fetch is off until the operator turns it on | MET | internal/server/fetch.go:193 — "if !d.fetchEnabled(ctx, c) {"; internal/server/fetch.go:100 — "if cfg.Fetch.Provider == "" {"; internal/server/fetch_test.go:154 — "if err != nil \|\| res.Enabled \|\| res.Answer != "" \|\| res.Source != nil \|\| res.Receipt != "" {"; internal/server/connectfetch_test.go:53 — "if err != nil \|\| resp.GetEnabled() \|\| resp.GetAnswer() != "" \|\| resp.GetSource() != nil {" |  | 3 |
 | A bad fetch configuration stops the server start | MET | internal/config/fetch.go:83 — "return []error{fmt.Errorf("ENGRAM_FETCH_PROVIDER %q: must be empty (off) or %q", c.Fetch.Provider, FetchProviderBuiltin)"; internal/config/validate.go:455 — "errs = append(errs, c.validateFetch()...)"; internal/server/tools.go:251 — "if err := cfg.Validate(); err != nil {"; internal/config/fetch_test.go:114 — "wantRefused(t, c, "ENGRAM_FETCH_MAX_ANSWER_CHARS")"; internal/config/fetch_test.go:99 — "wantRefused(t, c, "ENGRAM_FETCH_PROVIDER", "firecrawl")" |  | 3 |
-| A fetch call takes a URL and a question | PARTIAL | internal/egress/target.go:63 — "case raw == "":"; internal/egress/target.go:65 — "case len(raw) > MaxURLBytes:"; internal/server/fetch.go:192 — "if q == "" {"; internal/server/fetch.go:195 — "if len(a.Question) > maxFetchQuestionBytes {"; internal/server/fetch_test.go:199 — "if f, h := argHint(t, err); f != tc.field \|\| h != tc.hint {"; internal/server/fetch_test.go:202 — "if r.prov.calls.Load() != 0 {" | The code applies each bound at head, and four scenarios are covered with exact field and hint assertions plus zero provider calls. The one test of 'A URL over the bound' derives its 2049 bytes from egress.MaxURLBytes, the constant the production check uses. No test holds 2048 or 2049 as a literal, so a change of the bound passes every test (ver-1). Fix: use the literals 2049 and 2048 in TestFetchSourceArgs. | 4 |
+| A fetch call takes a URL and a question | MET | internal/egress/target.go:65 — "case len(raw) > MaxURLBytes:"; internal/egress/target.go:21 — "const MaxURLBytes = 2048"; internal/server/fetch.go:192 — "if q == "" {"; internal/server/fetch.go:195 — "if len(a.Question) > maxFetchQuestionBytes {"; internal/server/fetch.go:205 — "t, question, err := d.fetchArgs(a)"; internal/server/fetch_test.go:193 — "{"A URL over the bound", urlOfBytes(2049), "q", "url", HintTooLong},"; internal/server/fetch_test.go:202 — "if r.prov.calls.Load() != 0 {"; internal/server/fetch_test.go:208 — "if res := r.call(t, urlOfBytes(2048), "q"); !res.Enabled \|\| res.Failure != "" {"; internal/server/fetch_test.go:445 — "return docURL + strings.Repeat("a", n-len(docURL))" |  | 5 |
 | A fetch returns a reduced answer and the source facts | MET | internal/server/fetch.go:245 — "res.Answer, res.Origin, res.Notice = answer, fetchOriginExternal, fetchNotice"; internal/summarize/reduce.go:72 — "if r := []rune(s); len(r) > c.maxChars {"; internal/server/fetch_test.go:220 — "s.MediaClass != "html" \|\| s.ETag != `"v1"` \|\| s.ContentHash != "4f2c" \|\| s.FetchedAt != "2026-12-01T12:00:00Z" \|\|"; internal/server/fetch_test.go:241 — "if utf8.RuneCountInString(res.Answer) != 100 \|\| !utf8.ValidString(res.Answer) {" |  | 3 |
 | The reduction treats the page as data | MET | internal/summarize/reduce.go:59 — "for i := 0; strings.Contains(text, token); i++ {"; internal/server/fetch.go:235 — "if utf8.RuneCountInString(text) > d.fetch.inputChars {"; internal/summarize/reduce_test.go:71 — "if open != closing \|\| text != page \|\| strings.Contains(page, open) {"; internal/server/fetch_test.go:266 — "if !res.Truncated \|\| !strings.Contains(r.model.last(), ">\\n"+page[:1000]+"\\n</") {" |  | 3 |
 | The answer is marked as external content | MET | internal/server/connectapi.go:504 — "Enabled: r.Enabled, Answer: r.Answer, Origin: r.Origin, Notice: r.Notice,"; internal/server/fetch_test.go:228 — "if out["origin"] != "external" \|\| out["notice"] != fetchNotice \|\| out["answer"] != "the answer" {"; internal/server/connectfetch_test.go:60 — "if err != nil \|\| resp.GetOrigin() != "external" \|\| resp.GetNotice() != fetchNotice \|\| resp.GetAnswer() != "Client.Timeou" |  | 3 |
@@ -78,7 +77,7 @@ judge: 3 questions, 0.000 USD
 |---|---|---|---|---|
 | A fetch with an answer | cmd/engram/client_fetch_test.go: TestClientFetch/A fetch with an answer | covered | pass | 3 |
 | A server with the fetch off | cmd/engram/client_fetch_test.go: TestClientFetch/A server with the fetch off | covered | pass | 3 |
-| No question | internal/server/fetch_test.go: TestFetchSourceArgs/No question | covered | pass | 4 |
+| No question | internal/server/fetch_test.go: TestFetchSourceArgs/No question | covered | pass | 5 |
 | A host that is not on the allowlist | cmd/engram/client_fetch_test.go: TestClientFetch/A host that is not on the allowlist | covered | pass | 3 |
 | JSON output | cmd/engram/client_fetch_test.go: TestClientFetch/JSON output | covered | pass | 3 |
 | Read verb row | cmd/engram/golden_test.go: TestCatalogGolden (related row of testdata/catalog.golden) | covered | pass | 3 |
@@ -118,10 +117,10 @@ judge: 3 questions, 0.000 USD
 | The built-in provider with no allowlist | internal/config/fetch_test.go: TestFetchSettings/The built-in provider with no allowlist | covered | pass | 3 |
 | A bound out of its range | internal/config/fetch_test.go: TestFetchSettings/A bound out of its range | covered | pass | 3 |
 | No question | internal/server/fetch_test.go: TestFetchSourceArgs/No question | covered | pass | 3 |
-| A blank question | internal/server/fetch_test.go: TestFetchSourceArgs/A blank question | covered | pass | 4 |
-| A question over the bound | internal/server/fetch_test.go: TestFetchSourceArgs/A question over the bound | covered | pass | 4 |
-| An empty URL | internal/server/fetch_test.go: TestFetchSourceArgs/An empty URL | covered | pass | 4 |
-| A URL over the bound | internal/server/fetch_test.go: TestFetchSourceArgs/A URL over the bound | partial | pass | 4 |
+| A blank question | internal/server/fetch_test.go: TestFetchSourceArgs/A blank question | covered | pass | 5 |
+| A question over the bound | internal/server/fetch_test.go: TestFetchSourceArgs/A question over the bound | covered | pass | 5 |
+| An empty URL | internal/server/fetch_test.go: TestFetchSourceArgs/An empty URL | covered | pass | 5 |
+| A URL over the bound | internal/server/fetch_test.go: TestFetchSourceArgs/A URL over the bound | covered | pass | 5 |
 | A documentation page answers the question | internal/server/fetch_test.go: TestFetchSource/A documentation page answers the question | covered | pass | 3 |
 | A long model answer | internal/server/fetch_test.go: TestFetchSource/A long model answer | covered | pass | 3 |
 | A long model answer of multi-byte characters | internal/server/fetch_test.go: TestFetchSource/A long model answer of multi-byte characters | covered | pass | 3 |
@@ -250,12 +249,9 @@ None.
 
 ## Lens notes
 
-- verify: R-20 and R-24: TestFetchWiring now builds the fetcher through buildFetcher, the same function fetcherFromConfig calls, and asserts the literal engram-fetch against the request the server received, so a change of fetchUserAgent fails it. Verification run 94 passed it.
-- verify: R-19: design.md I5 now names internal/summarize/reduce.go, and reduce.go lines 58-64 hold the draw-again loop over strings.Contains(text, token).
-- verify: R-21: design.md D3 now records the two-part seam (egress.Options with TestAllowedCIDRs, TestPorts, TestRootCAs, and the constructor egress.TestAllowlist), which matches internal/egress/egress.go and internal/egress/target.go at head.
-- verify: TestEgressHeaders still passes its own User-Agent literal to egress.New; it now proves only that egress forwards the caller's User-Agent, and the scenario's engram-fetch clause rests on TestFetchWiring.
-- verify: R-22 is gone at head. urlOfBytes(n) pads docURL to exactly n bytes, so the over-bound case sends MaxURLBytes + 1 bytes. A new subtest accepts a URL of exactly MaxURLBytes. Verification runs 74 and 95 passed both. ver-1 is a separate, narrower defect: the bound is pinned to the constant, not to the 2048 of the requirement.
-- verify: The order of the checks matches design D8 step 1. fetchArgs runs egress.Shape (required, then too_long) and then the question checks, all before the switch, the allowlist and the provider. Each TestFetchSourceArgs case asserts prov.calls == 0.
+- verify: R-25 and R-26 are gone at head: TestFetchSourceArgs now sends urlOfBytes(2049), a URL of exactly 2049 bytes (docURL plus padding), and a separate subtest accepts urlOfBytes(2048). Both use literals, so a change of egress.MaxURLBytes in either direction fails a test.
+- verify: FuzzFetchSourceArgs still checks its oracle against egress.MaxURLBytes rather than the literal 2048. The scenario subtests now hold the literal edge, so this is no defect.
+- verify: The question cases use the literals 1025 (refused) and 1024 (accepted, subtest 'a question of exactly 1024 bytes'), against maxFetchQuestionBytes = 1024 in internal/server/fetch.go:35.
 
 ## Ledger
 
@@ -285,8 +281,8 @@ None.
 | R-22 | 3 | 4 | should-fix | in-change | false-test | ["path","internal/server/fetch_test.go",193] | resolved | resolved in round 4 from fixed b6f2f34319537f366ef581657a766981aefaa701 | 3 |  |  | The scenario 'A URL over the bound' names a URL of 2049 bytes, but its only test sends 2067 bytes (19-byte prefix plus 2048). A bound anywhere from 2049 to 2066 bytes would pass it, and no test accepts a URL of exactly 2048 bytes. FuzzFetchSourceArgs checks only that an accepted URL is at most 2048 bytes, and its seeds sit at 2059 bytes, so it does not pin the edge either. |
 | R-23 | 3 | 4 | should-fix | in-change | drift | ["artifact",["design.md","D16: Test kinds"],"The generator draws a sequence of fetch calls with valid and rejected inputs."] | resolved | resolved in round 4 from fixed b6f2f34319537f366ef581657a766981aefaa701 | 3 |  |  | D16 says the property draws rejected inputs as well as valid ones, and that the scripted model draws success or failure. TestPropertyFetchWritesNothing draws only valid URLs and non-blank questions, treats any error as a failure, and never sets the model down. The scenario's 'fail the reduction' and 'are rejected' branches never run. No deviation is recorded. |
 | R-24 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A request carries no credentials"] | resolved | resolved in round 4 from fixed b6f2f34319537f366ef581657a766981aefaa701 | 3 |  |  | the requirement 'A request carries no credentials' is PARTIAL: Cookie and Authorization absence hold and are tested. The fetch tool's User-Agent engram-fetch is set by fetcherFromConfig, but TestEgressHeaders supplies that value itself and never runs the fetch tool's wiring, so the scenario's User-Agent clause is untested (ver-1). |
-| R-25 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fetch call takes a URL and a question"] | fixed | 9ea6e93e24e9dc04f47f0b1696f93ab48092a6f5 | 4 |  |  | the requirement 'A fetch call takes a URL and a question' is PARTIAL: The code applies each bound. But the only test of 'A URL over the bound' sends 2067 bytes, not the 2049 bytes the scenario names, so it does not pin the 2048-byte limit (ver-1). The other four scenarios are covered. |
-| R-26 | 4 | 4 | should-fix | in-change | false-test | ["path","internal/server/fetch_test.go",193] | fixed | 9ea6e93e24e9dc04f47f0b1696f93ab48092a6f5 | 4 |  | repeat? R-22 0.74 | The scenario 'A URL over the bound' names a URL of 2049 bytes. The test builds its input as egress.MaxURLBytes + 1, which is the same constant that Shape compares against. It sends 2049 bytes only while that constant is 2048. The 2048-byte accept subtest and the FuzzFetchSourceArgs oracle use the same constant, and no test holds the literal 2048 or 2049. If MaxURLBytes changes, for example to 4096, every test still passes. The requirement's 'at most 2048 bytes' would then break, and the MCP lane would drift from the Connect bound of max_bytes = 2048 in the proto. |
+| R-25 | 3 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fetch call takes a URL and a question"] | resolved | resolved in round 5 from fixed 9ea6e93e24e9dc04f47f0b1696f93ab48092a6f5 | 4 |  |  | the requirement 'A fetch call takes a URL and a question' is PARTIAL: The code applies each bound. But the only test of 'A URL over the bound' sends 2067 bytes, not the 2049 bytes the scenario names, so it does not pin the 2048-byte limit (ver-1). The other four scenarios are covered. |
+| R-26 | 4 | 5 | should-fix | in-change | false-test | ["path","internal/server/fetch_test.go",193] | resolved | resolved in round 5 from fixed 9ea6e93e24e9dc04f47f0b1696f93ab48092a6f5 | 4 |  | repeat? R-22 0.74 | The scenario 'A URL over the bound' names a URL of 2049 bytes. The test builds its input as egress.MaxURLBytes + 1, which is the same constant that Shape compares against. It sends 2049 bytes only while that constant is 2048. The 2048-byte accept subtest and the FuzzFetchSourceArgs oracle use the same constant, and no test holds the literal 2048 or 2049. If MaxURLBytes changes, for example to 4096, every test still passes. The requirement's 'at most 2048 bytes' would then break, and the MCP lane would drift from the Connect bound of max_bytes = 2048 in the proto. |
 
 ## Reviewed files
 
@@ -334,7 +330,7 @@ None.
 | internal/server/consent_test.go | da46ef366e089ac25765d9ff77006e09db0f8c48 |
 | internal/server/fetch.go | f73a714228650e1578add23bbcf41929c2264b36 |
 | internal/server/fetch_property_test.go | ab3013633538bf057e06b0489482d4e18782374d |
-| internal/server/fetch_test.go | a033680c1fefb7da3cb7d503c23a4bf914056e89 |
+| internal/server/fetch_test.go | 336c62b9e2454d3b6f82ee899e5af5369d902791 |
 | internal/server/fetch_wiring_test.go | 8a11702c38db74c16378df2fa11b9f32b27bb846 |
 | internal/server/fetchreceipt.go | e551a8a1082948b056f4849a7b58c53d5112c701 |
 | internal/server/fetchreceipt_test.go | 844fa1cf556c70e3bd90fb6ed2dff23d82f4786f |
