@@ -185,7 +185,7 @@ func csrfWriteCases(futureNotBefore *timestamppb.Timestamp) []csrfWriteRPCCase {
 }
 
 // TestCSRFWriteProcedureAllowlist pins csrfWriteProcedures at the data level
-// (SC3 / T-16-08): exactly the eleven generated write Procedure constants
+// (SC3 / T-16-08): exactly the eleven generated Procedure constants
 // (the original six plus milestone 2026-09-25.01 Phase 3's
 // ArchiveMemory/RestoreMemory (D-15), plan 03-02's SupersedeMemory
 // (D-15), change cli-parity's StoreRule and change discovery-engram-fetch's

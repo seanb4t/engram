@@ -13,8 +13,9 @@ import (
 	"github.com/seanb4t/engram/internal/egress"
 )
 
-// Provider fetches one page that passed the egress target check. A failure
-// is an *egress.Failure, so callers read its class with errors.As.
+// Provider fetches one page that passed the egress target check and the
+// allowlist. A failure is an *egress.Failure, so callers read its class with
+// errors.As.
 type Provider interface {
 	Fetch(ctx context.Context, target egress.Target) (Page, error)
 }

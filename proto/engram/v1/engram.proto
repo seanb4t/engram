@@ -883,6 +883,6 @@ service EngramService {
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse);
   // --- query understanding (milestone 2026-09-25.01 Phase 6, D-02: Connect-only, no MCP tool or CLI verb) ---
   rpc UnderstandQuery(UnderstandQueryRequest) returns (UnderstandQueryResponse);
-  // --- source fetch (#1106): a CSRF-gated call, because it starts an outbound request ---
+  // --- source fetch: a CSRF-gated call, because it starts an outbound request ---
   rpc FetchSource(FetchSourceRequest) returns (FetchSourceResponse);
 }

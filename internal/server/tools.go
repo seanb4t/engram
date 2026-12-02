@@ -130,10 +130,10 @@ type deps struct {
 	// never consult each other.
 	understandAudit bool
 	// fetch is the fetch_source feature (fetch.go). nil unless
-	// ENGRAM_FETCH_PROVIDER is set; fetchEnabled is its one read point.
+	// ENGRAM_FETCH_PROVIDER is set; fetchEnabled decides whether it is on.
 	fetch *fetcher
 	// receipts signs the fetch receipts (fetchreceipt.go). Set by
-	// WithConsentCookieKey; otherwise registerTools creates one with a
+	// WithConsentCookieKey; otherwise ensureReceiptSigner creates one with a
 	// per-process key.
 	receipts *receiptSigner
 }

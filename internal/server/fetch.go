@@ -35,8 +35,8 @@ const (
 	maxFetchQuestionBytes = 1024
 )
 
-// The two outcomes past the guard classes. Every other failure is an
-// egress.Class.
+// Outcomes that are not egress classes: the failures no_text and
+// reduce_failed, and the audit outcomes ok and disabled.
 const (
 	fetchNoText       = "no_text"
 	fetchReduceFailed = "reduce_failed"
@@ -154,9 +154,8 @@ func buildFetcher(cfg *config.Config, seam *egressSeam) (*fetcher, error) {
 	return &fetcher{provider: fetch.NewBuiltin(client, nil), reducer: red, allow: allow, ports: opts.TestPorts, inputChars: inputChars}, nil
 }
 
-// fetchEnabled is the one read point of the switch (design D13). When the
-// feature flags of #1108 land, it becomes the AND of a flag evaluation for
-// the caller and a configured provider.
+// fetchEnabled is the one place that decides whether the fetch is on for a
+// caller (design D13 of discovery-engram-fetch).
 func (d *deps) fetchEnabled(_ context.Context, _ caller) bool {
 	return d.fetch != nil
 }
@@ -221,8 +220,9 @@ func (d *deps) fetchSource(ctx context.Context, c caller, a fetchSourceArgs) (fe
 	return res, nil
 }
 
-// runFetch runs the fetch and the reduction (design D7) and issues the
-// receipt for each outcome that read a whole answer (design D8).
+// runFetch runs the fetch and the reduction (design D7) and issues a receipt
+// for the outcomes ok, no_text, reduce_failed and http_error: each one where
+// an answer with a status arrived and was not refused for size (design D8).
 func (d *deps) runFetch(ctx context.Context, c caller, t egress.Target, question string) (fetchSourceResult, error) {
 	page, err := d.fetch.provider.Fetch(ctx, t)
 	res := fetchSourceResult{Enabled: true, Source: &fetchedSource{

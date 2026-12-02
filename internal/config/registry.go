@@ -141,9 +141,8 @@ var registry = []field{
 	{Key: "decisions.concurrency", Env: "ENGRAM_DECISIONS_CONCURRENCY", Default: "4"},
 	{Key: "decisions.verdict_threshold", Env: "ENGRAM_DECISIONS_VERDICT_THRESHOLD", Default: "0.9"},
 	{Key: "decisions.verdict_state_chars", Env: "ENGRAM_DECISIONS_VERDICT_STATE_CHARS", Default: "1500"},
-	// fetch.* and egress.* (#1106): brand-new, env-only keys. An empty
-	// fetch.provider keeps the fetch off. The egress keys are shared with
-	// source revalidation (#1094).
+	// fetch.* and egress.* are env-only keys. An empty fetch.provider keeps
+	// the fetch off.
 	{Key: "fetch.provider", Env: "ENGRAM_FETCH_PROVIDER"},
 	{Key: "fetch.max_answer_chars", Env: "ENGRAM_FETCH_MAX_ANSWER_CHARS", Default: "2000"},
 	{Key: "fetch.reduce_input_chars", Env: "ENGRAM_FETCH_REDUCE_INPUT_CHARS", Default: "60000"},

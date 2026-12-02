@@ -131,7 +131,7 @@ type EngramServiceClient interface {
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// --- query understanding (milestone 2026-09-25.01 Phase 6, D-02: Connect-only, no MCP tool or CLI verb) ---
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
-	// --- source fetch (#1106): a CSRF-gated call, because it starts an outbound request ---
+	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
 	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
 }
 
@@ -448,7 +448,7 @@ type EngramServiceHandler interface {
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// --- query understanding (milestone 2026-09-25.01 Phase 6, D-02: Connect-only, no MCP tool or CLI verb) ---
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
-	// --- source fetch (#1106): a CSRF-gated call, because it starts an outbound request ---
+	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
 	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
 }
 

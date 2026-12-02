@@ -2938,7 +2938,7 @@ export const EngramService: GenService<{
     output: typeof UnderstandQueryResponseSchema;
   },
   /**
-   * --- source fetch (#1106): a CSRF-gated call, because it starts an outbound request ---
+   * --- source fetch: a CSRF-gated call, because it starts an outbound request ---
    *
    * @generated from rpc engram.v1.EngramService.FetchSource
    */

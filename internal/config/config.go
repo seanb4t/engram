@@ -289,8 +289,7 @@ type FetchConfig struct {
 }
 
 // EgressConfig holds the shared rules for every server request to a URL that
-// a caller supplies (internal/egress). The fetch tool and source revalidation
-// share these keys.
+// a caller supplies (internal/egress). Only the fetch tool reads them.
 type EgressConfig struct {
 	AllowedHosts string `koanf:"allowed_hosts"`
 	Timeout      string `koanf:"timeout"`
