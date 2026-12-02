@@ -199,6 +199,30 @@ func TestEgressHeaders(t *testing.T) {
 	})
 }
 
+func TestEgressValidators(t *testing.T) {
+	cases := []struct {
+		name, etag, want string
+	}{
+		{"A short ETag", `"v1"`, `"v1"`},
+		{"An ETag of 256 bytes", strings.Repeat("a", 256), strings.Repeat("a", 256)},
+		{"An ETag of 257 bytes", strings.Repeat("a", 257), ""},
+		{"An ETag with a byte outside printable ASCII", "v\u00e91", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("ETag", tc.etag)
+				w.Header().Set("Last-Modified", tc.etag)
+				_, _ = w.Write([]byte("text"))
+			})
+			resp, err := r.get(t, r.client(1024, 5*time.Second), 0, "/")
+			if err != nil || resp.ETag != tc.want || resp.LastModified != tc.want {
+				t.Fatalf("ETag=%q LastModified=%q err=%v, want %q", resp.ETag, resp.LastModified, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestEgressFailureClass(t *testing.T) {
 	t.Run("A 404 answer", func(t *testing.T) {
 		r := newRig(t, http.NotFound)

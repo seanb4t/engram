@@ -24,8 +24,10 @@ const MaxRedirects = 3
 
 // drainBytes and drainTime bound the drain of a body the client does not keep.
 const (
-	drainBytes = 64 << 10
-	drainTime  = 2 * time.Second
+	// maxHeaderBytes bounds the response headers of a page host.
+	maxHeaderBytes = 64 << 10
+	drainBytes     = 64 << 10
+	drainTime      = 2 * time.Second
 )
 
 // Class is one failure class of an outbound request. The set is closed.
@@ -42,8 +44,9 @@ const (
 )
 
 // Failure is a request that did not end with a whole 2xx answer. Status is
-// the last status the client saw, or 0 when no answer came. FinalURL is the
-// URL that gave the answer of an http_error or a too_large failure.
+// set for an http_error, a too_large and a redirect_blocked failure, and is 0
+// otherwise. FinalURL is the URL that gave the answer of an http_error or a
+// too_large failure.
 type Failure struct {
 	Class    Class
 	Status   int
@@ -111,6 +114,7 @@ func New(allow Allowlist, timeout time.Duration, maxBytes int64, userAgent strin
 		AllowSendingCredentials: false,
 		IsIPv6Enabled:           true,
 		CheckRedirect:           c.checkRedirect,
+		Transport:               &http.Transport{MaxResponseHeaderBytes: maxHeaderBytes},
 	}
 	if opt.TestRootCAs != nil {
 		cfg.TlsConfig = &tls.Config{RootCAs: opt.TestRootCAs, MinVersion: tls.VersionTLS12}
@@ -134,7 +138,8 @@ func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
 }
 
 // Get requests t, which passed Shape and the allowlist. A failure is a
-// *Failure that names one class.
+// *Failure that names one class, or the *TargetError of the allowlist when t
+// is off it. Callers check the allowlist first, so that error is a guard.
 func (c *Client) Get(ctx context.Context, t Target) (Response, error) {
 	if err := c.allow.Check(t); err != nil {
 		return Response{}, err
@@ -152,17 +157,17 @@ func (c *Client) Get(ctx context.Context, t Target) (Response, error) {
 		}
 		return Response{}, classify(err, status)
 	}
+	// Drain does not close the body, so every path closes it here.
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		httpdrain.Drain(resp.Body, drainBytes, drainTime)
 		return Response{}, &Failure{Class: ClassHTTPError, Status: resp.StatusCode, FinalURL: resp.Request.URL.String()}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))
 	if err != nil {
-		_ = resp.Body.Close()
 		return Response{}, classify(err, resp.StatusCode)
 	}
 	if int64(len(body)) > c.maxBytes {
-		httpdrain.Drain(resp.Body, drainBytes, drainTime)
 		return Response{}, &Failure{Class: ClassTooLarge, Status: resp.StatusCode, FinalURL: resp.Request.URL.String()}
 	}
 	httpdrain.Drain(resp.Body, drainBytes, drainTime)
@@ -170,10 +175,27 @@ func (c *Client) Get(ctx context.Context, t Target) (Response, error) {
 		FinalURL:     resp.Request.URL.String(),
 		Status:       resp.StatusCode,
 		ContentType:  resp.Header.Get("Content-Type"),
-		ETag:         resp.Header.Get("ETag"),
-		LastModified: resp.Header.Get("Last-Modified"),
+		ETag:         validator(resp.Header.Get("ETag")),
+		LastModified: validator(resp.Header.Get("Last-Modified")),
 		Body:         body,
 	}, nil
+}
+
+// maxValidatorBytes bounds an ETag or a Last-Modified value that reaches the
+// caller. The page host writes these headers, and they skip the reducer.
+const maxValidatorBytes = 256
+
+// validator returns v when it is short printable ASCII, and "" otherwise.
+func validator(v string) string {
+	if len(v) > maxValidatorBytes {
+		return ""
+	}
+	for i := 0; i < len(v); i++ {
+		if v[i] < 0x20 || v[i] > 0x7e {
+			return ""
+		}
+	}
+	return v
 }
 
 // classify maps a transport error to one failure class.
