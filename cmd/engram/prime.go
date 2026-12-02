@@ -339,8 +339,13 @@ func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClie
 }
 
 // writePrimeDue writes the due line, or nothing when no record is due in
-// another scope.
+// another scope. A full page with no record of another scope gives an
+// unknown count, because older records of other scopes can be past it.
 func writePrimeDue(b *strings.Builder, d primeDue) {
+	if d.Count == 0 && d.AtLeast {
+		fmt.Fprintf(b, "\nDue in other scopes: unknown, because the newest %d due records are all in this repository's scopes. List them with: %s\n", primeDueLimit, dueCmd.CommandPath())
+		return
+	}
 	if d.Count == 0 {
 		return
 	}

@@ -84,6 +84,9 @@ func (f *primeFixture) start(t *testing.T) string {
 					recs = append(recs, r)
 				}
 			}
+			if limit := int(req.GetLimit()); limit > 0 && len(recs) > limit {
+				recs = recs[:limit]
+			}
 			return &engramv1.ListDueResponse{Records: recs}, nil
 		}
 	}
@@ -239,6 +242,35 @@ func TestPrimeLinkedWorktree(t *testing.T) {
 	)
 	if n := strings.Count(out, "mem0000001"); n != 1 {
 		t.Errorf("a record in both groups appears %d times, want once (repo-wide only):\n%s", n, out)
+	}
+}
+
+// TestPrimeLinkedWorktreeJSON: in a linked worktree the JSON primer holds
+// the overlay scope and its source, and the overlay digest.
+func TestPrimeLinkedWorktreeJSON(t *testing.T) {
+	root, repo := testGitRepo(t, "git@github.com:org/repo.git")
+	wt := testGitWorktree(t, root, repo, "feat")
+	const overlay = primeRepoScope + ":ws:feat"
+	f := defaultPrimeFixture()
+	f.memories[overlay] = []*engramv1.Memory{primeMem("wsmem00001", "workspace-only fact", overlay)}
+	out, err := primeRun(t, wt, nil, "--server", f.start(t), "--output", "json")
+	wantExit(t, err, exitOK)
+	var doc struct {
+		Overlay  *primeScope `json:"overlay"`
+		Memories struct {
+			Overlay []struct {
+				ShortID string `json:"short_id"`
+			} `json:"overlay"`
+		} `json:"memories"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out)
+	}
+	if doc.Overlay == nil || doc.Overlay.Scope != overlay || doc.Overlay.Source != primeSourceWorktree {
+		t.Fatalf("overlay = %+v, want %s from %s", doc.Overlay, overlay, primeSourceWorktree)
+	}
+	if len(doc.Memories.Overlay) != 1 || doc.Memories.Overlay[0].ShortID != "wsmem00001" {
+		t.Fatalf("overlay digest = %+v, want wsmem00001", doc.Memories.Overlay)
 	}
 }
 
@@ -677,6 +709,21 @@ func TestPrimeDue(t *testing.T) {
 		out, err := primeRun(t, repo, nil, "--server", f.start(t))
 		wantExit(t, err, exitOK)
 		wantInOrder(t, out, dueLine+" at least 1000 due records in repo:b.")
+	})
+
+	t.Run("A full page from the spine scope", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = make([]*engramv1.DueRecord, 0, 1001)
+		for i := range 1000 {
+			f.due = append(f.due, primeDueRec(fmt.Sprintf("s%d", i), primeRepoScope, false))
+		}
+		f.due = append(f.due, primeDueRec("older", "repo:b", false))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Count(out, dueLine) != 1 {
+			t.Fatalf("primer holds %d due lines, want 1:\n%s", strings.Count(out, dueLine), out)
+		}
+		wantInOrder(t, out, dueLine+" unknown, because the newest 1000 due records are all in this repository's scopes. List them with: engram due\n")
 	})
 
 	t.Run("The due line comes before the catalog line", func(t *testing.T) {

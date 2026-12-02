@@ -959,9 +959,11 @@ The primer has five parts, in this order:
 4. **The due line.** It counts your due records in scopes other than the
    spine and the workspace scope, names up to three of those scopes and the
    number of the rest, and names `engram due`. Acknowledged records do not
-   count. When the count is 1000, the line says "at least 1000". When no such
-   record is due, or the server is older than the due read, this part is not
-   shown.
+   count. prime reads only your newest 1000 due records. When it reads a full
+   page, the line says "at least" before the count. When the full page holds
+   no record of another scope, the line says that the count is unknown. When
+   no such record is due, or the server is older than the due read, this part
+   is not shown.
 5. **The catalog line.** It names `engram catalog`, the command that prints
    [the machine-readable catalog](#the-self-describe-catalog).
 
@@ -1028,7 +1030,7 @@ engram prime --output json | jq '.spine, .rule_scopes'
 | `rule_scopes` | The rule scopes that prime read |
 | `rules` | The rules, in the record shape that `engram list` writes |
 | `memories.spine`, `memories.overlay` | The digest records, in the same shape |
-| `due` | `{"count": ..., "scopes": [...], "at_least": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. |
+| `due` | `{"count": ..., "scopes": [...], "at_least": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. `count` `0` with `at_least` `true` means that the count is unknown. |
 | `catalog_command` | `engram catalog` |
 
 ### Server, credential and exit codes
