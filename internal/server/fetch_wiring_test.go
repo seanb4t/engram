@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/seanb4t/engram/internal/config"
@@ -25,8 +26,9 @@ import (
 
 // wiringFetcher builds the production fetcher with buildFetcher against a
 // loopback TLS page server, through the egress test seam. modelURL is the
-// chat gateway, and maxAnswer is ENGRAM_FETCH_MAX_ANSWER_CHARS.
-func wiringFetcher(t *testing.T, page http.HandlerFunc, modelURL, maxAnswer string) (*fetcher, string) {
+// chat gateway. maxAnswer, timeout and maxBytes are ENGRAM_FETCH_MAX_ANSWER_CHARS,
+// ENGRAM_EGRESS_TIMEOUT and ENGRAM_EGRESS_MAX_BYTES.
+func wiringFetcher(t *testing.T, page http.HandlerFunc, modelURL, maxAnswer, timeout, maxBytes string) (*fetcher, string) {
 	t.Helper()
 	srv := httptest.NewTLSServer(page)
 	t.Cleanup(srv.Close)
@@ -44,7 +46,7 @@ func wiringFetcher(t *testing.T, page http.HandlerFunc, modelURL, maxAnswer stri
 
 	cfg := &config.Config{
 		Fetch:  config.FetchConfig{Provider: "builtin", MaxAnswerChars: maxAnswer, ReduceInputChars: "1000", ReduceTimeout: "60s"},
-		Egress: config.EgressConfig{AllowedHosts: "pkg.go.dev", Timeout: "10s", MaxBytes: "2097152"},
+		Egress: config.EgressConfig{AllowedHosts: "pkg.go.dev", Timeout: timeout, MaxBytes: maxBytes},
 	}
 	cfg.Summarize.Model = "m"
 	cfg.OpenAI.BaseURL = modelURL
@@ -73,7 +75,7 @@ func TestFetchWiring(t *testing.T) {
 			got <- req.Header.Clone()
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = w.Write([]byte("text"))
-		}, "http://127.0.0.1:1", "2000")
+		}, "http://127.0.0.1:1", "2000", "10s", "2097152")
 		tg, err := f.wiringGet(t, base+"/doc")
 		if err != nil {
 			t.Fatal(err)
@@ -96,7 +98,7 @@ func TestFetchWiring(t *testing.T) {
 			w.Header().Set("ETag", `"v1"`)
 			w.Header().Set("Last-Modified", "Mon, 30 Nov 2026 10:00:00 GMT")
 			_, _ = w.Write([]byte("The default client has no timeout."))
-		}, "http://127.0.0.1:1", "2000")
+		}, "http://127.0.0.1:1", "2000", "10s", "2097152")
 		tg, err := f.wiringGet(t, base+"/doc")
 		if err != nil {
 			t.Fatal(err)
@@ -113,7 +115,7 @@ func TestFetchWiring(t *testing.T) {
 		}
 	})
 	t.Run("A 404 answer", func(t *testing.T) {
-		f, base := wiringFetcher(t, http.NotFound, "http://127.0.0.1:1", "2000")
+		f, base := wiringFetcher(t, http.NotFound, "http://127.0.0.1:1", "2000", "10s", "2097152")
 		tg, err := f.wiringGet(t, base+"/missing")
 		if err != nil {
 			t.Fatal(err)
@@ -134,13 +136,61 @@ func TestFetchWiring(t *testing.T) {
 			_, _ = w.Write(b)
 		}))
 		t.Cleanup(model.Close)
-		f, _ := wiringFetcher(t, http.NotFound, model.URL, "100")
+		f, _ := wiringFetcher(t, http.NotFound, model.URL, "100", "10s", "2097152")
 		answer, err := f.reducer.Reduce(context.Background(), "q", "page text")
 		if err != nil {
 			t.Fatalf("Reduce = %v", err)
 		}
 		if n := utf8.RuneCountInString(answer); n != 100 || !utf8.ValidString(answer) {
 			t.Fatalf("answer has %d runes (valid UTF-8 %v), want 100", n, utf8.ValidString(answer))
+		}
+	})
+	t.Run("ENGRAM_EGRESS_MAX_BYTES bounds the body", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			size int
+			want egress.Class
+		}{
+			{"A body at the bound", 1024, ""},
+			{"A body over the bound", 1025, egress.ClassTooLarge},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				f, base := wiringFetcher(t, func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "text/plain")
+					_, _ = w.Write([]byte(strings.Repeat("a", tc.size)))
+				}, "http://127.0.0.1:1", "2000", "10s", "1024")
+				tg, err := f.wiringGet(t, base+"/doc")
+				if err != nil {
+					t.Fatal(err)
+				}
+				page, err := f.provider.Fetch(context.Background(), tg)
+				if tc.want == "" {
+					if err != nil || len(page.Text) != tc.size {
+						t.Fatalf("Fetch = %v with %d bytes of text, want the whole %d-byte body", err, len(page.Text), tc.size)
+					}
+					return
+				}
+				if fe, ok := errors.AsType[*egress.Failure](err); !ok || fe.Class != tc.want {
+					t.Fatalf("err = %v, want %s", err, tc.want)
+				}
+			})
+		}
+	})
+	t.Run("ENGRAM_EGRESS_TIMEOUT bounds the request", func(t *testing.T) {
+		f, base := wiringFetcher(t, func(_ http.ResponseWriter, req *http.Request) {
+			<-req.Context().Done()
+		}, "http://127.0.0.1:1", "2000", "1s", "2097152")
+		tg, err := f.wiringGet(t, base+"/slow")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The parent deadline is longer than the 1s bound and shorter than the
+		// 10s default, so only the configured bound ends the request first.
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		_, err = f.provider.Fetch(ctx, tg)
+		if fe, ok := errors.AsType[*egress.Failure](err); !ok || fe.Class != egress.ClassTimeout || ctx.Err() != nil {
+			t.Fatalf("err = %v (parent context %v), want timeout from the 1s bound", err, ctx.Err())
 		}
 	})
 }
