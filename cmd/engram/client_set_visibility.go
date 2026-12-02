@@ -6,6 +6,8 @@ package main
 import (
 	"context"
 
+	"github.com/seanb4t/engram/internal/surfaces"
+
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
 
@@ -58,7 +60,8 @@ var setVisibilityCmd = &cobra.Command{
 
 func init() {
 	addClientFlags(setVisibilityCmd)
-	setVisibilityCmd.Flags().BoolVar(&setVisibilityShared, "shared", false, "make the record readable by every authenticated caller; mutually exclusive with --private")
+	userTier, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
+	setVisibilityCmd.Flags().BoolVar(&setVisibilityShared, "shared", false, "make the record readable by every authenticated caller; mutually exclusive with --private; "+userTier.Sentence)
 	setVisibilityCmd.Flags().BoolVar(&setVisibilityPrivate, "private", false, "make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared")
 	setVisibilityCmd.MarkFlagsMutuallyExclusive("shared", "private")
 	rootCmd.AddCommand(setVisibilityCmd)

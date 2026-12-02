@@ -11,8 +11,14 @@ import (
 
 // modelAllows is the memory contract's isolation rule: the owner reads and
 // writes, another authenticated caller reads a shared record and nothing
-// else, and an anonymous caller reaches only the ownerless bucket.
-func modelAllows(principal, recordOwner, visibility string, action Action) bool {
+// else, and an anonymous caller reaches only the ownerless bucket. A record
+// in one of the three user-tier scopes is reachable by its owner alone, even
+// when it is stored shared.
+func modelAllows(principal, recordOwner, visibility, scope string, action Action) bool {
+	switch scope {
+	case "user", "rule:user", "discovery:user":
+		return principal == recordOwner
+	}
 	if principal == "" {
 		return recordOwner == ""
 	}
@@ -29,13 +35,17 @@ func TestPropertyAuthz(t *testing.T) {
 		recordOwner := rapid.SampledFrom(owners).Draw(t, "record_owner")
 		visibility := rapid.SampledFrom([]string{"private", "shared"}).Draw(t, "visibility")
 		category := rapid.SampledFrom([]string{"decision", "gotcha", "rule", "discovery", "handoff"}).Draw(t, "category")
-		scope := rapid.SampledFrom([]string{"", "repo:github.com/o/r", "rule:repo:github.com/o/r"}).Draw(t, "scope")
+		scope := rapid.SampledFrom([]string{
+			"", "repo:github.com/o/r", "rule:repo:github.com/o/r",
+			"user", "rule:user", "discovery:user",
+			"user:x", "rule:user:x", "discovery:user:x", "users",
+		}).Draw(t, "scope")
 		action := rapid.SampledFrom(actions).Draw(t, "action")
 
 		got := pdp.DecideRecord(principal, kind, action, recordOwner, category, visibility, scope).Allow
-		if want := modelAllows(principal, recordOwner, visibility, action); got != want {
-			t.Fatalf("DecideRecord(principal=%q, %s, owner=%q, %s) = %v, want %v",
-				principal, action, recordOwner, visibility, got, want)
+		if want := modelAllows(principal, recordOwner, visibility, scope, action); got != want {
+			t.Fatalf("DecideRecord(principal=%q, %s, owner=%q, %s, scope=%q) = %v, want %v",
+				principal, action, recordOwner, visibility, scope, got, want)
 		}
 	})
 }

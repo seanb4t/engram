@@ -235,3 +235,25 @@ def test_fallback_when_prime_does_not_finish(git_repo: Path, bin_dir: Path):
     assert_fallback(context_of(result))
     assert "did not finish" in result.stderr
     assert elapsed < 10, f"hook took {elapsed:.1f} s, over its 10 s limit"
+
+
+def assert_no_always_shared(ctx: str) -> None:
+    assert "always-shared" not in ctx
+    assert "always shared" not in ctx
+
+
+def test_binary_missing_names_the_user_tier(git_repo: Path, monkeypatch):
+    monkeypatch.delenv("ENGRAM_PROJECT", raising=False)
+    ctx = context_of(run_hook(str(git_repo)))
+    assert "Memory user scope: user" in ctx
+    assert "mcp__engram__list_memory once per scope above (the spine and user)" in ctx
+    assert "scopes=[rule:repo:github.com/org/repo, rule:user]" in ctx
+    assert_no_always_shared(ctx)
+
+
+def test_primer_guidance_does_not_say_always_shared(git_repo: Path, bin_dir: Path):
+    stub_engram(bin_dir, f"printf '%s' '{PRIMER}'\n")
+    ctx = context_of(run_hook(str(git_repo)))
+    assert "already recalled" in ctx
+    assert "rule:user rules are yours alone" in ctx
+    assert_no_always_shared(ctx)

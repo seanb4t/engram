@@ -2193,8 +2193,9 @@ func (x *StoreDiscoveryResponse) GetShortId() string {
 
 // StoreRuleRequest stores a normative, user-blessed rule — the store_rule
 // MCP tool's field set, carried onto Connect (change cli-parity) so the
-// engram store-rule CLI verb reaches the same core. The rule is always
-// shared and its actor/owner are server-set. No buf.validate rule is
+// engram store-rule CLI verb reaches the same core. The server sets the
+// rule's visibility from its tier (shared for rule:repo and rule:project,
+// private for rule:user) and its actor/owner. No buf.validate rule is
 // attached: the single shared server-side core validates (rule scope
 // prefix, required single-line summary within 256 bytes, content within
 // 8 KiB), so both lanes return the byte-identical field=/hint= rejection
@@ -2202,7 +2203,7 @@ func (x *StoreDiscoveryResponse) GetShortId() string {
 type StoreRuleRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Content       string                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
-	Scope         string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`     // rule:repo:<repo> or rule:project:<project>
+	Scope         string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`     // rule:repo:<repo>, rule:project:<project> or rule:user
 	Summary       string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"` // one physical line: the session-start index entry
 	Tags          []string               `protobuf:"bytes,4,rep,name=tags,proto3" json:"tags,omitempty"`
 	Id            string                 `protobuf:"bytes,5,opt,name=id,proto3" json:"id,omitempty"` // optional; supply to replace an existing rule in place, preserving its short_id
@@ -2342,9 +2343,12 @@ func (x *StoreRuleResponse) GetShortId() string {
 // path that actually updates only the named fields, plus DEC-ddiw summary
 // reconciliation) is Phase 17 scope.
 type UpdateMemoryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Content       string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Content string                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// engram:rule:start user-tier-not-shareable
+	// a user-tier record stays private
+	// engram:rule:end user-tier-not-shareable
 	Shared        bool                   `protobuf:"varint,3,opt,name=shared,proto3" json:"shared,omitempty"`
 	Tags          []string               `protobuf:"bytes,4,rep,name=tags,proto3" json:"tags,omitempty"`
 	Summary       string                 `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`

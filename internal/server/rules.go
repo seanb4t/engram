@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/seanb4t/engram/internal/scope"
 	"github.com/seanb4t/engram/internal/store"
 )
 
@@ -30,7 +31,7 @@ const (
 // first time. No new validation logic needed here.
 type storeRuleArgs struct {
 	Content string   `json:"content,omitempty" jsonschema:"the full rule text (normative constraint agents must follow)"`
-	Scope   string   `json:"scope,omitempty" jsonschema:"rule scope: rule:repo:<repo> or rule:project:<project>"`
+	Scope   string   `json:"scope,omitempty" jsonschema:"rule scope: rule:repo:<repo>, rule:project:<project>, or rule:user for a rule that holds in every repository of its owner (private to the owner)"`
 	Summary string   `json:"summary,omitempty" jsonschema:"REQUIRED one-line index entry (single physical line, no newlines)"`
 	Tags    []string `json:"tags,omitempty" jsonschema:"concern-area labels e.g. vcs, deploy, authz"`
 	ID      string   `json:"id,omitempty" jsonschema:"omit to create; supply to replace in place"`
@@ -48,8 +49,12 @@ type listRulesArgs struct {
 }
 
 // validRuleScope reports whether s is a well-formed rule scope: rule:repo:<tail>
-// or rule:project:<tail> with a non-empty tail.
+// or rule:project:<tail> with a non-empty tail, or the user tier's exact
+// rule:user.
 func validRuleScope(s string) bool {
+	if s == scope.RuleUser {
+		return true
+	}
 	for _, prefix := range []string{"rule:repo:", "rule:project:"} {
 		if strings.HasPrefix(s, prefix) && len(s) > len(prefix) {
 			return true
@@ -73,8 +78,11 @@ func validateStoreRule(a storeRuleArgs) error {
 	if a.Scope == "" {
 		return argErrf(classMalformed, HintRequired, "scope", "scope is required")
 	}
+	if err := rejectUserTierTail(a.Scope); err != nil {
+		return err
+	}
 	if !validRuleScope(a.Scope) {
-		return argErrf(classMalformed, HintPrefix, "scope", "scope must be rule:repo:<repo> or rule:project:<project>")
+		return argErrf(classMalformed, HintPrefix, "scope", "scope must be rule:repo:<repo>, rule:project:<project> or rule:user")
 	}
 	if err := validateRuleSummary(a.Summary); err != nil {
 		return err
@@ -154,7 +162,7 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		Scope:            a.Scope,
 		Source:           "user-said",
 		Category:         "rule",
-		Visibility:       "shared",
+		Visibility:       ruleVisibility(a.Scope),
 		Tags:             a.Tags,
 		Summary:          a.Summary,
 		SummarySource:    store.SummarySourceClient,
@@ -164,6 +172,26 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		EmbedderIdentity: d.embedderIdentity,
 	}
 	return m.ID, m.ShortID, d.st.Upsert(ctx, m, vec)
+}
+
+// ruleVisibility is the visibility a rule in scope s is stored with: a
+// rule's visibility follows its tier. A repository or project rule is
+// shared; a rule:user rule is private (the empty visibility).
+func ruleVisibility(s string) string {
+	if scope.IsUserTier(s) {
+		return ""
+	}
+	return "shared"
+}
+
+// rejectUserTierTail rejects a tailed user-tier scope (user:<x>,
+// rule:user:<x>, discovery:user:<x>, the bare prefixes included): the user
+// tier takes no topic tail, and tags group records inside one scope.
+func rejectUserTierTail(s string) error {
+	if scope.UserTierTail(s) {
+		return argErrf(classMalformed, HintFormat, "scope", "a user-tier scope takes no tail: use user, rule:user or discovery:user, and group records with tags")
+	}
+	return nil
 }
 
 // ruleThreshold is the soft rule-count ceiling per scope above which listRules
@@ -205,7 +233,7 @@ func (d *deps) listRuleRecords(ctx context.Context, c caller, a listRulesArgs) (
 			// Field stays the plain "scopes" (never "scopes[i]" or the offending
 			// value) — D-12 and the matrix asserts on the identifier, not a
 			// per-element value. The position is useful detail text, not a value.
-			return nil, "", argErrf(classMalformed, HintPrefix, "scopes", "scope at position %d must be rule:repo:<repo> or rule:project:<project>", i)
+			return nil, "", argErrf(classMalformed, HintPrefix, "scopes", "scope at position %d must be rule:repo:<repo>, rule:project:<project> or rule:user", i)
 		}
 	}
 

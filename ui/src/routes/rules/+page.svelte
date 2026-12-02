@@ -1,6 +1,7 @@
 <script lang="ts">
   // CUR-03/D-11/D-12: the Rules view. Every readable rule, one read
-  // (ListRules with empty scopes), grouped by scope, styled as always-shared,
+  // (ListRules with empty scopes), grouped by scope, each row chipped with
+  // its tier's visibility (shared, or private for rule:user),
   // full text on demand via GetMemory. Mirrors /search's route composition
   // (RecallSplit + ResultsList + DetailPane) — see 04-07-SUMMARY.md for the
   // groupKey/rowTrailing plumbing this route consumes.
@@ -24,6 +25,7 @@
   import RecallState, { type RecallStateInput } from '#lib/components/RecallState.svelte';
   import DeleteConfirmDialog from '#lib/components/DeleteConfirmDialog.svelte';
   import { Badge } from '#lib/components/ui/badge/index.js';
+  import type { Memory } from '#lib/gen/engram_pb.js';
 
   const params = $derived(parseRulesParams(new URLSearchParams(page.url.search)));
 
@@ -196,8 +198,8 @@
   });
 </script>
 
-{#snippet sharedChip()}
-  <Badge variant="outline">shared</Badge>
+{#snippet visibilityChip(m: Memory)}
+  <Badge variant="outline">{m.visibility === 'shared' ? 'shared' : 'private'}</Badge>
 {/snippet}
 
 {#snippet scopeGroupHeader(key: string, count: number)}
@@ -230,7 +232,7 @@
             onrelated={openRelated}
             groupKey={(m) => m.scope}
             groupHeader={scopeGroupHeader}
-            rowTrailing={sharedChip}
+            rowTrailing={visibilityChip}
           />
         {/if}
       {/snippet}

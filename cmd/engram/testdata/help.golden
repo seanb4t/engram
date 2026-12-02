@@ -38,7 +38,7 @@ Available Commands:
   spine-review        Inventory, verify, and curate the memory spine
   store               Store a memory on a remote engram server
   store-discovery     Store a citation-backed discovery in a discovery scope
-  store-rule          Store a user-blessed rule (always shared) in a rule scope
+  store-rule          Store a user-blessed rule in a rule scope (shared, or private in rule:user)
   summarize-missing   Fill empty recall summaries with the configured cheap model
   supersede           Store a correcting memory that supersedes one or more predecessors
   tags                List tag counts for a scope, or every readable scope, most-used first
@@ -516,7 +516,7 @@ Flags:
   -h, --help[=true|false]       help for rules
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
       --output string           output format: "json" or "text" (default: detect from stdout)
-      --scope strings           rule scope (rule:repo:<repo> or rule:project:<project>); repeatable; omit to read every rule scope you can read in one call
+      --scope strings           rule scope (rule:repo:<repo>, rule:project:<project> or rule:user); repeatable; omit to read every rule scope you can read in one call
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
       --tag strings             tag filter (rules must carry ALL listed tags); repeatable
       --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
@@ -666,7 +666,7 @@ Flags:
       --output string           output format: "json" or "text" (default: detect from stdout)
       --private[=true|false]    make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
-      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private
+      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private
       --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
       --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
@@ -983,7 +983,7 @@ Flags:
 ## engram store-rule
 
 ```
-Store a user-blessed rule (always shared) in a rule scope
+Store a user-blessed rule in a rule scope (shared, or private in rule:user)
 
 Usage:
   engram store-rule [flags]
@@ -994,7 +994,7 @@ Flags:
       --id string               id (full UUID or short id) of an existing rule to replace in place, preserving its short id; omit to create
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
       --output string           output format: "json" or "text" (default: detect from stdout)
-      --scope string            rule scope: rule:repo:<repo> or rule:project:<project> (required)
+      --scope string            rule scope: rule:repo:<repo>, rule:project:<project> or rule:user (required)
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
       --summary string          one-line index entry: a single physical line, max 256 bytes (required)
       --tags strings            concern-area labels, e.g. vcs, deploy, authz
@@ -1103,9 +1103,9 @@ Flags:
   -h, --help[=true|false]       help for update
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
       --output string           output format: "json" or "text" (default: detect from stdout)
-      --private[=true|false]    make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
+      --private[=true|false]    make the record private again; rejected for a repository or project rule, whose visibility follows its tier; mutually exclusive with --shared
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
-      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private
+      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private
       --summary string          replace the client-authored summary
       --tags strings            replace the tag set (re-embeds); --tags "" clears it; omit to preserve it
       --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")

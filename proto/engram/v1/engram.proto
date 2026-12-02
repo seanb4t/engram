@@ -329,15 +329,16 @@ message StoreDiscoveryResponse {
 
 // StoreRuleRequest stores a normative, user-blessed rule — the store_rule
 // MCP tool's field set, carried onto Connect (change cli-parity) so the
-// engram store-rule CLI verb reaches the same core. The rule is always
-// shared and its actor/owner are server-set. No buf.validate rule is
+// engram store-rule CLI verb reaches the same core. The server sets the
+// rule's visibility from its tier (shared for rule:repo and rule:project,
+// private for rule:user) and its actor/owner. No buf.validate rule is
 // attached: the single shared server-side core validates (rule scope
 // prefix, required single-line summary within 256 bytes, content within
 // 8 KiB), so both lanes return the byte-identical field=/hint= rejection
 // envelope.
 message StoreRuleRequest {
   string content = 1;
-  string scope = 2; // rule:repo:<repo> or rule:project:<project>
+  string scope = 2; // rule:repo:<repo>, rule:project:<project> or rule:user
   string summary = 3; // one physical line: the session-start index entry
   repeated string tags = 4;
   string id = 5; // optional; supply to replace an existing rule in place, preserving its short_id
@@ -369,6 +370,9 @@ message UpdateMemoryRequest {
   };
   string id = 1 [(buf.validate.field).string.min_len = 1];
   string content = 2;
+  // engram:rule:start user-tier-not-shareable
+  // a user-tier record stays private
+  // engram:rule:end user-tier-not-shareable
   bool shared = 3;
   repeated string tags = 4;
   string summary = 5;

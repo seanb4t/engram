@@ -8,12 +8,9 @@ describe('parseSupersedeRejection', () => {
     expect(parseSupersedeRejection(err)).toEqual({ kind: 'targets', issue: 'not-found', inputs: ['a', 'b'] });
   });
 
-  it('maps the rule-rejection sentinel to a targets/rule rejection', () => {
-    const err = new ConnectError(
-      'rules are always shared: r1 — delete the rule instead of superseding it',
-      Code.FailedPrecondition
-    );
-    expect(parseSupersedeRejection(err)).toEqual({ kind: 'targets', issue: 'rule', inputs: ['r1'] });
+  it('Supersede of a rule names the rule', () => {
+    const err = new ConnectError('rules cannot be superseded: r1, r2 — delete the rule instead', Code.FailedPrecondition);
+    expect(parseSupersedeRejection(err)).toEqual({ kind: 'targets', issue: 'rule', inputs: ['r1', 'r2'] });
   });
 
   it('maps the already-superseded sentinel to a targets/already-superseded rejection', () => {

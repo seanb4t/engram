@@ -80,11 +80,40 @@ tier.
 - **WHEN** the caller calls `set_visibility` with that id and `shared: false`
 - **THEN** the call fails with the rule-immutability error
 
+#### Scenario: Keep a user-tier rule private
+
+- **GIVEN** the caller owns a rule in `rule:user`
+- **WHEN** the caller calls `update_memory` with that id and `shared: false`
+- **THEN** the call succeeds and the rule stays private
+
+#### Scenario: Keep a repository rule shared
+
+- **GIVEN** the caller owns a rule in `rule:repo:a/b`
+- **WHEN** the caller calls `update_memory` with that id and `shared: true`
+- **THEN** the call succeeds and the rule stays `shared`
+
 #### Scenario: Another caller targets a user-tier rule
 
 - **GIVEN** caller A owns a rule in `rule:user`
 - **WHEN** authenticated caller B calls `set_visibility` with that id
 - **THEN** the call fails as not found, not with the rule-immutability error
+
+### Requirement: The console shows each rule's visibility
+
+The console `/rules` route SHALL show each rule's stored visibility: `private` for a rule in
+`rule:user` and `shared` for a rule in `rule:repo:*` or `rule:project:*`. The supersede dialog
+SHALL keep naming each rule target that the server rejects.
+
+#### Scenario: A user-tier rule shows private
+
+- **GIVEN** the caller owns a rule in `rule:user` and can read a rule in `rule:repo:a/b`
+- **WHEN** the caller opens `/rules`
+- **THEN** the user-tier row shows `private` and the repository row shows `shared`
+
+#### Scenario: Supersede of a rule names the rule
+
+- **WHEN** the supersede dialog sends a target set that holds a rule
+- **THEN** the dialog names that rule target as the reason for the rejection
 
 ### Requirement: The cross-scope rule read includes the caller's user tier
 

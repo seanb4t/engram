@@ -65,7 +65,7 @@ var rulesCmd = &cobra.Command{
 
 func init() {
 	addClientFlags(rulesCmd)
-	rulesCmd.Flags().StringSliceVar(&rulesScopes, "scope", nil, "rule scope (rule:repo:<repo> or rule:project:<project>); repeatable; omit to read every rule scope you can read in one call")
+	rulesCmd.Flags().StringSliceVar(&rulesScopes, "scope", nil, "rule scope (rule:repo:<repo>, rule:project:<project> or rule:user); repeatable; omit to read every rule scope you can read in one call")
 	rulesCmd.Flags().StringSliceVar(&rulesTags, "tag", nil, "tag filter (rules must carry ALL listed tags); repeatable")
 	rulesCmd.Flags().BoolVar(&rulesFull, "full", false, "return full rule content instead of the compact index shape")
 	rootCmd.AddCommand(rulesCmd)

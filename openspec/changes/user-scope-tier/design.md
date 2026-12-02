@@ -29,6 +29,14 @@ See proposal.md for the motivation. The requirements are in `specs/user-scope-ti
 - `Scopes.Spine` in `internal/scope/scope.go` derives `repo:<RepoID>` on the client.
 - The `/rules` route in `ui/src/routes/rules/+page.svelte` renders a fixed `shared` chip on every
   row. `Memory.visibility` (proto field 13) already reaches the console.
+- `policyFiles` in `internal/authz/policies.go` names each embedded policy file. `loadDefault`
+  loads only the files that the map names.
+- `errRuleImmutable` also backs the supersede rule rejection in
+  `validateSupersedeTargetState`. The console supersede dialog parses that text with `RULE_RE` in
+  `ui/src/lib/curation/supersede-rejection.ts`.
+- ADR `engram-iedk` records that rules are always shared.
+- The prefix rejection text of `validateStoreRule` and of `listRuleRecords`, and the `--scope`
+  usage of `engram store-rule` and `engram rules`, name only `rule:repo` and `rule:project`.
 - `HintNotApplicable` is one of four cross-field hints. `conditionalsweep_test.go` requires each
   rejection with it to come from a declared rule in `internal/surfaces/rules.go`.
 
@@ -71,7 +79,9 @@ user tier, and the owner's direction of 2026-12-01 rules out topic scopes. Tags 
 records inside one scope.
 
 The constants and two pure helpers go in `internal/scope`: `IsUserTier(scope)` for the three
-exact strings, and `UserTierTail(scope)` for a tailed form. Server, store and CLI import them.
+exact strings, and `UserTierTail(scope)` for a tailed form. `UserTierTail` is a prefix match on
+`user:`, `rule:user:` and `discovery:user:`, and an empty tail also matches. The scope `user:`
+is a tailed form, not a fourth user-tier string. Server, store and CLI import them.
 
 - Alternative: `rule:user:<owner>`. Rejected for the four reasons above.
 - Alternative: `rule:global` or `rule:me`. Rejected. `global` reads as shared by everyone, and
@@ -86,11 +96,21 @@ for the repository and project tiers. `validRuleScope` accepts `rule:user`. A re
 takes the visibility of the new scope, because `storeRule` writes the whole record.
 
 `errRuleImmutable` keeps its sentinel and its Connect mapping. Its text changes to "a rule's
-visibility follows its tier". `deps.updateMemory` rejects a `shared` value that differs from the
+visibility follows its tier". The supersede rule rejection stops using it. A new sentinel
+`errRuleNotSupersedable` with the text "rules cannot be superseded" backs that rejection, and
+`connectError` maps it to `failed_precondition` as before. `RULE_RE` in
+`ui/src/lib/curation/supersede-rejection.ts` and its test change to the new text. The console is
+embedded in the server binary, so the parser and the text ship together.
+
+The prefix rejections of `validateStoreRule` and `listRuleRecords` and the `--scope` usage of
+`engram store-rule` and `engram rules` name `rule:user` too. This change amends ADR
+`engram-iedk`: a note in that ADR names #1077 and the user tier. `deps.updateMemory` rejects a `shared` value that differs from the
 tier's value. Today it rejects only `shared: false`. `deps.setVisibility` keeps rejecting any
 change on any rule. It reads the record with `GetReadable` first, and D3 makes another owner's
 user-tier rule unreadable, so that caller gets not found, not the immutability error.
 
+- Alternative: keep one sentinel with a neutral text for both rejections. Rejected. The text
+  then says nothing useful to either caller, and the console parser changes anyway.
 - Alternative: let the owner choose a rule's visibility. Rejected. Sharing user-tier records is
   out of scope, and the repository tier must stay shared.
 
@@ -103,7 +123,10 @@ Two places change, and they must agree.
    is unchanged. Every list, search, scope and tag read that builds on it inherits the rule.
 2. Cedar. A new policy `internal/authz/policies/user_tier_private.cedar` forbids every action
    when `resource.scope` is one of the three strings and `resource.owner != principal.owner`.
-   The id-addressed reads get the rule through `Store.decideRecord`.
+   The id-addressed reads get the rule through `Store.decideRecord`. The file gets an entry
+   `user-tier-private` in `policyFiles`, or `loadDefault` never loads it. The policy compares
+   `resource.scope` with each of the three strings by `==`, joined by `||`. It does not use `in`
+   on a string set, because a policy that errors at evaluation is skipped.
 
 `PDP.DecideBucket` probes with an empty scope, so the bucket decisions do not change. The scope
 exclusion is a fixed part of the shared bucket filter, like the visibility match itself.
@@ -125,9 +148,12 @@ through `conditionalErrf(classPrecondition, rule)` in `deps.setVisibility` and
 `deps.updateMemory`, after the owner gate and before any write. The rule check runs first for a
 rule (D2). A `shared: false` request on a user-tier record passes through and changes nothing.
 
-`task surfaces:gen` composes the sentence onto the `shared` fields of the `set_visibility` and
-`update_memory` schemas, the matching proto field comments and the CLI usage text. The proto
-change is comments only.
+`task surfaces:gen` rewrites only the anchored regions that `ruleTargets` in
+`internal/surfacesgen/main.go` registers. The change adds a `ruleTargets` entry for the new rule
+where an anchored region exists, and edits the rest by hand: the jsonschema tags of
+`updateArgs.Shared` and `setVisibilityArgs.Shared`, and the `--shared` usage of
+`engram set-visibility` and `engram update`, which reads the sentence through
+`surfaces.RuleByID`. Any proto comment change is comments only.
 
 - Alternative: a new hint code such as `user_tier_private`. Rejected. The agent's action is the
   same as for any `not_applicable`: drop the field. A new code adds a wire contract value for no
@@ -146,21 +172,26 @@ methods, so the lanes agree without new code.
 ### D6: The primer and the hook
 
 When the spine is set, `primeRuleScopes` appends `rule:user` after the repository and project
-scopes. `fetchPrimeRecall` lists `user` with `primeDigestLimit` in parallel with the spine and the
+scopes. `fetchPrimeRecall` reads `rule:user` in its own `ListRules` call, in parallel with the
+others. If that call fails with `invalid_argument` and `field=scopes`, an older server is
+answering: the primer drops `rule:user` from the rules index and the scope header, and goes on.
+Any other failure fails the primer, as today. `fetchPrimeRecall` lists `user` with `primeDigestLimit` in parallel with the spine and the
 overlay, and removes a record that is already in an earlier group. When the spine itself is
 `user`, it skips the user-wide read. The text and JSON renderers add the user-wide group after
 the workspace group. The JSON key is `memories.user`, beside `memories.spine` and `memories.overlay`.
 
 The hook's `_rule_scopes` in `skill/engram/hooks/session-start-memory-recall` appends
-`rule:user`, and `_fallback_context` names `user` as a scope to list. The hook's guidance text
-drops "always-shared" and says that repository rules are shared and user rules are private.
+`rule:user`, and `_fallback_context` names `user` as a scope to list. The hook's guidance texts,
+`PRIMER_GUIDANCE` and the fallback text, drop "always-shared" and say that repository rules are
+shared and user rules are private.
 
 Outside a repository the primer stays as it is: no scope, no server call (Not covered).
 
 ### D7: The console `/rules` route
 
 The row trailing chip renders `private` or `shared` from `Memory.visibility`, through the same
-`Badge` the route uses now. The header comment and the route's test drop "always-shared". The
+`Badge` the route uses now. The header comment and the route's test drop "always-shared". The supersede dialog parser
+changes as D2 says. The
 scope grouping is unchanged, so `rule:user` forms its own group. Other routes already render
 visibility from the record and stay unchanged.
 
@@ -184,17 +215,25 @@ move is undone with `restore_memory` and `delete_memory` of the user-tier copy.
   against the real store. The Connect parity tests extend `connectapi_write_parity_test.go`.
 - `TestPropertyAuthz` in `internal/authz/authz_property_test.go` gains the user-tier policy: for
   random owner, principal, action, visibility and scope, a user-tier resource is allowed only
-  when the owners are equal.
+  when the owners are equal. The scope pool adds `user`, `rule:user`, `discovery:user` and the
+  near misses `user:x`, `rule:user:x`, `discovery:user:x` and `users`. For a near miss the
+  expected decision is the one of today.
 - `TestPropertyUserTierScope` in `internal/scope`: `IsUserTier` holds for exactly three strings,
-  and `UserTierTail` holds exactly for the three prefixes with a non-empty tail.
+  and `UserTierTail` holds exactly for the strings that start with one of the three prefixes,
+  the bare prefixes included.
 - `TestModelUserTier` in `internal/server`: a rapid state machine against the real store. The
-  model is a map from record id to owner, scope, visibility and derived state. Two owners run the
-  operations that the invariant requirement names. After each step, the test reads as each owner. The
+  model is a map from record id to owner, scope, visibility and derived state. Before the
+  operations, the test seeds one `shared` record per owner in each of `user`, `rule:user` and
+  `discovery:user` with a direct store upsert, and the model carries them as `shared`. Two owners
+  then run the operations that the invariant requirement names. After each step, the test reads as each owner. The
   expected set is the model's records that the owner owns, plus the `shared` records outside the
   user tier. The recall gate applies to both sets.
 - Prime and hook scenarios: new `TestPrimeUserTier` tests in `cmd/engram/prime_test.go` and cases in
   `skill/engram/hooks/tests/test_session_start_memory_recall.py`.
-- Console: a case in `ui/src/routes/rules/rules.browser.test.ts`.
+- Console: a case in `ui/src/routes/rules/rules.browser.test.ts`, and the updated case in
+  `ui/src/lib/curation/supersede-rejection.test.ts`.
+- Skill: a review step on the `curating-memory` text, and `engram catalog` for the absence of a
+  move verb. The consent rule is guidance, so no Go test can observe it.
 - No fuzz target. The change adds no parser. `IsUserTier` and `UserTierTail` are exact string
   checks that the property test covers.
 
@@ -208,10 +247,14 @@ move is undone with `restore_memory` and `delete_memory` of the user-tier copy.
   the records in the three user-tier scopes before shipping. Existing records stay readable and
   unchanged. Only new writes are rejected.
 - [A record stored `shared` in a user-tier scope before this change disappears from other
-  owners' reads.] → This is the intent of D3. Task 1.1 reports the count, and the release note
-  names the change.
-- [The Go list and the Cedar list of user-tier strings can drift.] → `TestModelUserTier` reads
-  through both the filter and the id path, so a drift fails it.
+  owners' reads.] → This is the intent of D3. Task 1.1 reports the count, and the pull request body
+  names the change under a release note heading, which task 8.2 writes.
+- [The Go list and the Cedar list of user-tier strings can drift.] → `TestModelUserTier` seeds
+  `shared` user-tier records and reads through both the filter and the id path, so a drift fails
+  it. `TestPropertyAuthz` fails if the policy file is not loaded.
+- [A client that is newer than the server sends `rule:user`.] → The primer drops that scope on a
+  prefix rejection (D6). The hook fallback names `rule:user`, and an agent that calls
+  `list_rules` with it on an older server gets the prefix rejection and can retry without it.
 
 ## Requirement map
 
@@ -230,6 +273,9 @@ move is undone with `restore_memory` and `delete_memory` of the user-tier copy.
 | Rules index | D6 |
 | Recall digest | D6 |
 | Hook fallback names the user tier | D6 |
+| The console shows each rule's visibility | D2, D7 |
+| A duplicate rule moves to the user tier only by consent | D8 |
+| A rule is stored only on the user's say-so | D2 |
 
 ## Reuse
 
@@ -238,7 +284,7 @@ move is undone with `restore_memory` and `delete_memory` of the user-tier copy.
 - The rule tier follows `internal/server/rules.go` (`validRuleScope`, `deps.storeRule`,
   `ruleScopeCoverage`).
 - The write guard follows the declared rules in `internal/surfaces/rules.go`
-  (`RuleDiscoveryNotSchedulable`) and `conditionalErrf` in `internal/server/argerror.go`.
+  (`RuleDiscoveryNotSchedulable`) and `conditionalErrf` in `internal/server/conditionalerr.go`.
 - The read filter changes `Store.ownerOrSharedCondition` in `internal/store/store.go`.
 - The policy follows `internal/authz/policies/shared_read.cedar` and
   `internal/authz/policies/defense_empty_owner.cedar`. The new file is
@@ -255,7 +301,7 @@ move is undone with `restore_memory` and `delete_memory` of the user-tier copy.
 - I2: No write path stores a user-tier memory or discovery as `shared`. Enforced: `internal/server/tools.go`. Test: `TestModelUserTier`.
 - I3: A rule in `rule:user` is private, and a rule in `rule:repo:*` or `rule:project:*` is `shared`. Enforced: `internal/server/rules.go`. Test: `TestModelUserTier`.
 - I4: The Cedar policy allows any action on a user-tier resource only for its owner. Enforced: `internal/authz/policies/user_tier_private.cedar` (new). Test: `TestPropertyAuthz`.
-- I5: `IsUserTier` is true for exactly three strings, and no string is both a user-tier scope and a tailed form. Enforced: `internal/scope/scope.go`. Test: `TestPropertyUserTierScope`.
+- I5: `IsUserTier` is true for exactly three strings, `UserTierTail` is true for exactly the strings with a tailed prefix, and no string is both. Enforced: `internal/scope/scope.go`. Test: `TestPropertyUserTierScope`.
 
 ## Not covered
 
@@ -270,13 +316,18 @@ move is undone with `restore_memory` and `delete_memory` of the user-tier copy.
 - `ListScopes` reads at most 1000 records (`scanCap`). A user-tier scope past that bound can be
   missing from `searched_scopes`, and `scopes_truncated` is then true, as for any scope.
 
+- A record in a tailed scope such as `user:x` keeps its old visibility rules. It is not in the
+  user tier, so the shared read grant still reaches it when it is `shared`.
+
 ## Migration Plan
 
 No data migration. The change adds no payload key and no schema version step. Deploy the server
 first. The primer and the hook name `rule:user` and `user`. An older server rejects `rule:user`
 on `ListRules` with `field=scopes hint=prefix`, and the hook then uses its fallback. To roll
 back, deploy the previous server. It reads a user-tier rule as a private rule of its owner, and
-no data changes.
+no data changes. A newer `engram prime` against that server drops `rule:user` (D6), so the
+repository rules still show. Roll back the binary and the skill plugin too, to drop the user
+tier from the hook fallback text.
 
 ## Open Questions
 

@@ -53,7 +53,7 @@ full UUID or a `short_id`.
 | `engram archive <id>...` / `engram restore <id>...` | `archive_memory` / `restore_memory` | Retire or un-retire records you own; one outcome per id, in order; a record you do not own reads `not_found` |
 | `engram set-visibility <id> --shared \| --private` | `set_visibility` | Share or unshare a record you own; rejected for a rule |
 | `engram store-discovery --content <text> --kind map \| fact --citation kind:ref --scope discovery:...` | `store_discovery` | Store a citation-backed discovery; `--id` replaces in place |
-| `engram store-rule --content <text> --scope rule:... --summary <line>` | `store_rule` | Store a user-blessed, always-shared rule; `--id` replaces in place. Run it only when a person asks for it: nothing promotes a rule on its own |
+| `engram store-rule --content <text> --scope rule:... --summary <line>` | `store_rule` | Store a user-blessed rule. A repository or project rule is shared, and a `rule:user` rule is private. `--id` replaces in place. Run it only when a person asks for it: nothing promotes a rule on its own |
 | `engram due ack <id>...` / `engram due snooze <id>... --until <rfc3339> \| --for <duration>` / `engram due done <id>...` | `mark_due` | Acknowledge, snooze or close your due records; one outcome per id, in order; a record you do not own reads `not_found`. See [Due records](#due-records) |
 
 **Destructive writes** — preview by default, write under `--apply` (see
@@ -951,8 +951,10 @@ The primer has five parts, in this order:
 3. **The recall digest.** It lists up to 10 recent records in each scope that
    you can recall. Each record has one line: its full `short_id` and its
    summary. The
-   groups are "Repo-wide memories" and "This workspace's memories". A record in
-   both groups shows only in the first group. A group of 10 ends with a note
+   groups are "Repo-wide memories", "This workspace's memories" and "User-wide
+   memories", in that order. The user-wide group reads the `user` scope, which
+   holds your own records for every repository. A record in more than one
+   group shows only in the first of them. A group of 10 ends with a note
    that older records exist. An empty group is not shown. Archived,
    superseded, expired and not-yet-active records are never shown, and another
    user's record shows only when it is `shared`.
@@ -989,7 +991,15 @@ scope. In a linked git worktree it also reads the workspace overlay,
 The rule scopes come from the memory scope. When the memory scope starts with
 `repo:<repo-id>`, prime reads `rule:repo:<repo-id>`. When `ENGRAM_PROJECT` is
 set, prime also reads `rule:project:<ENGRAM_PROJECT>`. This is the same
-variable that the session-start hook reads.
+variable that the session-start hook reads. prime always reads `rule:user`
+too. It holds the private rules that you keep for every repository. If the
+server is older than the user tier and rejects `rule:user`, prime leaves it out of the
+rules index and the header, and goes on.
+
+When the memory scope is `user`, as with `engram prime --scope user`, the
+records of `user` show once, in the repo-wide group, and prime reads no
+user-wide group. In `--output json`, the user-wide group is the
+`memories.user` key, beside `memories.spine` and `memories.overlay`.
 
 prime rejects these values with exit `2` before it calls the server, and the
 error names the flag or the variable:
@@ -1029,7 +1039,8 @@ engram prime --output json | jq '.spine, .rule_scopes'
 | `spine`, `overlay` | `{"scope": ..., "source": ...}`, or `null`. `source` is one of `flag`, `env`, `git_origin_remote`, `repo_directory_name` and `linked_worktree`. |
 | `rule_scopes` | The rule scopes that prime read |
 | `rules` | The rules, in the record shape that `engram list` writes |
-| `memories.spine`, `memories.overlay` | The digest records, in the same shape |
+| `memories.spine`, `memories.overlay`, `memories.user` | The digest records, in the same shape |
+| `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | `true` when the group holds 10 records, so older records exist. This is the JSON form of the full-group note. |
 | `due` | `{"count": ..., "scopes": [...], "at_least": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. `count` `0` with `at_least` `true` means that the count is unknown. |
 | `catalog_command` | `engram catalog` |
 

@@ -96,7 +96,7 @@ or timestamps.
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
 | `content` | string | yes | The memory text to persist. Max `ENGRAM_MEMORY_MAX_CONTENT_BYTES` bytes (default 65536; see [Configuration](/guides/configure/)). |
-| `scope` | string | yes | `run:tier:repo` identifier, e.g. `eval-2026-05:project:selfhosted-cluster` |
+| `scope` | string | yes | `run:tier:repo` identifier, e.g. `eval-2026-05:project:selfhosted-cluster`, or `user` for your own records that apply in every repository. `user` takes no tail: `user:<anything>` is rejected with `field=scope hint=format`. |
 | `source` | string | yes | `user-said` or `agent-inferred` |
 | `category` | string | yes | `decision`, `preference`, `convention`, or `gotcha` |
 | `tags` | string[] | no | Free-form labels. At most `ENGRAM_MEMORY_MAX_TAGS` tags (default 128) of at most `ENGRAM_MEMORY_MAX_TAG_BYTES` bytes each (default 128). |
@@ -108,6 +108,9 @@ or timestamps.
 | `citations` | citation[] | no | Optional structured source anchors (same shape as [`store_discovery`](#store_discovery)'s `citations`, max 50); never inferred — only what you explicitly supply. Omit for none. |
 
 Returns the stored record's `id` and `short_id`.
+
+A record in `user` is owner-only: no other caller can read it, even when it is
+`shared`, and it never becomes `shared`.
 
 ---
 
@@ -441,7 +444,7 @@ summary), or clear it (empty `summary`) — or the update is rejected.
 |----------|------|----------|-------------|
 | `id` | string | yes | The UUID **or `short_id`** of the memory to update |
 | `content` | string | yes | The replacement text (re-embedded). Max `ENGRAM_MEMORY_MAX_CONTENT_BYTES` bytes (default 65536; see [Configuration](/guides/configure/)); enforced when the content changes. |
-| `shared` | bool | no | `true` = shared, `false` = private; omit to keep current visibility |
+| `shared` | bool | no | `true` = shared, `false` = private; omit to keep current visibility. A user-tier record stays private: `true` on a record in `user`, `rule:user` or `discovery:user` is rejected with `field=shared hint=not_applicable`. On a rule, a value that disagrees with the rule's tier is rejected. |
 | `tags` | string[] | no | Replaces the full tag set; an empty array clears all tags. Omit to keep the current tags. At most `ENGRAM_MEMORY_MAX_TAGS` tags (default 128) of at most `ENGRAM_MEMORY_MAX_TAG_BYTES` bytes each (default 128); enforced when the tag set changes. |
 | `summary` | string | no | Replace the summary; empty string clears it. Omit to keep the current summary. When changing `content`, must be addressed if `summary_source=client`. Max `ENGRAM_MEMORY_MAX_SUMMARY_BYTES` bytes (default 512). |
 
@@ -522,7 +525,7 @@ at session start.
 | `content` | string | yes | The understanding to cache (embedded and searched); max 64 KiB |
 | `kind` | string | yes | `map` (orientation/structure) or `fact` (pinned checkable claim) |
 | `citations` | citation[] | yes | At least one source anchor (max 50) |
-| `scope` | string | yes | Must start with `discovery:`, e.g. `discovery:repo:my-repo` |
+| `scope` | string | yes | Must start with `discovery:`, e.g. `discovery:repo:my-repo`, or be `discovery:user` for your own private discoveries. `discovery:user` takes no tail: `discovery:user:<anything>` is rejected with `field=scope hint=format`. |
 | `tags` | string[] | no | Free-form labels |
 | `summary` | string | no | Short human-readable summary |
 | `id` | string | no | Omit to create; supply the UUID **or `short_id`** to replace in place |
@@ -654,7 +657,11 @@ flag.
 | `shared` | bool | yes | `true` = readable by any authenticated caller; `false` = private |
 
 Only the record owner can change visibility. Sharing grants read, never write.
-Returns `"visibility updated"` on success.
+A record in the user tier (scope `user` or `discovery:user`) cannot become
+shared: <!-- engram:rule:start user-tier-not-shareable -->a user-tier record stays private<!-- engram:rule:end user-tier-not-shareable -->.
+On such a record, `shared: true` fails with `field=shared hint=not_applicable`.
+`shared: false` succeeds and changes nothing. Returns `"visibility updated"`
+on success.
 
 ---
 
@@ -664,32 +671,36 @@ Persist a **normative rule** (repository/project ground truth) that agents must
 follow. An agent may notice a rule candidate and propose it to the user;
 `store_rule` is called only after the user says yes — never promote a rule
 unilaterally. See the `curating-memory` skill for the recognition triggers and
-the proposal protocol. Rules live in a dedicated `rule:repo:*` /
-`rule:project:*` scope, are always shared, and surface as a session-start
-index.
+the proposal protocol. Rules live in a dedicated `rule:repo:*`,
+`rule:project:*` or `rule:user` scope and surface as a session-start index. A
+rule's visibility follows its tier. A repository or project rule is `shared`.
+A rule in `rule:user` is private. Only its owner reads it, in every repository
+of that owner.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
 | `content` | string | yes | The full rule text (normative constraint); max 8 KiB |
-| `scope` | string | yes | `rule:repo:<repo>` or `rule:project:<project>` |
+| `scope` | string | yes | `rule:repo:<repo>`, `rule:project:<project>` or `rule:user`; a tailed `rule:user:<x>` fails with `field=scope hint=format` |
 | `summary` | string | yes | One-line index entry: a single physical line (no newlines), max 256 bytes |
 | `tags` | string[] | no | Concern-area labels, e.g. `vcs`, `deploy`, `authz` |
 | `id` | string | no | Omit to create; supply the UUID **or `short_id`** to replace in place |
 
-`category` (`rule`), `source` (`user-said`), and `visibility` (`shared`) are all
-server-set; do not supply them. The summary is stored as a client-authored
+`category` (`rule`), `source` (`user-said`), and `visibility` (`shared` in the
+repository and project tiers, private in `rule:user`) are all server-set. Do not
+supply them. engram stores the summary as a client-authored
 summary. A replace (`id` set to the existing UUID or `short_id`) preserves the
 record's existing `short_id`, so handles cited elsewhere keep resolving.
-`set_visibility` is rejected for rules — they are always shared — and so is
-`supersede_memory`; both correction paths are closed, so retiring a rule
-means deleting it.
+The server rejects `set_visibility` for rules, because a rule's visibility
+follows its tier, and `update_memory` rejects a `shared` value that differs from the tier.
+`supersede_memory` rejects a rule too, because rules cannot be superseded.
+Retiring a rule means deleting it.
 
 Returns the stored rule's `id` and `short_id`.
 
 The same write exists on the Connect `EngramService` as the `StoreRule` RPC
 (`StoreRuleRequest{content, scope, summary, tags, id}` →
 `StoreRuleResponse{id, short_id}`), delegating to the identical core: the
-same always-shared posture, the same `short_id` preservation on replace, the
+same tier-based visibility, the same `short_id` preservation on replace, the
 same `not_found` for a rule you do not own, and the same `field=`/`hint=`
 rejections. It is CSRF-gated like every other Connect write. The CLI reaches
 it as `engram store-rule`.
@@ -706,7 +717,7 @@ scope. Rules are the repository/project's normative ground truth.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
-| `scopes` | string[] | no | One or more `rule:*` scopes to fetch the complete rule set from; omit for every readable rule scope's rules |
+| `scopes` | string[] | no | One or more `rule:*` scopes to fetch the complete rule set from, `rule:user` included. Omit it for every readable rule scope's rules. `rule:user` returns only your own rules. |
 | `tags` | string[] | no | Restrict to rules carrying **all** listed tags (AND) |
 | `full` | bool | no | `true` adds full content; default returns the compact index shape |
 

@@ -89,7 +89,7 @@ If `engram setup` reports the registration as `preserved` — it carries somethi
 
 ## SessionStart hook — memory recall
 
-At the start of every session, the `session-start-memory-recall` hook finds the two-tier memory scope from the local git context. The scope is the spine, plus a workspace overlay in a linked git worktree. Outside a git repository it adds nothing to the session.
+At the start of every session, the `session-start-memory-recall` hook finds the two-tier memory scope from the local git context. The scope is the spine, plus a workspace overlay in a linked git worktree. Both paths also read your user tier, the `user` scope and the `rule:user` rules. Only you can read them, and they apply in every repository. Outside a git repository the hook adds nothing to the session.
 
 In a git repository, the hook takes one of two paths.
 

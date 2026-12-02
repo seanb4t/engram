@@ -53,3 +53,7 @@ write-ownership gate, so the actionable message wins over an owner-only
   must pre-fetch the record (a new `GetReadable` read) to learn the category.
 - Neutral: mixed anonymous/authenticated deployments still see different rule
   sets per the existing shared-read posture (unchanged behavior).
+
+## References
+
+- Amended by #1077: a `rule:user` rule is private to its owner. Repository and project rules stay shared, with server-set and immutable visibility.

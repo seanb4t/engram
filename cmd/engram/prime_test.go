@@ -35,6 +35,11 @@ type primeFixture struct {
 	// a server older than the due read does. dueErr fails ListDue.
 	due    []*engramv1.DueRecord
 	dueErr error
+	// predatesUserTier makes ListRules reject rule:user the way a server
+	// without the user tier does.
+	predatesUserTier bool
+	// userRulesErr is the error ListRules returns for rule:user.
+	userRulesErr error
 
 	mu        sync.Mutex
 	listReqs  []*engramv1.ListMemoriesRequest
@@ -63,6 +68,12 @@ func (f *primeFixture) start(t *testing.T) string {
 			f.mu.Lock()
 			f.rulesReqs = append(f.rulesReqs, req)
 			f.mu.Unlock()
+			if f.predatesUserTier && slices.Contains(req.GetScopes(), "rule:user") {
+				return nil, invalidArg("field=scopes hint=prefix: scope must be rule:repo:<repo> or rule:project:<project>")
+			}
+			if f.userRulesErr != nil && slices.Contains(req.GetScopes(), "rule:user") {
+				return nil, f.userRulesErr
+			}
 			var rules []*engramv1.Memory
 			for _, s := range req.GetScopes() {
 				rules = append(rules, f.rules[s]...)
@@ -173,7 +184,7 @@ func TestPrimeOrderAndOriginSource(t *testing.T) {
 		"# engram session primer",
 		"Memory spine scope: "+primeRepoScope+"\n",
 		"Spine scope source: git origin remote\n",
-		"Rule scopes: "+primeRuleScope+"\n",
+		"Rule scopes: "+primeRuleScope+", rule:user\n",
 		"## Rules",
 		"- rule000001 — MUST pass an explicit pathspec [git, workflow]\n",
 		"## Repo-wide memories",
@@ -216,7 +227,7 @@ func TestPrimeDirectoryNameFallback(t *testing.T) {
 	wantInOrder(t, out,
 		"Memory spine scope: repo:myrepo\n",
 		"Spine scope source: repository directory name (no origin remote; probably not a scope on the server)\n",
-		"Rule scopes: rule:repo:myrepo\n",
+		"Rule scopes: rule:repo:myrepo, rule:user\n",
 	)
 }
 
@@ -286,8 +297,8 @@ func TestPrimeEmptyOverlayOmitted(t *testing.T) {
 	if strings.Contains(out, "This workspace's memories") {
 		t.Errorf("empty overlay has a workspace group:\n%s", out)
 	}
-	if got := f.listedScopes(); !slices.Equal(got, []string{primeRepoScope, primeRepoScope + ":ws:feat"}) {
-		t.Errorf("ListMemories scopes = %v, want the spine and the overlay", got)
+	if got := f.listedScopes(); !slices.Equal(got, []string{primeRepoScope, primeRepoScope + ":ws:feat", "user"}) {
+		t.Errorf("ListMemories scopes = %v, want the spine, the overlay and user", got)
 	}
 }
 
@@ -305,23 +316,23 @@ func TestPrimeScopeOverrides(t *testing.T) {
 			name:   "flag wins over the environment in a linked worktree",
 			inRepo: true, env: map[string]string{"ENGRAM_SCOPE": "repo:a/b"},
 			args:      []string{"--scope", "repo:c/d"},
-			wantScope: "repo:c/d", wantSource: "--scope", wantRules: []string{"rule:repo:c/d"},
+			wantScope: "repo:c/d", wantSource: "--scope", wantRules: []string{"rule:repo:c/d", "rule:user"},
 		},
 		{
 			name:   "environment variable alone",
 			inRepo: true, env: map[string]string{"ENGRAM_SCOPE": "repo:a/b"},
-			wantScope: "repo:a/b", wantSource: "ENGRAM_SCOPE", wantRules: []string{"rule:repo:a/b"},
+			wantScope: "repo:a/b", wantSource: "ENGRAM_SCOPE", wantRules: []string{"rule:repo:a/b", "rule:user"},
 		},
 		{
 			name:      "override names a workspace scope",
 			inRepo:    true,
 			args:      []string{"--scope", primeRepoScope + ":ws:feat"},
-			wantScope: primeRepoScope + ":ws:feat", wantSource: "--scope", wantRules: []string{primeRuleScope},
+			wantScope: primeRepoScope + ":ws:feat", wantSource: "--scope", wantRules: []string{primeRuleScope, "rule:user"},
 		},
 		{
 			name:      "override outside a repository",
 			args:      []string{"--scope", primeRepoScope},
-			wantScope: primeRepoScope, wantSource: "--scope", wantRules: []string{primeRuleScope},
+			wantScope: primeRepoScope, wantSource: "--scope", wantRules: []string{primeRuleScope, "rule:user"},
 		},
 	}
 	for _, c := range cases {
@@ -346,8 +357,8 @@ func TestPrimeScopeOverrides(t *testing.T) {
 			if strings.Contains(out, "Memory workspace scope:") {
 				t.Errorf("an overridden scope derived an overlay:\n%s", out)
 			}
-			if got := f.listedScopes(); !slices.Equal(got, []string{c.wantScope}) {
-				t.Errorf("ListMemories scopes = %v, want only %q", got, c.wantScope)
+			if got := f.listedScopes(); !slices.Equal(got, []string{c.wantScope, "user"}) {
+				t.Errorf("ListMemories scopes = %v, want only %q and user", got, c.wantScope)
 			}
 		})
 	}
@@ -418,7 +429,7 @@ func TestPrimeRulesIndex(t *testing.T) {
 		out, err := primeRun(t, repo, map[string]string{"ENGRAM_PROJECT": " selfhosted-cluster "}, "--server", f.start(t))
 		wantExit(t, err, exitOK)
 		wantInOrder(t, out,
-			"Rule scopes: "+primeRuleScope+", rule:project:selfhosted-cluster\n",
+			"Rule scopes: "+primeRuleScope+", rule:project:selfhosted-cluster, rule:user\n",
 			"- rule000001 — MUST pass an explicit pathspec [git, workflow]\n",
 			"- rule000002 — NEVER bypass TLS [tls]\n",
 		)
@@ -463,16 +474,25 @@ func TestPrimeRequestShape(t *testing.T) {
 	f := defaultPrimeFixture()
 	_, err := primeRun(t, repo, nil, "--server", f.start(t))
 	wantExit(t, err, exitOK)
-	if len(f.listReqs) != 1 || len(f.rulesReqs) != 1 {
-		t.Fatalf("got %d ListMemories and %d ListRules requests, want 1 each", len(f.listReqs), len(f.rulesReqs))
+	if len(f.listReqs) != 2 || len(f.rulesReqs) != 2 {
+		t.Fatalf("got %d ListMemories and %d ListRules requests, want 2 each (spine and user)", len(f.listReqs), len(f.rulesReqs))
 	}
-	lr := f.listReqs[0]
-	if lr.GetLimit() != 10 || lr.GetFull() || lr.GetCrossSpine() ||
-		lr.GetIncludeArchived() || lr.GetIncludeSuperseded() || lr.GetIncludeScheduled() {
-		t.Errorf("ListMemories request = %v, want limit 10, compact, recall-gated, one scope", lr)
+	for _, lr := range f.listReqs {
+		if lr.GetLimit() != 10 || lr.GetFull() || lr.GetCrossSpine() ||
+			lr.GetIncludeArchived() || lr.GetIncludeSuperseded() || lr.GetIncludeScheduled() {
+			t.Errorf("ListMemories request = %v, want limit 10, compact, recall-gated, one scope", lr)
+		}
 	}
-	if rr := f.rulesReqs[0]; rr.GetFull() || !slices.Equal(rr.GetScopes(), []string{primeRuleScope}) {
-		t.Errorf("ListRules request = %v, want compact rules for %s", rr, primeRuleScope)
+	ruleScopes := make([][]string, 0, len(f.rulesReqs))
+	for _, rr := range f.rulesReqs {
+		if rr.GetFull() {
+			t.Errorf("ListRules request = %v, want compact rules", rr)
+		}
+		ruleScopes = append(ruleScopes, rr.GetScopes())
+	}
+	slices.SortFunc(ruleScopes, func(a, b []string) int { return strings.Compare(a[0], b[0]) })
+	if !slices.EqualFunc(ruleScopes, [][]string{{primeRuleScope}, {"rule:user"}}, slices.Equal) {
+		t.Errorf("ListRules scopes = %v, want %s and rule:user in separate calls", ruleScopes, primeRuleScope)
 	}
 }
 
@@ -543,7 +563,7 @@ func TestPrimeOutputFormats(t *testing.T) {
 		if doc.Overlay != nil || doc.Memories.Overlay == nil || len(doc.Memories.Overlay) != 0 {
 			t.Errorf("overlay = %+v, memories.overlay = %v; want null and []", doc.Overlay, doc.Memories.Overlay)
 		}
-		if !slices.Equal(doc.RuleScopes, []string{primeRuleScope}) ||
+		if !slices.Equal(doc.RuleScopes, []string{primeRuleScope, "rule:user"}) ||
 			len(doc.Rules) != 1 || doc.Rules[0].ShortID != "rule000001" || !slices.Equal(doc.Rules[0].Tags, []string{"git", "workflow"}) {
 			t.Errorf("rule_scopes = %v, rules = %+v", doc.RuleScopes, doc.Rules)
 		}
@@ -770,6 +790,238 @@ func TestPrimeDue(t *testing.T) {
 		wantExit(t, err, exitAuth)
 		if out != "" {
 			t.Fatalf("stdout = %q, want nothing", out)
+		}
+	})
+}
+
+// TestPrimeUserTierRules covers the Rules index requirement. The stub stands
+// for the server, which returns only the caller's own rule:user rules
+// (TestListRulesUserTier in internal/server proves that filter).
+func TestPrimeUserTierRules(t *testing.T) {
+	userRule := primeMem("urule00001", "ALWAYS use bash for pasted snippets", "rule:user", "shell")
+
+	t.Run("Repository and project rules", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.rules["rule:project:selfhosted-cluster"] = []*engramv1.Memory{primeMem("rule000002", "NEVER bypass TLS", "rule:project:selfhosted-cluster")}
+		out, err := primeRun(t, repo, map[string]string{"ENGRAM_PROJECT": "selfhosted-cluster"}, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "- rule000001 — MUST pass an explicit pathspec [git, workflow]\n", "- rule000002 — NEVER bypass TLS\n")
+	})
+	t.Run("User-tier rules in every repository", func(t *testing.T) {
+		for _, origin := range []string{"https://github.com/org/repo.git", "https://github.com/org/other.git"} {
+			_, repo := testGitRepo(t, origin)
+			f := defaultPrimeFixture()
+			f.rules["rule:user"] = []*engramv1.Memory{userRule}
+			out, err := primeRun(t, repo, nil, "--server", f.start(t))
+			wantExit(t, err, exitOK)
+			wantInOrder(t, out, "Rule scopes: ", ", rule:user\n", "## Rules", "- urule00001 — ALWAYS use bash for pasted snippets [shell]\n")
+		}
+	})
+	t.Run("A server that predates the user tier", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.predatesUserTier = true
+		// An older server returns other owners' shared records in user.
+		f.memories["user"] = []*engramv1.Memory{primeMem("umem000001", "another owner's shared note", "user")}
+		for _, output := range []string{"text", "json"} {
+			out, err := primeRun(t, repo, map[string]string{"ENGRAM_PROJECT": "infra"}, "--server", f.start(t), "--output", output)
+			wantExit(t, err, exitOK)
+			if strings.Contains(out, "rule:user") {
+				t.Errorf("%s primer names rule:user after the server rejected it:\n%s", output, out)
+			}
+			if !strings.Contains(out, "rule000001") || !strings.Contains(out, "rule:project:infra") {
+				t.Errorf("%s primer lost the repository and project rules:\n%s", output, out)
+			}
+			if strings.Contains(out, "umem000001") {
+				t.Errorf("%s primer shows the user scope of a server without the tier:\n%s", output, out)
+			}
+		}
+	})
+	t.Run("A failed user-tier rule read", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			err  error
+			want int
+		}{
+			{"unavailable", connect.NewError(connect.CodeUnavailable, errors.New("down")), exitUnavailable},
+			{"another scopes rejection", invalidArg("field=scopes hint=too_many: at most 1000 scopes"), exitUsage},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+				f := defaultPrimeFixture()
+				f.userRulesErr = tc.err
+				_, err := primeRun(t, repo, nil, "--server", f.start(t))
+				wantExit(t, err, tc.want)
+			})
+		}
+	})
+	t.Run("Another owner's user-tier rule", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		_, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		// The primer reads rule:user only through ListRules, the owner-filtered
+		// read.
+		for _, lr := range f.listReqs {
+			if lr.GetScope() == "rule:user" || lr.GetCrossSpine() {
+				t.Errorf("ListMemories request %v reads rules around ListRules", lr)
+			}
+		}
+	})
+	t.Run("No rules", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.rules = nil
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, "## Rules") {
+			t.Errorf("primer with no rules has a rules section:\n%s", out)
+		}
+	})
+}
+
+// TestPrimeUserTierDigest covers the Recall digest requirement. Recall
+// gating and ownership are the server's (the stub returns what the server
+// would); the primer must read each scope compact and gated, and group and
+// dedupe what comes back.
+func TestPrimeUserTierDigest(t *testing.T) {
+	userMems := func(n int) []*engramv1.Memory {
+		out := make([]*engramv1.Memory, 0, n)
+		for i := range n {
+			out = append(out, primeMem(fmt.Sprintf("user%06d", i), fmt.Sprintf("preference %d", i), "user"))
+		}
+		return out
+	}
+	const fullNote = "older memories are reachable"
+
+	t.Run("Full spine", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.memories[primeRepoScope] = userMems(25)
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "## Repo-wide memories", "- user000009 — preference 9\n", "- (10 shown; "+fullNote)
+	})
+	t.Run("Derived states are not shown", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		_, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		for _, lr := range f.listReqs {
+			if lr.GetIncludeArchived() || lr.GetIncludeSuperseded() || lr.GetIncludeScheduled() {
+				t.Errorf("ListMemories request %v asks for a derived state", lr)
+			}
+		}
+	})
+	t.Run("Records the caller does not own", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		_, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		for _, lr := range f.listReqs {
+			if lr.GetCrossSpine() || lr.GetVisibility() != "" {
+				t.Errorf("ListMemories request %v widens the owner-filtered read", lr)
+			}
+		}
+	})
+	t.Run("Empty workspace overlay", func(t *testing.T) {
+		root, repo := testGitRepo(t, "git@github.com:org/repo.git")
+		f := defaultPrimeFixture()
+		out, err := primeRun(t, testGitWorktree(t, root, repo, "feat"), nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, "This workspace's memories") {
+			t.Errorf("empty overlay has a workspace group:\n%s", out)
+		}
+	})
+	t.Run("User-wide group", func(t *testing.T) {
+		root, repo := testGitRepo(t, "git@github.com:org/repo.git")
+		const overlay = primeRepoScope + ":ws:feat"
+		f := defaultPrimeFixture()
+		f.memories[overlay] = []*engramv1.Memory{primeMem("wsmem00001", "workspace-only fact", overlay)}
+		// The newest user record is also in the spine: it shows once, in the first group.
+		f.memories["user"] = append([]*engramv1.Memory{primeMem("mem0000001", "newest decision", "user")}, userMems(3)...)
+		out, err := primeRun(t, testGitWorktree(t, root, repo, "feat"), nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out,
+			"## Repo-wide memories", "- mem0000001 — newest decision\n",
+			"## This workspace's memories", "- wsmem00001",
+			"## User-wide memories", "- user000000 — preference 0\n", "- user000001", "- user000002 — preference 2\n",
+		)
+		if n := strings.Count(out, "mem0000001"); n != 1 {
+			t.Errorf("a record in two groups appears %d times, want once:\n%s", n, out)
+		}
+		if strings.Contains(out[strings.Index(out, "## User-wide memories"):], fullNote) {
+			t.Errorf("a user-wide group of 3 has the full-group note:\n%s", out)
+		}
+	})
+	t.Run("Full user-wide group", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		for _, c := range []struct {
+			n        int
+			wantNote bool
+		}{{10, true}, {9, false}} {
+			f := defaultPrimeFixture()
+			f.memories["user"] = userMems(c.n)
+			out, err := primeRun(t, repo, nil, "--server", f.start(t))
+			wantExit(t, err, exitOK)
+			group := out[strings.Index(out, "## User-wide memories"):]
+			if got := strings.Contains(group, fullNote); got != c.wantNote {
+				t.Errorf("%d user records: full-group note = %v, want %v:\n%s", c.n, got, c.wantNote, out)
+			}
+			jsonOut, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+			wantExit(t, err, exitOK)
+			var doc struct {
+				Memories struct {
+					User []struct {
+						ShortID string `json:"short_id"`
+					} `json:"user"`
+				} `json:"memories"`
+				MemoriesFull struct {
+					User *bool `json:"user"`
+				} `json:"memories_full"`
+			}
+			if err := json.Unmarshal([]byte(jsonOut), &doc); err != nil {
+				t.Fatalf("json: %v\n%s", err, jsonOut)
+			}
+			if len(doc.Memories.User) != c.n || doc.Memories.User[0].ShortID != "user000000" {
+				t.Errorf("memories.user = %+v, want %d records newest first", doc.Memories.User, c.n)
+			}
+			if got := doc.MemoriesFull.User; got == nil || *got != c.wantNote {
+				t.Errorf("%d user records: memories_full.user is missing or not %v:\n%s", c.n, c.wantNote, jsonOut)
+			}
+		}
+	})
+	t.Run("User-wide derived states and other owners", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		_, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		var userReqs int
+		for _, lr := range f.listReqs {
+			if lr.GetScope() != "user" {
+				continue
+			}
+			userReqs++
+			if lr.GetCrossSpine() || lr.GetIncludeArchived() || lr.GetIncludeSuperseded() || lr.GetIncludeScheduled() || lr.GetLimit() != 10 {
+				t.Errorf("user ListMemories request = %v, want limit 10, owner-filtered and recall-gated", lr)
+			}
+		}
+		if userReqs != 1 {
+			t.Errorf("got %d user ListMemories requests, want 1", userReqs)
+		}
+	})
+	t.Run("Spine override names the user scope", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.memories["user"] = userMems(3)
+		out, err := primeRun(t, resolvedTempDir(t), nil, "--server", f.start(t), "--scope", "user")
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "Memory spine scope: user\n", "Rule scopes: rule:user\n", "## Repo-wide memories", "- user000000")
+		if strings.Contains(out, "## User-wide memories") || strings.Count(out, "user000000") != 1 {
+			t.Errorf("--scope user shows the user records outside the repo-wide group:\n%s", out)
+		}
+		if got := f.listedScopes(); !slices.Equal(got, []string{"user"}) {
+			t.Errorf("ListMemories scopes = %v, want user once", got)
 		}
 	})
 }

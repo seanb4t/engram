@@ -227,7 +227,7 @@ func TestUpdate(t *testing.T) {
 	t.Run("un-sharing a rule passes the rejection through", func(t *testing.T) {
 		resetClientFlags(t)
 		resetCommandFlagState(t, updateCmd)
-		const envelope = "field=shared hint=not_applicable: a rule is always shared; delete the rule instead"
+		const envelope = "field=shared hint=not_applicable: a rule's visibility follows its tier — store the rule in the other tier or delete it instead"
 		svc := &stubEngramService{
 			updateFn: func(context.Context, *engramv1.UpdateMemoryRequest) (*engramv1.UpdateMemoryResponse, error) {
 				return nil, invalidArg(envelope)
@@ -235,7 +235,7 @@ func TestUpdate(t *testing.T) {
 		}
 		url := startStubServer(t, svc)
 		_, _, err := runClient(t, "update", "RULE000001", "--server", url, "--private", "--apply")
-		assertEnvelopePassthrough(t, err, "delete the rule instead")
+		assertEnvelopePassthrough(t, err, "delete it instead")
 	})
 
 	t.Run("not owned exits 4 with no UUID echo", func(t *testing.T) {
@@ -315,7 +315,7 @@ func TestSetVisibility(t *testing.T) {
 		resetCommandFlagState(t, setVisibilityCmd)
 		svc := &stubEngramService{
 			setVisibilityFn: func(context.Context, *engramv1.SetVisibilityRequest) (*engramv1.SetVisibilityResponse, error) {
-				return nil, invalidArg("field=id hint=not_applicable: a rule is always shared; delete the rule instead")
+				return nil, invalidArg("field=id hint=not_applicable: a rule's visibility follows its tier — delete the rule instead of changing its visibility")
 			},
 		}
 		url := startStubServer(t, svc)
@@ -590,7 +590,7 @@ func TestStoreRule(t *testing.T) {
 		envelope string
 	}{
 		{"multi-line summary", []string{"--content", "c", "--scope", "rule:repo:x", "--summary", "a\nb"}, "field=summary hint=format: rule summary must be a single line"},
-		{"wrong scope prefix", []string{"--content", "c", "--scope", "repo:x", "--summary", "s"}, "field=scope hint=prefix: scope must be rule:repo:<repo> or rule:project:<project>"},
+		{"wrong scope prefix", []string{"--content", "c", "--scope", "repo:x", "--summary", "s"}, "field=scope hint=prefix: scope must be rule:repo:<repo>, rule:project:<project> or rule:user"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resetClientFlags(t)
@@ -689,6 +689,77 @@ func TestDelete(t *testing.T) {
 			assertExitCode(t, err, exitNotFound)
 			if stdout != "" || strings.Contains(err.Error(), hiddenUUID) {
 				t.Errorf("args=%v stdout=%q err=%q, want no stdout and no UUID echo", extra, stdout, err.Error())
+			}
+		}
+	})
+}
+
+// TestStoreRuleCLITier covers the modified store-rule requirement. The
+// server sets a rule's visibility from its tier (TestStoreRuleConnectTier
+// proves that); this test proves the verb passes each tier's scope through
+// and renders the id and short_id the server returns.
+func TestStoreRuleCLITier(t *testing.T) {
+	for _, tc := range []struct{ name, scope, shortID string }{
+		{"Rule stored", "rule:repo:x", "RULE000001"},
+		{"User-tier rule stored", "rule:user", "RULE000002"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resetClientFlags(t)
+			resetCommandFlagState(t, storeRuleCmd)
+			var gotReq *engramv1.StoreRuleRequest
+			svc := &stubEngramService{storeRuleFn: func(_ context.Context, req *engramv1.StoreRuleRequest) (*engramv1.StoreRuleResponse, error) {
+				gotReq = req
+				return &engramv1.StoreRuleResponse{Id: "11111111-1111-1111-1111-111111111111", ShortId: tc.shortID}, nil
+			}}
+			url := startStubServer(t, svc)
+			stdout, _, err := runClient(t, "store-rule", "--server", url, "--content", "MUST x", "--scope", tc.scope, "--summary", "MUST x", "--output", "text")
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if gotReq.GetScope() != tc.scope {
+				t.Errorf("request scope = %q, want %q", gotReq.GetScope(), tc.scope)
+			}
+			if !strings.Contains(stdout, "stored rule: "+tc.shortID+" (11111111-1111-1111-1111-111111111111)") {
+				t.Errorf("stdout = %q, want the id line", stdout)
+			}
+		})
+	}
+	for _, tc := range []struct{ name, summary, scope, envelope string }{
+		{"Multi-line summary", "a\nb", "rule:user", "field=summary hint=format: rule summary must be a single line"},
+		{"Wrong scope prefix", "s", "repo:x", "field=scope hint=prefix: scope must be rule:repo:<repo>, rule:project:<project> or rule:user"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resetClientFlags(t)
+			resetCommandFlagState(t, storeRuleCmd)
+			svc := &stubEngramService{storeRuleFn: func(context.Context, *engramv1.StoreRuleRequest) (*engramv1.StoreRuleResponse, error) {
+				return nil, invalidArg(tc.envelope)
+			}}
+			url := startStubServer(t, svc)
+			_, _, err := runClient(t, "store-rule", "--server", url, "--content", "c", "--scope", tc.scope, "--summary", tc.summary)
+			assertEnvelopePassthrough(t, err, tc.envelope)
+		})
+	}
+}
+
+// TestUserTierNeverShared is the CLI lane of the never-shared requirement:
+// set-visibility --shared on a user-tier record passes the server's
+// envelope through, and the flag's usage names the rule.
+func TestUserTierNeverShared(t *testing.T) {
+	t.Run("set-visibility shared on a user-tier memory", func(t *testing.T) {
+		resetClientFlags(t)
+		resetCommandFlagState(t, setVisibilityCmd)
+		const envelope = "field=shared hint=not_applicable: a user-tier record stays private"
+		svc := &stubEngramService{setVisibilityFn: func(context.Context, *engramv1.SetVisibilityRequest) (*engramv1.SetVisibilityResponse, error) {
+			return nil, invalidArg(envelope)
+		}}
+		url := startStubServer(t, svc)
+		_, _, err := runClient(t, "set-visibility", "USER000001", "--server", url, "--shared")
+		assertEnvelopePassthrough(t, err, envelope)
+	})
+	t.Run("The --shared usage names the rule", func(t *testing.T) {
+		for _, f := range []string{setVisibilityCmd.Flags().Lookup("shared").Usage, updateCmd.Flags().Lookup("shared").Usage} {
+			if !strings.Contains(f, "a user-tier record stays private") {
+				t.Errorf("usage %q does not name the user-tier rule", f)
 			}
 		}
 	})
