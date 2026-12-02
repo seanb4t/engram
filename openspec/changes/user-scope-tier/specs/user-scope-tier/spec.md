@@ -68,6 +68,17 @@ The rejection SHALL come before any embed or write. Connect SHALL carry the same
 - **WHEN** a caller calls `store_memory` with `scope: username-service`
 - **THEN** the record is stored, because the scope is not `user` and does not start with `user:`
 
+#### Scenario: A prefix with an empty tail
+
+- **WHEN** a caller calls `store_memory` with `scope: user:`, or `store_discovery` with `scope: discovery:user:`
+- **THEN** the error carries `field=scope hint=format` and no record is stored
+
+#### Scenario: A record that already carries a tailed scope
+
+- **GIVEN** caller A owns a `shared` record in `user:dotfiles` that was stored before this change
+- **WHEN** authenticated caller B calls `list_memory` with `scope: user:dotfiles`
+- **THEN** the result holds that record, because a tailed scope is not a user-tier scope
+
 ### Requirement: Only the owner can read a user-tier record
 
 A user-tier record SHALL be readable only by the caller whose owner value equals the record's
@@ -81,6 +92,12 @@ apply it, and so SHALL its Connect RPC and its CLI verb. The read tools are `sea
 - **GIVEN** caller A owns a record in `user`
 - **WHEN** authenticated caller B calls `search_memory` with `scope: user`
 - **THEN** the result holds no record of caller A
+
+#### Scenario: Shared records in the rule and discovery user tier
+
+- **GIVEN** caller A owns a record in `rule:user` and a record in `discovery:user`, each with stored `visibility` `shared`
+- **WHEN** authenticated caller B calls `list_rules` with no scopes, `search_discovery` with `scope: discovery:user`, and `get_memory` with the short id of each record
+- **THEN** neither list holds a record of caller A, and each `get_memory` call fails as not found
 
 #### Scenario: Another caller fetches the record by id
 
@@ -178,3 +195,21 @@ store a user-tier memory or discovery as `shared`.
 
 - **WHEN** owners A and B run a random sequence of the named operations on user-tier and repository scopes
 - **THEN** after each step, a read by A or by B returns only two kinds of record: records that the caller owns, and `shared` records outside the user tier
+
+### Requirement: A duplicate rule moves to the user tier only by consent
+
+The `curating-memory` skill SHALL tell the agent how to move a rule that repeats across
+repositories into `rule:user`. The agent SHALL propose one rule at a time and SHALL act only after
+the user agrees in the conversation. The move SHALL store the rule in `rule:user` with
+`store_rule` and then archive each repository copy with `archive_memory`. No tool, RPC, CLI verb
+or migration step SHALL move records between tiers.
+
+#### Scenario: The skill names the consented move
+
+- **WHEN** a reader opens the `curating-memory` skill
+- **THEN** it tells the agent to propose one move per rule, to wait for the user's yes, to store the rule in `rule:user` and then to archive each repository copy
+
+#### Scenario: No surface moves records between tiers
+
+- **WHEN** a reader lists the MCP tools, the Connect RPCs and the CLI verbs with `engram catalog`
+- **THEN** no entry moves records between tiers

@@ -2979,7 +2979,7 @@ func TestSupersedeMemoryDuplicateSpellings(t *testing.T) {
 }
 
 // TestSupersedeMemoryRejectsRule (CR-02) pins that supersede_memory rejects a
-// rule-category target with errRuleImmutable, mirroring
+// rule-category target with errRuleNotSupersedable, mirroring
 // TestUpdateMemoryRuleGuardRejectsUnshare/TestSetVisibilityRejectsRule — a
 // rule must be deleted, never superseded, so it never silently vanishes from
 // list_rules' "complete rule set" index (Store.List's unconditional
@@ -3004,8 +3004,8 @@ func TestSupersedeMemoryRejectsRule(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected supersede_memory on a rule to be rejected")
 	}
-	if !errors.Is(err, errRuleImmutable) {
-		t.Errorf("want errRuleImmutable, got %v", err)
+	if !errors.Is(err, errRuleNotSupersedable) {
+		t.Errorf("want errRuleNotSupersedable, got %v", err)
 	}
 
 	// The rule is untouched: not back-stamped, and still present in list_rules.
@@ -3211,8 +3211,8 @@ func TestValidateSupersedeTargetState(t *testing.T) {
 
 	t.Run("rule target rejected, named", func(t *testing.T) {
 		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{live, rule})
-		if !errors.Is(err, errRuleImmutable) {
-			t.Fatalf("rule target: err = %v, want errRuleImmutable", err)
+		if !errors.Is(err, errRuleNotSupersedable) {
+			t.Fatalf("rule target: err = %v, want errRuleNotSupersedable", err)
 		}
 		if !strings.Contains(err.Error(), "rule-in") {
 			t.Errorf("rule target: err %v does not name %q", err, "rule-in")
@@ -3234,8 +3234,8 @@ func TestValidateSupersedeTargetState(t *testing.T) {
 
 	t.Run("rule class wins over already-superseded when both present", func(t *testing.T) {
 		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{rule, superseded})
-		if !errors.Is(err, errRuleImmutable) {
-			t.Fatalf("rule-before-superseded: err = %v, want errRuleImmutable", err)
+		if !errors.Is(err, errRuleNotSupersedable) {
+			t.Fatalf("rule-before-superseded: err = %v, want errRuleNotSupersedable", err)
 		}
 		if errors.Is(err, store.ErrAlreadySuperseded) {
 			t.Errorf("rule-before-superseded: err %v unexpectedly also matches ErrAlreadySuperseded", err)
@@ -3413,8 +3413,8 @@ func TestSupersedeMemoryMultiRejectsRuleTargets(t *testing.T) {
 		storeArgs:  storeArgs{Content: "merged", Scope: ordinaryScope, Category: "gotcha", Source: "user-said"},
 		Supersedes: []string{ordinarySID, rule1SID, rule2SID},
 	})
-	if !errors.Is(err, errRuleImmutable) {
-		t.Fatalf("err = %v, want errRuleImmutable", err)
+	if !errors.Is(err, errRuleNotSupersedable) {
+		t.Fatalf("err = %v, want errRuleNotSupersedable", err)
 	}
 	if !strings.Contains(err.Error(), rule1SID) || !strings.Contains(err.Error(), rule2SID) {
 		t.Errorf("err %v does not name both rule targets %q, %q", err, rule1SID, rule2SID)
@@ -3573,8 +3573,8 @@ func TestSupersedeMemoryStagedByClassOrdering(t *testing.T) {
 		if !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("err = %v, want store.ErrNotFound (addressability class)", err)
 		}
-		if errors.Is(err, errRuleImmutable) {
-			t.Errorf("err %v unexpectedly also matches errRuleImmutable — the later class must not run", err)
+		if errors.Is(err, errRuleNotSupersedable) {
+			t.Errorf("err %v unexpectedly also matches errRuleNotSupersedable — the later class must not run", err)
 		}
 		if strings.Contains(err.Error(), ruleSID) {
 			t.Errorf("err %v names the rule target %q — the later class must not be evaluated", err, ruleSID)

@@ -30,6 +30,7 @@ import (
 	"github.com/seanb4t/engram/internal/embed"
 	"github.com/seanb4t/engram/internal/flags"
 	"github.com/seanb4t/engram/internal/migrate"
+	"github.com/seanb4t/engram/internal/scope"
 	"github.com/seanb4t/engram/internal/store"
 	"github.com/seanb4t/engram/internal/summarize"
 	"github.com/seanb4t/engram/internal/surfaces"
@@ -1156,7 +1157,7 @@ type updateArgs struct {
 	// supplies a nil Content for an update that omits "content". Putting the
 	// check here would break that lane's field-mask semantics.
 	Content *string   `json:"content,omitempty"`
-	Shared  *bool     `json:"shared,omitempty" jsonschema:"omit to keep current visibility; true=shared, false=private"`
+	Shared  *bool     `json:"shared,omitempty" jsonschema:"omit to keep current visibility; true=shared, false=private; a user-tier record stays private"`
 	Tags    *[]string `json:"tags,omitempty" jsonschema:"omit to keep current tags; supply to replace the full set (empty array clears)"`
 	Summary *string   `json:"summary,omitempty" jsonschema:"omit to keep current summary; supply to replace (empty string clears). If content changes and a caller-authored summary exists, you MUST address it (re-send to keep, update, or clear) or the update is rejected"`
 }
@@ -1196,7 +1197,7 @@ type storeDiscoveryArgs struct {
 	Content   string        `json:"content,omitempty" jsonschema:"the understanding to cache (embedded + searched)"`
 	Kind      string        `json:"kind,omitempty" jsonschema:"map (orientation) or fact (pinned checkable claim)"`
 	Citations []citationArg `json:"citations,omitempty" jsonschema:"at least one source anchor"`
-	Scope     string        `json:"scope,omitempty" jsonschema:"discovery scope, must start with discovery: (e.g. discovery:repo:<repo>)"`
+	Scope     string        `json:"scope,omitempty" jsonschema:"discovery scope, must start with discovery: (e.g. discovery:repo:<repo>, or discovery:user for a discovery about a public source, private to its owner)"`
 	Tags      []string      `json:"tags,omitempty"`
 	Summary   string        `json:"summary,omitempty"`
 	ID        string        `json:"id,omitempty" jsonschema:"omit to create; supply the full UUID or short_id to replace in place"`
@@ -1251,7 +1252,7 @@ type searchDiscoveryArgs struct {
 // idArgs/updateArgs.
 type setVisibilityArgs struct {
 	ID     string `json:"id,omitempty" jsonschema:"the memory's full UUID or its short_id"`
-	Shared *bool  `json:"shared,omitempty" jsonschema:"true = readable by any authenticated caller; false = private"`
+	Shared *bool  `json:"shared,omitempty" jsonschema:"true = readable by any authenticated caller; false = private; a user-tier record stays private"`
 }
 
 // requireID rejects an absent id/short_id with the field-attributed envelope
@@ -1322,6 +1323,9 @@ func validateStoreArgs(a storeArgs, maxSummaryBytes int, caps memoryWriteCaps) e
 	if a.Scope == "" {
 		return argErrf(classMalformed, HintRequired, "scope", "scope is required")
 	}
+	if err := rejectUserTierTail(a.Scope); err != nil {
+		return err
+	}
 	if a.Source == "" {
 		return argErrf(classMalformed, HintRequired, "source", "source is required")
 	}
@@ -1383,6 +1387,9 @@ func validateStoreDiscovery(a storeDiscoveryArgs) error {
 	}
 	if a.Scope == "" {
 		return argErrf(classMalformed, HintRequired, "scope", "scope is required")
+	}
+	if err := rejectUserTierTail(a.Scope); err != nil {
+		return err
 	}
 	if !strings.HasPrefix(a.Scope, "discovery:") {
 		return argErrf(classMalformed, HintPrefix, "scope", "scope must be a discovery scope (start with \"discovery:\")")
@@ -2352,7 +2359,7 @@ func (d *deps) updateMemory(ctx context.Context, c caller, a updateArgs) (mutati
 	}
 	// Rule guard (cur.Category is known for free from the fetch above): a rule's
 	// summary is its index line — it must stay a non-empty single line; and a
-	// rule is always shared — reject an un-share here too, mirroring
+	// rule's visibility follows its tier — reject a change here too, mirroring
 	// set_visibility, so update_memory cannot be used to bypass that gate. Both
 	// checks run before the embed/write.
 	if cur.Category == "rule" {
@@ -2361,9 +2368,13 @@ func (d *deps) updateMemory(ctx context.Context, c caller, a updateArgs) (mutati
 				return mutationResult{}, err
 			}
 		}
-		if a.Shared != nil && !*a.Shared {
-			return mutationResult{}, fmt.Errorf("%w — delete the rule instead of making it private", errRuleImmutable)
+		if a.Shared != nil && *a.Shared != (ruleVisibility(cur.Scope) == "shared") {
+			return mutationResult{}, fmt.Errorf("%w — store the rule in the other tier or delete it instead", errRuleImmutable)
 		}
+	} else if a.Shared != nil && *a.Shared && scope.IsUserTier(cur.Scope) {
+		// A user-tier memory or discovery never becomes shared.
+		rule, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
+		return mutationResult{}, conditionalErrf(classPrecondition, rule)
 	}
 	contentChanged := a.Content != nil && *a.Content != cur.Content
 	// The content/tags caps must live HERE, not in validateUpdateArgs,
@@ -2511,11 +2522,12 @@ func (d *deps) setVisibility(ctx context.Context, c caller, a setVisibilityArgs)
 	if err != nil {
 		return mutationResult{}, err
 	}
-	// Rules are always shared: reject any visibility change on a rule. Read the
-	// record to learn its category (ResolvePointID returns only the UUID). Run
-	// this BEFORE the write-ownership gate so the actionable "always shared"
-	// message wins over an owner-only ErrNotFound (spec implementation-order note;
-	// rules are unconditionally readable, so this is not a leak).
+	// A rule's visibility follows its tier: reject every set_visibility call
+	// on a rule. Read the record to learn its category (ResolvePointID returns only
+	// the UUID). Run this BEFORE the write-ownership gate so the actionable
+	// tier message wins over an owner-only ErrNotFound. This is not a leak:
+	// GetReadable applies the read filter, so another caller's rule:user rule
+	// is already ErrNotFound here.
 	rec, err := d.st.GetReadable(ctx, pid, c.Subj)
 	if err != nil {
 		// Re-wrap not-found with the caller's ORIGINAL input: pid is the resolved
@@ -2529,6 +2541,13 @@ func (d *deps) setVisibility(ctx context.Context, c caller, a setVisibilityArgs)
 	}
 	if rec.Category == "rule" {
 		return mutationResult{}, fmt.Errorf("%w — delete the rule instead of changing its visibility", errRuleImmutable)
+	}
+	// A user-tier record never becomes shared. GetReadable above already
+	// returned not-found to anyone but the owner, so this reaches the owner
+	// alone; shared=false on it is a no-op write and passes through.
+	if *a.Shared && scope.IsUserTier(rec.Scope) {
+		rule, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
+		return mutationResult{}, conditionalErrf(classPrecondition, rule)
 	}
 	if err := d.st.SetVisibility(ctx, pid, c.Subj, *a.Shared); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -2721,7 +2740,7 @@ func (d *deps) validateSupersedeTargetState(_ context.Context, _ caller, targets
 		}
 	}
 	if len(ruleInputs) > 0 {
-		return fmt.Errorf("%w — delete the rule instead of superseding it", renderTargetRejection(errRuleImmutable, ruleInputs))
+		return fmt.Errorf("%w — delete the rule instead", renderTargetRejection(errRuleNotSupersedable, ruleInputs))
 	}
 
 	// Class 4 — already superseded. This is a preflight, not the authority:
@@ -3199,7 +3218,8 @@ func registerTools(s *mcp.Server, d *deps) error {
 			return textResult(m.Content), m, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "update_memory", Description: "Replace a memory's content in place (re-embeds). Optionally set `shared` to toggle visibility (true=shared, false=private); omit to keep current visibility. Optionally set `tags` to replace the full tag set (empty array clears); omit to keep current tags. Optionally set `summary` to replace the recall summary (empty string clears); omit to keep current. If you change content while a caller-authored summary exists, you must address the summary (re-send, update, or clear) or the update is rejected. The id may be the full UUID or the short_id.", Annotations: annotationsFor("update_memory")},
+	userTierRule, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
+	mcp.AddTool(s, &mcp.Tool{Name: "update_memory", Description: "Replace a memory's content in place (re-embeds). Optionally set `shared` to toggle visibility (true=shared, false=private); omit to keep current visibility; " + userTierRule.Sentence + ". Optionally set `tags` to replace the full tag set (empty array clears); omit to keep current tags. Optionally set `summary` to replace the recall summary (empty string clears); omit to keep current. If you change content while a caller-authored summary exists, you must address the summary (re-send, update, or clear) or the update is rejected. The id may be the full UUID or the short_id.", Annotations: annotationsFor("update_memory")},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a updateArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
@@ -3277,7 +3297,7 @@ func registerTools(s *mcp.Server, d *deps) error {
 			return nil, res, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "set_visibility", Description: "Share or unshare a memory you own. shared=true → readable by any authenticated caller (never writable by others); false → private. The id may be the full UUID or the short_id.", Annotations: annotationsFor("set_visibility")},
+	mcp.AddTool(s, &mcp.Tool{Name: "set_visibility", Description: "Share or unshare a memory you own. shared=true → readable by any authenticated caller (never writable by others); false → private. " + userTierRule.Sentence + ". The id may be the full UUID or the short_id.", Annotations: annotationsFor("set_visibility")},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a setVisibilityArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
@@ -3338,7 +3358,7 @@ func registerTools(s *mcp.Server, d *deps) error {
 			return textResult(archiveSummaryText(rs)), map[string]any{"results": rs}, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "store_rule", Description: "Persist a NORMATIVE rule (ground truth) for a repo/project. Call ONLY on explicit user instruction — never promote a rule unilaterally; propose it to the user instead. scope=rule:repo:<repo> or rule:project:<project>. summary is REQUIRED and is the one-line index entry (single line). Rules are always shared and user-blessed. The result includes the rule's id and short_id.", Annotations: annotationsFor("store_rule")},
+	mcp.AddTool(s, &mcp.Tool{Name: "store_rule", Description: "Persist a NORMATIVE rule (ground truth) for a repo/project. Call ONLY on explicit user instruction — never promote a rule unilaterally; propose it to the user instead. scope=rule:repo:<repo>, rule:project:<project>, or rule:user for the caller's own rules in every repository. summary is REQUIRED and is the one-line index entry (single line). Rules are user-blessed. A rule's visibility follows its tier: repository and project rules are shared, and rule:user rules are private. The result includes the rule's id and short_id.", Annotations: annotationsFor("store_rule")},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a storeRuleArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {

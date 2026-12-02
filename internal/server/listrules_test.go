@@ -64,7 +64,7 @@ func TestListRulesConnectAllScopes(t *testing.T) {
 	}
 
 	api := &engramAPI{d: d}
-	// Rules are always shared: a DIFFERENT authenticated owner reads them via
+	// Repository and project rules are shared: a DIFFERENT authenticated owner reads them via
 	// the all-scopes read with no scopes named.
 	ctxB := connectCtxFor(ownerB)
 

@@ -280,7 +280,7 @@ func TestSupersedeMemoryConnectNamesEveryOffender(t *testing.T) {
 		},
 		{
 			name: "rule", supersedes: []string{rule1SID, rule2SID},
-			wantCode: connect.CodeFailedPrecondition, wantSentinel: errRuleImmutable, exactRender: false,
+			wantCode: connect.CodeFailedPrecondition, wantSentinel: errRuleNotSupersedable, exactRender: false,
 			wantAll: []string{rule1SID, rule2SID},
 		},
 		{

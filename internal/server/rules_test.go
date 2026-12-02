@@ -278,8 +278,8 @@ func TestSetVisibilityRejectsRule(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected set_visibility on a rule to be rejected")
 	}
-	if !strings.Contains(err.Error(), "always shared") {
-		t.Errorf("expected 'always shared' message, got %v", err)
+	if !strings.Contains(err.Error(), "a rule's visibility follows its tier") {
+		t.Errorf("expected the tier message, got %v", err)
 	}
 	if !errors.Is(err, errRuleImmutable) {
 		t.Errorf("want errRuleImmutable, got %v", err)
@@ -341,8 +341,8 @@ func TestUpdateMemoryRuleGuard(t *testing.T) {
 }
 
 // TestUpdateMemoryRuleGuardRejectsUnshare pins that update_memory cannot be used
-// to un-share a rule — the rules-are-always-shared invariant set_visibility
-// enforces must hold on the update path too.
+// to un-share a repository rule — the tier-derived rule visibility that
+// set_visibility enforces must hold on the update path too.
 func TestUpdateMemoryRuleGuardRejectsUnshare(t *testing.T) {
 	d := testDeps(t)
 	ctx := context.Background()

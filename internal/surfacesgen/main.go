@@ -75,6 +75,11 @@ var ruleTargets = map[string][]target{
 		{path: "skill/engram/skills/curating-memory/SKILL.md", kind: kindMarkdown},
 		{path: "proto/engram/v1/engram.proto", kind: kindProto},
 	},
+	surfaces.RuleUserTierNotShareable: {
+		{path: "docs-site/src/content/docs/reference/tools.md", kind: kindMarkdown},
+		{path: "skill/engram/skills/curating-memory/SKILL.md", kind: kindMarkdown},
+		{path: "proto/engram/v1/engram.proto", kind: kindProto},
+	},
 	surfaces.RuleWindowOrdering: {
 		{path: "docs-site/src/content/docs/reference/tools.md", kind: kindMarkdown},
 		{path: "skill/engram/skills/curating-memory/SKILL.md", kind: kindMarkdown},

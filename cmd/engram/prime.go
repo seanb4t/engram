@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -95,8 +96,14 @@ type primeRecall struct {
 	rules       []*engramv1.Memory
 	spine       []*engramv1.Memory
 	overlay     []*engramv1.Memory
+	user        []*engramv1.Memory
 	spineFull   bool
 	overlayFull bool
+	userFull    bool
+	// noUserRules is set when the server predates the user tier and
+	// rejected rule:user. Such a server does not keep the user scope
+	// owner-only, so the primer then shows no user-wide group either.
+	noUserRules bool
 }
 
 func runPrime(cmd *cobra.Command, _ []string) error {
@@ -139,6 +146,9 @@ func runPrime(cmd *cobra.Command, _ []string) error {
 		}
 		if recall, err = fetchPrimeRecall(ctx, client, scopes); err != nil {
 			return wrapRPCError(err)
+		}
+		if recall.noUserRules {
+			scopes.ruleScopes = slices.DeleteFunc(scopes.ruleScopes, func(sc string) bool { return sc == scope.RuleUser })
 		}
 	}
 	if output == "json" {
@@ -185,7 +195,7 @@ func resolvePrimeScopes(ctx context.Context, p config.PrimeConfig, fromFlag bool
 
 // primeRuleScopes returns rule:repo:<repo-id> when the memory scope has the
 // form repo:<repo-id>[...], plus rule:project:<project> when ENGRAM_PROJECT
-// is set, as the session-start hook builds them.
+// is set, plus rule:user, as the session-start hook builds them.
 func primeRuleScopes(memoryScope, project string) []string {
 	var scopes []string
 	if rest, ok := strings.CutPrefix(memoryScope, "repo:"); ok {
@@ -196,7 +206,7 @@ func primeRuleScopes(memoryScope, project string) []string {
 	if project = strings.TrimSpace(project); project != "" {
 		scopes = append(scopes, "rule:project:"+project)
 	}
-	return scopes
+	return append(scopes, scope.RuleUser)
 }
 
 // primeClient builds the client under ctx, so a slow token refresh at the
@@ -233,14 +243,17 @@ func primeDeadlineErr(what string, err error) error {
 }
 
 // fetchPrimeRecall makes the primer's RPCs at once under ctx: the rules
-// index (when there is a rule scope) and the most recent records in the
-// spine and the overlay, all compact and recall-gated. It fails if any call
-// fails, so the caller writes nothing on a failure.
+// index and the most recent records in the
+// spine, the overlay and the user tier, all compact and recall-gated. It
+// fails if any call fails, so the caller writes nothing on a failure. The
+// one exception is an older server that rejects rule:user: the primer then
+// goes on without the user-tier rules.
 func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeRecall, error) {
 	var (
-		wg                             sync.WaitGroup
-		r                              primeRecall
-		rulesErr, spineErr, overlayErr error
+		wg                                                    sync.WaitGroup
+		r                                                     primeRecall
+		userRules                                             []*engramv1.Memory
+		rulesErr, userRulesErr, spineErr, overlayErr, userErr error
 	)
 	listRecent := func(memoryScope string) ([]*engramv1.Memory, error) {
 		resp, err := client.ListMemories(ctx, connect.NewRequest(&engramv1.ListMemoriesRequest{
@@ -252,39 +265,63 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 		}
 		return resp.Msg.GetMemories(), nil
 	}
-	if len(s.ruleScopes) > 0 {
-		wg.Go(func() {
-			resp, err := client.ListRules(ctx, connect.NewRequest(&engramv1.ListRulesRequest{Scopes: s.ruleScopes}))
-			if err != nil {
-				rulesErr = err
-				return
-			}
-			r.rules = resp.Msg.GetRules()
-		})
+	listRules := func(scopes []string) ([]*engramv1.Memory, error) {
+		resp, err := client.ListRules(ctx, connect.NewRequest(&engramv1.ListRulesRequest{Scopes: scopes}))
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg.GetRules(), nil
+	}
+	// rule:user is read in its own call, so an older server's rejection
+	// of it leaves the other rule scopes intact.
+	tierRules := slices.DeleteFunc(slices.Clone(s.ruleScopes), func(sc string) bool { return sc == scope.RuleUser })
+	if len(tierRules) > 0 {
+		wg.Go(func() { r.rules, rulesErr = listRules(tierRules) })
+	}
+	if slices.Contains(s.ruleScopes, scope.RuleUser) {
+		wg.Go(func() { userRules, userRulesErr = listRules([]string{scope.RuleUser}) })
 	}
 	wg.Go(func() { r.spine, spineErr = listRecent(s.spine.Scope) })
 	if s.overlay != nil {
 		wg.Go(func() { r.overlay, overlayErr = listRecent(s.overlay.Scope) })
 	}
+	if s.spine.Scope != scope.User {
+		wg.Go(func() { r.user, userErr = listRecent(scope.User) })
+	}
 	wg.Wait()
-	if err := cmp.Or(rulesErr, spineErr, overlayErr); err != nil {
+	if userRulesErr != nil && predatesUserTier(userRulesErr) {
+		r.noUserRules, userRulesErr = true, nil
+		r.user, userErr = nil, nil
+	}
+	if err := cmp.Or(rulesErr, userRulesErr, spineErr, overlayErr, userErr); err != nil {
 		return primeRecall{}, err
 	}
+	r.rules = append(r.rules, userRules...)
 	r.spineFull = len(r.spine) >= primeDigestLimit
 	r.overlayFull = len(r.overlay) >= primeDigestLimit
-	// A record in both groups is shown once, in the repo-wide group.
-	inSpine := make(map[string]bool, len(r.spine))
-	for _, m := range r.spine {
-		inSpine[m.GetId()] = true
-	}
-	overlay := r.overlay[:0:0]
-	for _, m := range r.overlay {
-		if !inSpine[m.GetId()] {
-			overlay = append(overlay, m)
+	r.userFull = len(r.user) >= primeDigestLimit
+	// A record in more than one group is shown once, in the first of them.
+	seen := make(map[string]bool, len(r.spine)+len(r.overlay)+len(r.user))
+	keepUnseen := func(mems []*engramv1.Memory) []*engramv1.Memory {
+		out := mems[:0:0]
+		for _, m := range mems {
+			if !seen[m.GetId()] {
+				seen[m.GetId()] = true
+				out = append(out, m)
+			}
 		}
+		return out
 	}
-	r.overlay = overlay
+	r.spine = keepUnseen(r.spine)
+	r.overlay = keepUnseen(r.overlay)
+	r.user = keepUnseen(r.user)
 	return r, nil
+}
+
+// predatesUserTier reports whether err is an older server's rejection of
+// the rule:user scope: invalid_argument with field=scopes hint=prefix.
+func predatesUserTier(err error) bool {
+	return connect.CodeOf(err) == connect.CodeInvalidArgument && strings.Contains(err.Error(), "field=scopes hint=prefix")
 }
 
 // primeCatalogCommand is the command that prints the machine-readable
@@ -332,6 +369,7 @@ func renderPrimeText(w io.Writer, s primeScopes, r primeRecall) error {
 		}
 		writePrimeGroup(&b, "Repo-wide memories", r.spine, r.spineFull)
 		writePrimeGroup(&b, "This workspace's memories", r.overlay, r.overlayFull)
+		writePrimeGroup(&b, "User-wide memories", r.user, r.userFull)
 	}
 	fmt.Fprintf(&b, "\nMachine-readable command catalog: %s\n", primeCatalogCommand())
 	_, err := io.WriteString(w, b.String())
@@ -361,12 +399,22 @@ type primeDoc struct {
 	RuleScopes     []string          `json:"rule_scopes"`
 	Rules          []json.RawMessage `json:"rules"`
 	Memories       primeMemoriesDoc  `json:"memories"`
+	MemoriesFull   primeFullDoc      `json:"memories_full"`
 	CatalogCommand string            `json:"catalog_command"`
+}
+
+// primeFullDoc is the JSON form of the text primer's full-group note: true
+// when a digest group holds the digest limit, so older records exist.
+type primeFullDoc struct {
+	Spine   bool `json:"spine"`
+	Overlay bool `json:"overlay"`
+	User    bool `json:"user"`
 }
 
 type primeMemoriesDoc struct {
 	Spine   []json.RawMessage `json:"spine"`
 	Overlay []json.RawMessage `json:"overlay"`
+	User    []json.RawMessage `json:"user"`
 }
 
 func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall) error {
@@ -374,6 +422,7 @@ func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall) error {
 		Spine:          s.spine,
 		Overlay:        s.overlay,
 		RuleScopes:     append([]string{}, s.ruleScopes...),
+		MemoriesFull:   primeFullDoc{Spine: r.spineFull, Overlay: r.overlayFull, User: r.userFull},
 		CatalogCommand: primeCatalogCommand(),
 	}
 	var err error
@@ -384,6 +433,9 @@ func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall) error {
 		return err
 	}
 	if doc.Memories.Overlay, err = primeJSONRecords(r.overlay); err != nil {
+		return err
+	}
+	if doc.Memories.User, err = primeJSONRecords(r.user); err != nil {
 		return err
 	}
 	b, err := json.Marshal(doc)

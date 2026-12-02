@@ -515,7 +515,7 @@ func fetchResultToResponse(r fetchSourceResult) *engramv1.FetchSourceResponse {
 
 // StoreRule (change cli-parity) is the store_rule MCP tool's Connect lane:
 // the same thin-adapter shape as StoreDiscovery, delegating to the SAME
-// deps.storeRule core, so the always-shared posture, the short_id
+// deps.storeRule core, so the tier-derived visibility, the short_id
 // preservation on replace, the not-found collapse for a non-owned id and
 // every field=/hint= rejection are identical on both lanes.
 func (a *engramAPI) StoreRule(ctx context.Context, req *connect.Request[engramv1.StoreRuleRequest]) (*connect.Response[engramv1.StoreRuleResponse], error) {

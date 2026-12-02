@@ -20,6 +20,12 @@ omit the rules section.
 - **WHEN** `engram prime` runs in two different repositories
 - **THEN** each primer lists that rule, and each scope header names `rule:user` among the rule scopes
 
+#### Scenario: A server that predates the user tier
+
+- **GIVEN** the server rejects `rule:user` with `field=scopes hint=prefix`
+- **WHEN** `engram prime` runs in a repository
+- **THEN** the primer lists the repository and project rules, omits `rule:user` from the scope header, and exits 0
+
 #### Scenario: Another owner's user-tier rule
 
 - **GIVEN** another owner owns a rule in `rule:user`
@@ -66,6 +72,12 @@ end with a note that older records exist. An empty group SHALL be omitted.
 - **WHEN** `engram prime` runs in a repository
 - **THEN** the digest has a user-wide group after the repo-wide group, and it lists the 3 records newest first
 
+#### Scenario: Full user-wide group
+
+- **GIVEN** the caller owns 10 records in `user`, and in a second run 9 records
+- **WHEN** `engram prime` runs, in text and in JSON
+- **THEN** the user-wide group of the first run ends with the note that older records exist, and the group of the second run has no note
+
 #### Scenario: User-wide derived states and other owners
 
 - **GIVEN** the caller owns an archived, a superseded, an expired and a not-yet-active record in `user`, and another owner owns a record in `user`
@@ -82,11 +94,17 @@ end with a note that older records exist. An empty group SHALL be omitted.
 ### Requirement: Hook fallback names the user tier
 
 WHEN the session-start hook injects its fallback text, the text SHALL name `user` among the
-scopes to recall and `rule:user` among the rule scopes. The fallback guidance SHALL NOT say that
-every rule is shared.
+scopes to recall and `rule:user` among the rule scopes. No guidance text of the hook, with the
+primer or with the fallback, SHALL say that every rule is shared.
 
 #### Scenario: Binary missing
 
 - **WHEN** a session starts in a repository and `engram` is not on `PATH`
 - **THEN** the injected context tells the agent to call `list_memory` for the spine and for `user`
 - **AND** it tells the agent to call `list_rules` with `rule:user` among its scopes
+- **AND** the injected context does not say that rules are always shared
+
+#### Scenario: Primer guidance
+
+- **WHEN** a session starts in a repository and `engram prime` succeeds
+- **THEN** the guidance that the hook adds after the primer does not say that rules are always shared

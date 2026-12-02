@@ -14,7 +14,7 @@ documents every field, its serialized JSON name, allowed values, and who sets it
 | ID | `id` | string (UUID) | server | Unique record identifier, generated on creation |
 | Short ID | `short_id` | string (Crockford base32) | server | Short, case-insensitive handle; accepted anywhere an id is accepted; minted on creation |
 | Content | `content` | string | client | The memory text; also the text that is embedded |
-| Scope | `scope` | string | client | `run:tier:repo` identifier, e.g. `eval-2026-05:project:selfhosted-cluster` |
+| Scope | `scope` | string | client | `run:tier:repo` identifier, e.g. `eval-2026-05:project:selfhosted-cluster`, or one of the three user-tier scopes. See [The user tier](#the-user-tier) |
 | Repo | `repo` | string | client | Repository name or URL (optional context) |
 | Workspace | `workspace` | string | client | Workspace identifier (optional context) |
 | Worktree path | `worktree_path` | string | client | Path to the git worktree (optional context) |
@@ -206,6 +206,28 @@ Toggle visibility with `set_visibility` or `update_memory`'s `shared` argument.
 Sharing grants **read only** — another actor can never write a record they do not
 own, even when it is shared.
 
+A record in the user tier is never shared: the server rejects `shared=true` on
+it with `field=shared hint=not_applicable`. A rule's visibility follows its
+tier. A `rule:repo:*` or `rule:project:*` rule is `shared`, and a `rule:user`
+rule is private. No call can change a rule's visibility.
+
+### The user tier
+
+The user tier holds one owner's own records that apply in every repository. It
+has exactly three scopes, with no tail:
+
+| Scope | Holds |
+|-------|-------|
+| `user` | Preferences, conventions and other memories |
+| `rule:user` | Rules (`store_rule`) |
+| `discovery:user` | Discoveries (`store_discovery`) |
+
+A user-tier record is owner-only. Another caller never reads it, by search, by
+list or by id, and never sees its scope in `searched_scopes`. This holds also
+for a record that its owner stored `shared` before the tier existed. A write
+fails with `field=scope hint=format` when its scope starts with one of the
+three and has a tail, such as `user:dotfiles`. Group user-tier records with tags instead.
+
 ### Summary fields
 
 Summaries help agents work with stored memories efficiently. Recall (via
@@ -290,7 +312,8 @@ profile updates (e.g. `email` changes when the user renames their account; `sub`
 never changes).
 
 When authentication is disabled (no `--oidc-issuer`), both `actor` and `owner`
-are empty strings, and all callers share one anonymous bucket.
+are empty strings, and all callers share one anonymous bucket. The user tier
+then belongs to that bucket too.
 
 Pre-isolation records — those written before per-actor ownership was added —
 carry no `owner` key (distinct from an empty-string `owner`). They are invisible

@@ -13,7 +13,7 @@
   // (inline code, ellipsized), state chips (first +N), tags (first two +N),
   // scope, age, score (always) and rel (only when the reranker ran).
   // D-11: a route-supplied `trailing` snippet REPLACES score+rel entirely
-  // (one `.trail` cell in their place) — used by /rules' shared chip and
+  // (one `.trail` cell in their place) — used by /rules' visibility chip and
   // /scheduled's window phrase, neither of which has a ranking score.
   let {
     memory,

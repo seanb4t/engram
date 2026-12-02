@@ -3,8 +3,8 @@
 // supersedeArgChecks -> resolveAndAuthorizeSupersedeTargets ->
 // validateSupersedeTargetState): field checks first, then targets, one
 // class per response -- NotFound `not found: <inputs>`, FailedPrecondition
-// `rules are always shared: <inputs> — delete the rule instead of
-// superseding it`, FailedPrecondition `target is already superseded:
+// `rules cannot be superseded: <inputs> — delete the rule instead`,
+// FailedPrecondition `target is already superseded:
 // <inputs>`. Inputs are the caller's own strings (id or short_id),
 // comma-separated.
 import { ConnectError, Code } from '@connectrpc/connect';
@@ -29,7 +29,7 @@ export const TARGET_ISSUE_COPY = {
 export const NOT_FOUND_NOTE =
   'Not found, not owned and ambiguous short id are one rejection by design. Nothing was changed.';
 
-const RULE_RE = /^rules are always shared: (.+) — delete the rule instead of superseding it$/;
+const RULE_RE = /^rules cannot be superseded: (.+) — delete the rule instead$/;
 const ALREADY_SUPERSEDED_RE = /^target is already superseded: (.+)$/;
 const NOT_FOUND_RE = /^not found: (.+)$/;
 

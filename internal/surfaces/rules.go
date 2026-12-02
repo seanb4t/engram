@@ -115,6 +115,13 @@ const RuleScheduleWindowAtLeastOne = "schedule-window-at-least-one-bound"
 // scheduled. Selected by hint code (HintNotApplicable).
 const RuleDiscoveryNotSchedulable = "discovery-not-schedulable"
 
+// RuleUserTierNotShareable is the ID of the rule rejecting shared=true on a
+// memory or discovery in the user tier (scope user or discovery:user): a
+// user-tier record is reachable by its owner alone and never becomes shared.
+// Selected by hint code (HintNotApplicable). A rule keeps its own
+// rule-immutability rejection, which runs first.
+const RuleUserTierNotShareable = "user-tier-not-shareable"
+
 // RuleWindowOrdering is the ID of the rule requiring not_before to be
 // strictly before not_after when both are set on schedule_memory. Selected by
 // both D-02 markers (field arity AND HintOrdering). Distinct from the
@@ -264,6 +271,13 @@ var rules = []ConditionalRule{
 		SurfaceFields: []string{"category", "not_before", "not_after"},
 		Hint:          "not_applicable",
 		declared:      true,
+	},
+	{
+		ID:       RuleUserTierNotShareable,
+		Sentence: "a user-tier record stays private",
+		Fields:   []string{"shared"},
+		Hint:     "not_applicable",
+		declared: true,
 	},
 	{
 		ID:       RuleWindowOrdering,

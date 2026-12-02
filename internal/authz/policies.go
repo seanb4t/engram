@@ -16,7 +16,7 @@ import (
 	"github.com/cedar-policy/cedar-go"
 )
 
-// all four default policies are compiled directly into the binary — this
+// all five default policies are compiled directly into the binary — this
 // phase ships embedded defaults only, no ENGRAM_AUTHZ_POLICY_DIR, no
 // hot-reload, no config surface (D-09).
 //
@@ -31,9 +31,10 @@ var policyFiles = map[string]cedar.PolicyID{
 	"policies/shared_read.cedar":         "shared-read",
 	"policies/tenant_isolate.cedar":      "tenant-isolate",
 	"policies/defense_empty_owner.cedar": "defense-empty-owner",
+	"policies/user_tier_private.cedar":   "user-tier-private",
 }
 
-// loadDefault parses the embedded four-policy corpus into one PolicySet with
+// loadDefault parses the embedded five-policy corpus into one PolicySet with
 // named policy IDs.
 func loadDefault() (*cedar.PolicySet, error) {
 	ps := cedar.NewPolicySet()

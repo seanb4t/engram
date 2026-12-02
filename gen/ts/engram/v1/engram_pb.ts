@@ -1070,8 +1070,9 @@ export const StoreDiscoveryResponseSchema: GenMessage<StoreDiscoveryResponse> = 
 /**
  * StoreRuleRequest stores a normative, user-blessed rule — the store_rule
  * MCP tool's field set, carried onto Connect (change cli-parity) so the
- * engram store-rule CLI verb reaches the same core. The rule is always
- * shared and its actor/owner are server-set. No buf.validate rule is
+ * engram store-rule CLI verb reaches the same core. The server sets the
+ * rule's visibility from its tier (shared for rule:repo and rule:project,
+ * private for rule:user) and its actor/owner. No buf.validate rule is
  * attached: the single shared server-side core validates (rule scope
  * prefix, required single-line summary within 256 bytes, content within
  * 8 KiB), so both lanes return the byte-identical field=/hint= rejection
@@ -1086,7 +1087,7 @@ export type StoreRuleRequest = Message<"engram.v1.StoreRuleRequest"> & {
   content: string;
 
   /**
-   * rule:repo:<repo> or rule:project:<project>
+   * rule:repo:<repo>, rule:project:<project> or rule:user
    *
    * @generated from field: string scope = 2;
    */
@@ -1171,6 +1172,10 @@ export type UpdateMemoryRequest = Message<"engram.v1.UpdateMemoryRequest"> & {
   content: string;
 
   /**
+   * engram:rule:start user-tier-not-shareable
+   * a user-tier record stays private
+   * engram:rule:end user-tier-not-shareable
+   *
    * @generated from field: bool shared = 3;
    */
   shared: boolean;

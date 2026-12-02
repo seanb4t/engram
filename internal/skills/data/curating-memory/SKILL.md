@@ -49,8 +49,10 @@ keys, timestamps, one-off tool output, or anything trivially re-derivable.
 ## Rules (user-blessed ground truth)
 
 A **rule** is normative ground truth for the repo/project — a MUST-follow
-constraint, always shared, stored via `store_rule` in a `rule:repo:*` /
-`rule:project:*` scope. Store a rule **only on explicit user instruction** —
+constraint, stored via `store_rule` in a `rule:repo:*` / `rule:project:*`
+scope, or in `rule:user` when it holds in every repository of its owner (see
+User tier, below). A repository or project rule is shared. A `rule:user` rule
+is private. Store a rule **only on explicit user instruction** —
 never promote one unilaterally. A rule's `summary` is a single line (the
 session-start index entry). This complements — it does not replace — the
 decision / preference / convention / gotcha routing above; a rule is the
@@ -188,10 +190,10 @@ applies depends on what actually changed:
 
 | Situation | Tool | Why |
 |-----------|------|-----|
-| Same constraint, better wording — a clearer index line, an added caveat, a tag fix | `update_memory` | in-place refinement; the `short_id` and index entry survive. The only two guards that apply to a rule: the summary must stay a valid single-line index entry, and `shared: false` is rejected. |
+| Same constraint, better wording — a clearer index line, an added caveat, a tag fix | `update_memory` | in-place refinement; the `short_id` and index entry survive. The only two guards that apply to a rule: the summary must stay a valid single-line index entry, and a `shared` value that differs from the rule's tier is rejected. |
 | A full rewrite of the rule text against the same constraint | `store_rule` with `id` set to the existing UUID or `short_id` | an ownership-checked in-place replace that carries the existing `short_id` forward, so anything citing that handle still resolves |
 | The constraint is wrong, reversed, or rotted — the rule should stop existing | propose `delete_memory`, then `store_rule` fresh if a corrected rule should stand in its place | rules cannot be superseded, so there is no correcting-record path; this is the only delete-then-re-store case |
-| Make a rule private | none — `set_visibility` and `update_memory` with `shared: false` both reject it | rules are always shared; delete instead |
+| Change a rule's visibility | none — `set_visibility` rejects it, and so does `update_memory` with a `shared` value that differs from the tier | a rule's visibility follows its tier; to move a rule into the user tier, see User tier, below |
 
 **Deleting a rule is user-blessed, symmetrically with creating one (D-10).**
 Nothing in the server stops you — `delete_memory` has no rule guard, unlike
@@ -259,6 +261,48 @@ The sweep proposes, it never promotes: a sweep of twenty candidates is twenty
 proposals and twenty user answers, not one approval applied twenty times. If
 that is too many, stop and ask the user how they want to narrow it — do not
 batch the consent.
+
+## User tier
+
+The user tier sits above the repository spine. It holds what applies in every
+repository of one owner. It has three scopes, each with no tail:
+
+| Scope | Holds | Example |
+|-------|-------|---------|
+| `user` | a preference, convention or gotcha that holds everywhere | "answer in short sentences" |
+| `rule:user` | a MUST-follow rule that holds everywhere | a commit-pathspec rule |
+| `discovery:user` | a discovery about a public source | a fact about a public library |
+
+A write to `user:<x>`, `rule:user:<x>` or `discovery:user:<x>` fails with
+`field=scope hint=format`: use tags to group records inside one scope. A
+user-tier record is reachable by its owner alone, in every repository, and it
+never becomes shared: <!-- engram:rule:start user-tier-not-shareable -->a user-tier record stays private<!-- engram:rule:end user-tier-not-shareable -->.
+`shared: true` on it fails with `field=shared hint=not_applicable`.
+
+Store in the user tier only what holds outside this repository. When a fact
+depends on one codebase, keep it on the spine. A source that only this
+repository can read stays in this repository's discovery scope.
+
+**Recall.** The session primer lists the `rule:user` rules and a user-wide
+group of recent `user` records. A scoped `search_memory` reads one scope, so
+it does not also search `user`. To reach the user tier, call `search_memory`
+or `list_memory` with `scope: user`, or use `cross_spine: true`.
+
+**Moving a duplicate rule into the user tier.** When you see the same rule
+text in more than one repository, you can propose one move to the user:
+
+1. Name the rule, the repositories that hold a copy, and each copy's
+   `short_id`.
+2. Propose the move for that one rule. Do not propose a batch.
+3. If the user agrees in the conversation, store the rule in `rule:user` with
+   `store_rule`.
+4. Then archive each repository copy with `archive_memory`. That tool asks
+   for consent again.
+
+Never start a move on your own judgement. No tool, CLI verb or migration moves
+records between tiers. If a move was wrong, restore each copy with
+`restore_memory` and delete the user-tier copy with `delete_memory`, with the
+user's consent.
 
 ## Tagging
 

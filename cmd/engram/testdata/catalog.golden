@@ -873,7 +873,7 @@
           "name": "scope",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "rule scope (rule:repo:\u003crepo\u003e or rule:project:\u003cproject\u003e); repeatable; omit to read every rule scope you can read in one call"
+          "usage": "rule scope (rule:repo:\u003crepo\u003e, rule:project:\u003cproject\u003e or rule:user); repeatable; omit to read every rule scope you can read in one call"
         },
         {
           "name": "server",
@@ -1413,7 +1413,7 @@
           "name": "shared",
           "type": "bool",
           "default": "false",
-          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private"
+          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private"
         },
         {
           "name": "timeout",
@@ -1964,7 +1964,7 @@
     },
     {
       "name": "store-rule",
-      "summary": "Store a user-blessed rule (always shared) in a rule scope",
+      "summary": "Store a user-blessed rule in a rule scope (shared, or private in rule:user)",
       "flags": [
         {
           "name": "content",
@@ -1994,7 +1994,7 @@
           "name": "scope",
           "type": "string",
           "default": "",
-          "usage": "rule scope: rule:repo:\u003crepo\u003e or rule:project:\u003cproject\u003e (required)"
+          "usage": "rule scope: rule:repo:\u003crepo\u003e, rule:project:\u003cproject\u003e or rule:user (required)"
         },
         {
           "name": "server",
@@ -2348,7 +2348,7 @@
           "name": "private",
           "type": "bool",
           "default": "false",
-          "usage": "make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared"
+          "usage": "make the record private again; rejected for a repository or project rule, whose visibility follows its tier; mutually exclusive with --shared"
         },
         {
           "name": "server",
@@ -2360,7 +2360,7 @@
           "name": "shared",
           "type": "bool",
           "default": "false",
-          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private"
+          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private"
         },
         {
           "name": "summary",
