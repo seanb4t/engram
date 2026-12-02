@@ -415,6 +415,31 @@ with no structural class selected) additionally requires:
 <!-- engram:rule:start purge-filter-requires-scope -->the free-form filter path requires an explicit --scope or --all-scopes: category or tags always engage it, and older-than engages it when no class is selected<!-- engram:rule:end purge-filter-requires-scope -->.
 `discovery` and `rule` category records are never purge-eligible under any class or filter.
 
+## Due records (reminders and handoffs)
+
+A windowed record is due for its owner when its window says so: `revealed`
+(its `not_before` passed), `expiring` (its `not_after` is inside the expiry
+lead) or `expired` (its `not_after` passed). Due is not a recall state. It
+hides nothing, and only the owner sees it. `engram prime` prints one due line
+when the caller has due records in other scopes.
+
+- Read `list_due` when the user asks what is due, or when the primer shows a
+  due line and the user wants to see it. Do not read it at every session
+  start.
+- Call `mark_due` with `acknowledge` or `snooze` only on the user's word.
+  For snooze,
+  <!-- engram:rule:start mark-due-snooze-requires-until -->until is required when action is snooze<!-- engram:rule:end mark-due-snooze-requires-until -->,
+  and it must be after now and before `not_after`. For the other actions,
+  <!-- engram:rule:start mark-due-until-only-for-snooze -->until applies only when action is snooze<!-- engram:rule:end mark-due-until-only-for-snooze -->.
+- Mark a handoff `done` after the next session picks it up.
+- Never delete, archive or supersede a record only because it is due. Due
+  says that the time came, not that the fact is wrong.
+
+`mark_due` changes only the due keys and, for snooze, `not_before`. It never
+changes content, tags, scope or visibility. From the shell, `engram due`
+lists the due records, and `engram due ack`, `engram due snooze --for 2h` and
+`engram due done` take ids.
+
 ## Supersession (correcting without losing history)
 
 `supersede_memory` is the correction verb. It takes the full `store_memory` field
@@ -585,7 +610,7 @@ All tools are on the `engram` server: `mcp__engram__store_memory`,
 `…__schedule_memory`, `…__search_memory`, `…__supersede_memory`,
 `…__update_memory`, `…__delete_memory`, `…__list_memory`, `…__list_scheduled`,
 `…__get_memory`, `…__archive_memory`, `…__restore_memory`,
-`…__related_memories`, `…__list_tags`. If a
+`…__related_memories`, `…__list_tags`, `…__list_due`, `…__mark_due`. If a
 call returns 401/403 the server is not authenticated —
 tell the user to authenticate via `/mcp` (engram → Authenticate), and
 restate the durable fact so they can re-store it after authenticating; never
@@ -594,6 +619,6 @@ drop it silently.
 Every tool above except `delete_all` also has a CLI verb over Connect for a
 shell without an MCP session (`engram search`, `list`, `get`, `store`,
 `related`, `tags`, `rules`, `scheduled`, `schedule`, `supersede`, `archive`,
-`restore`, `set-visibility`, `update`, `delete`; `update` and `delete`
+`restore`, `set-visibility`, `update`, `delete`, `due`; `update` and `delete`
 preview by default and write under `--apply`). `delete_all` has no CLI verb
 by design.

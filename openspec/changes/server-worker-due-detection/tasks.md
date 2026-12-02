@@ -45,7 +45,7 @@
 
 ## 6. Guidance
 
-- [ ] 6.1 Add a section on due records to the `curating-memory` skill. Read `list_due` on request. Acknowledge or snooze only on the user's word. Mark a handoff done after the next session picks it up. Never delete a record only because it is due. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
+- [x] 6.1 Add a section on due records to the `curating-memory` skill. Read `list_due` on request. Acknowledge or snooze only on the user's word. Mark a handoff done after the next session picks it up. Never delete a record only because it is due. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
 - [ ] 6.2 Add the due read, `mark_due`, the worker role, the flag `worker.due` and the job limit to the CLAUDE.md memory contract, in one paragraph. Verify with `task lint:markdown`. Covers: none
 
 ## 7. Integration
