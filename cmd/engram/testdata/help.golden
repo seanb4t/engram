@@ -1017,7 +1017,7 @@ Flags:
   -h, --help[=true|false]       help for update
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
       --output string           output format: "json" or "text" (default: detect from stdout)
-      --private[=true|false]    make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
+      --private[=true|false]    make the record private again; rejected for a repository or project rule, whose visibility follows its tier; mutually exclusive with --shared
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
       --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private
       --summary string          replace the client-authored summary

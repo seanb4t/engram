@@ -153,7 +153,7 @@ func init() {
 	updateCmd.Flags().StringSliceVar(&updateTags, "tags", nil, `replace the tag set (re-embeds); --tags "" clears it; omit to preserve it`)
 	userTier, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
 	updateCmd.Flags().BoolVar(&updateShared, "shared", false, "make the record readable by every authenticated caller; mutually exclusive with --private; "+userTier.Sentence)
-	updateCmd.Flags().BoolVar(&updatePrivate, "private", false, "make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared")
+	updateCmd.Flags().BoolVar(&updatePrivate, "private", false, "make the record private again; rejected for a repository or project rule, whose visibility follows its tier; mutually exclusive with --shared")
 	updateCmd.MarkFlagsMutuallyExclusive("shared", "private")
 	registerDestructive(updateCmd, &updateApply, updatePreview, updateApplyRun)
 	rootCmd.AddCommand(updateCmd)
