@@ -113,8 +113,9 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 	// Optional (singular) like every other non-repeated field here.
 	// Phase 4 (D-05): relevance (field 31) is a further additive field —
 	// the Jev reranker's per-hit P(relevant); field count bumped from 30 to
-	// 31 accordingly.
-	assertFields(t, fd, "Memory", 31, map[protoreflect.FieldNumber]fieldSpec{
+	// 31 accordingly. server-worker-due-detection: the due marks (fields
+	// 32-36) are additive, so the count is 36.
+	assertFields(t, fd, "Memory", 36, map[protoreflect.FieldNumber]fieldSpec{
 		1:  {name: "id", kind: protoreflect.StringKind},
 		14: {name: "created_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
 		17: {name: "score", kind: protoreflect.FloatKind},
@@ -132,6 +133,11 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 		29: {name: "summary_model", kind: protoreflect.StringKind},
 		30: {name: "summary_egress_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
 		31: {name: "relevance", kind: protoreflect.DoubleKind},
+		32: {name: "due_noticed_kind", kind: protoreflect.StringKind},
+		33: {name: "due_noticed_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
+		34: {name: "due_ack_kind", kind: protoreflect.StringKind},
+		35: {name: "due_ack_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
+		36: {name: "due_done_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
 	})
 	assertFields(t, fd, "ScopeCount", 2, map[protoreflect.FieldNumber]fieldSpec{
 		1: {name: "scope", kind: protoreflect.StringKind},
