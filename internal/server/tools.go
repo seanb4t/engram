@@ -137,6 +137,9 @@ type deps struct {
 	// fetch is the fetch_source feature (fetch.go). nil unless
 	// ENGRAM_FETCH_PROVIDER is set; fetchEnabled decides whether it is on.
 	fetch *fetcher
+	// dueLead is ENGRAM_DUE_EXPIRY_LEAD, the lead of the expiring due kind.
+	// Zero resolves to the registry default (expiryLead).
+	dueLead time.Duration
 	// receipts signs the fetch receipts (fetchreceipt.go). Set by
 	// WithConsentCookieKey; otherwise ensureReceiptSigner creates one with a
 	// per-process key.
@@ -489,6 +492,14 @@ func buildDepsFromEnv(ctx context.Context, sqm *telemetry.SummaryQueueMetrics, u
 	if fetcher != nil {
 		slog.Info("fetch_source enabled", "provider", cfg.Fetch.Provider)
 	}
+	// An empty ENGRAM_DUE_EXPIRY_LEAD keeps the default; a bad value stops
+	// the server, as config validation does.
+	var lead time.Duration
+	if cfg.Due.ExpiryLead != "" {
+		if lead, err = cfg.DueExpiryLead(); err != nil {
+			return nil, err
+		}
+	}
 	uAudit := understandingAudit(cfg)
 	if uAudit {
 		logUnderstandingAuditEnabled(udec != nil)
@@ -509,6 +520,7 @@ func buildDepsFromEnv(ctx context.Context, sqm *telemetry.SummaryQueueMetrics, u
 		understandDec:    udec,
 		understandAudit:  uAudit,
 		fetch:            fetcher,
+		dueLead:          lead,
 	}, nil
 }
 
@@ -1040,15 +1052,8 @@ func parseWindow(a scheduleArgs, now time.Time) (nb, na *time.Time, err error) {
 		if perr != nil {
 			return nil, nil, argErrf(classMalformed, HintFormat, "not_after", "not_after must be RFC3339")
 		}
-		if !t.After(now) {
-			// D-02's ONE explicit exclusion from the conditional-rule registry:
-			// single-field and clock-dependent (compares against time.Now(),
-			// not a second caller-supplied field), so it is a wall-clock state
-			// constraint rather than an interface-legible one. Do NOT declare a
-			// rule for this site and do NOT convert it — this is the deliberate,
-			// documented carve-out internal/server/conditionalsweep_test.go
-			// pins by name (conformanceExcludedSites).
-			return nil, nil, argErrf(classOutOfRange, HintOrdering, "not_after", "not_after must be in the future")
+		if err := rejectNotFuture("not_after", t, now); err != nil {
+			return nil, nil, err
 		}
 		na = &t
 	}
@@ -1057,6 +1062,21 @@ func parseWindow(a scheduleArgs, now time.Time) (nb, na *time.Time, err error) {
 		return nil, nil, conditionalErrf(classPrecondition, rule)
 	}
 	return nb, na, nil
+}
+
+// rejectNotFuture rejects a time at or before now. It is D-02's ONE explicit
+// exclusion from the conditional-rule registry: single-field and
+// clock-dependent (it compares against the clock, not a second
+// caller-supplied field), so it is a wall-clock state constraint rather
+// than an interface-legible one. schedule_memory's not_after and
+// mark_due's until share it. Do NOT declare a rule for this site and do
+// NOT convert it: internal/server/conditionalsweep_test.go pins it by name
+// (conformanceExcludedSites).
+func rejectNotFuture(field string, t, now time.Time) error {
+	if !t.After(now) {
+		return argErrf(classOutOfRange, HintOrdering, field, "%s must be in the future", field)
+	}
+	return nil
 }
 
 // supersedeArgs embeds storeArgs (mirroring scheduleArgs's embedding shape,
@@ -3206,6 +3226,32 @@ func registerTools(s *mcp.Server, d *deps) error {
 			cov := d.searchedScopes(ctx, c, a.CrossSpine)
 			result := recallResultMap(map[string]any{"memories": res.Memories, "next_cursor": res.NextCursor}, a.CrossSpine, cov)
 			return nil, result, nil
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "list_due", Description: "List your own windowed memories that are due now, newest first: revealed (not_before passed), expiring (not_after is within the expiry lead) or expired (not_after passed). Each result carries due_kind, due_at, acknowledged and, once the server noticed the current kind, noticed_at. Due is not a recall state: it hides nothing from search_memory or list_memory. A shared record of another caller is never due for you. Omit `scope` to read every scope. `kind` keeps one kind, `tags` keeps records that carry every tag, and `include_acknowledged` also returns records you acknowledged in their current kind. `cursor` pages through results using the returned next_cursor (empty means the last page).", Annotations: annotationsFor("list_due")},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a listDueArgs) (*mcp.CallToolResult, any, error) {
+			c, err := callerFromContext(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			res, err := d.listDue(ctx, c, a)
+			if err != nil {
+				return nil, nil, err
+			}
+			return nil, map[string]any{"records": res.Records, "next_cursor": res.NextCursor}, nil
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "mark_due", Description: "Act on your own due memories by id. action=acknowledge hides a due record from list_due until its kind changes. action=snooze sets not_before to `until` (RFC3339, after now and before not_after), so recall hides the record until then and it is due again at that time; until is required when action is snooze. action=done ends the due state for good and has no undo, so call it only on the user's word; recall and get_memory treat the record as before. until applies only when action is snooze. Content, tags, scope and visibility never change. `ids` takes 1 to 1000 ids (full UUID or short_id). The result has one outcome per id, in order: acknowledged | already_acknowledged | snoozed | done | already_done | not_due | after_expiry | not_found. A record you do not own reads identically to one that does not exist.", Annotations: annotationsFor("mark_due")},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a markDueArgs) (*mcp.CallToolResult, any, error) {
+			c, err := callerFromContext(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			rs, err := d.markDue(ctx, c, a)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(archiveSummaryText(rs)), map[string]any{"results": rs}, nil
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "get_memory", Description: "Fetch one memory by id. Unlike search_memory/list_memory, fetch-by-id is NOT recall-gated: it returns every state recall hides — scheduled (not-yet-active), expired, superseded, and archived records too. The id may be the full UUID or the short_id.", Annotations: annotationsFor("get_memory")},

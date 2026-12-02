@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"time"
 
 	"github.com/seanb4t/engram/internal/store"
 )
@@ -37,6 +38,11 @@ type memStore interface {
 	List(ctx context.Context, scope string, subj store.Subject, opts store.ListOptions) (items []store.Memory, total uint64, nextCursor string, err error)
 	ListScheduled(ctx context.Context, scope string, subj store.Subject, state store.ScheduledState, opts store.ListOptions) (items []store.Memory, nextCursor string, err error)
 	ListScopes(ctx context.Context, subj store.Subject) ([]store.ScopeCount, bool, error)
+	// ListDue and MarkDue are the due read and the owner verbs
+	// (server-worker-due-detection): owner-only, and MarkDue goes through
+	// the owner write gate under the record lock.
+	ListDue(ctx context.Context, scope string, subj store.Subject, lead time.Duration, opts store.DueListOptions) ([]store.DueItem, string, error)
+	MarkDue(ctx context.Context, id string, subj store.Subject, action store.DueAction, until time.Time, lead time.Duration) (store.DueOutcome, error)
 	// ListTags is the scope tag-count read (milestone 2026-09-25.01 Phase 3,
 	// RPC-04): the shared core both the Connect ListTags RPC and the
 	// list_tags MCP tool call. No post-filter above this call — the Subject

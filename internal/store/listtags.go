@@ -42,9 +42,7 @@ const listTagsDefaultLimit = 100
 // relaxation knobs by design (D-11, D-13).
 func (s *Store) recallVisibleFilter(ctx context.Context, scope string, subj Subject) *qdrant.Filter {
 	f := s.ownerScopeFilter(ctx, scope, subj)
-	f.Must = append(f.Must, activeWindowConditions(s.now())...)
-	f.Must = append(f.Must, qdrant.NewIsEmpty("superseded_by"))
-	f.Must = append(f.Must, qdrant.NewIsEmpty("archived_at"))
+	f.Must = append(f.Must, recallGateConditions(s.now())...)
 	return f
 }
 

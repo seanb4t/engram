@@ -35,6 +35,11 @@ documents every field, its serialized JSON name, allowed values, and who sets it
 | Supersedes | `supersedes` | string[] (optional) | server | Set on a *correcting* record: the id(s) of the memory or memories it replaced — see [Supersession](#supersession) |
 | Superseded by | `superseded_by` | string (optional) | server | Set on a *corrected* record: the id of the memory that replaced it; its presence soft-hides the record from recall |
 | Archived at | `archived_at` | string (RFC3339) | **server** | Set via `engram spine-review archive`; its presence soft-hides the record from recall but never from `get_memory` — see [Archiving](#archiving) |
+| Due noticed kind | `due_noticed_kind` | string (optional) | **server** | The due kind that the due job of `engram worker` last noticed: `revealed`, `expiring` or `expired`. See [Due records](#due-records) |
+| Due noticed at | `due_noticed_at` | string (RFC3339, optional) | **server** | When the due job noticed `due_noticed_kind` |
+| Due acknowledged kind | `due_ack_kind` | string (optional) | **server** | The due kind that the owner acknowledged with `mark_due` |
+| Due acknowledged at | `due_ack_at` | string (RFC3339, optional) | **server** | When the owner acknowledged it |
+| Due done at | `due_done_at` | string (RFC3339, optional) | **server** | When the owner marked the record done with `mark_due`. The due read never holds the record again |
 | Access count | `access_count` | integer | **server** | Monotonic count of strong-signal touches (`get_memory` fetch + `update_memory`); never incremented by search/list result-set membership. Never read by the reranker or any recall filter |
 | Last accessed at | `last_accessed_at` | string (RFC3339, optional) | **server** | Timestamp of the most recent strong-signal touch; absent when the record has never been accessed |
 | Schema version | `schema_version` | integer | **server** | Schema-version discriminator; a record predating the key reads as `0` by absence, no backfill required; never participates in a recall or authorization filter — see [Schema version](#schema-version) |
@@ -130,6 +135,20 @@ order in which state words are emitted, on every surface that renders them, is
 `archived, superseded, expired, scheduled` — descending by finality. See
 [`get_memory`](/reference/tools/#get_memory) for where a caller reads these
 words back.
+
+### Due records
+
+A record with a validity window is due for its owner in at most one kind at a time. The server computes the kind when it reads, from the window, the clock and `ENGRAM_DUE_EXPIRY_LEAD`:
+
+| Kind | When |
+|---|---|
+| `expired` | `not_after` is at or before now |
+| `expiring` | `not_after` is after now and at or before now plus the lead, and `not_before` is absent or at or before now |
+| `revealed` | `not_before` is at or before now, and no other kind applies |
+
+Due is not a derived state. It hides nothing from `search_memory` or `list_memory`, and the four state words do not include it. Only the owner sees the due state of a record, through `list_due`. A `shared` record is never due for another caller.
+
+The five `due_*` keys are server-set. The due job of `engram worker` writes only `due_noticed_kind` and `due_noticed_at`. `mark_due` writes the other three, and its snooze action moves `not_before` and clears the four mark keys. The marks hold a kind, so an acknowledgement holds only while the record stays in that kind. Each key reads as unset by absence, so no migration step adds them, and `schema_version` does not change. `due_noticed_kind` and `due_ack_kind` are keyword indexes, and `due_done_at` is an integer index. Only the owner of a record sees its five `due_*` keys. Another reader of a `shared` record gets the record without them.
 
 ### Schema version
 

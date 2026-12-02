@@ -580,6 +580,26 @@ func scheduleOver(in fixtureInput, mut func(*engramv1.ScheduleMemoryRequest)) er
 }
 
 var surfaceBreaks = map[string]surfaceBreak{
+	surfaces.RuleMarkDueSnoozeRequiresUntil: {
+		tool: "mark_due",
+		args: func(fixtureInput) map[string]any {
+			return map[string]any{"ids": []any{"0000000000"}, "action": "snooze"}
+		},
+		connect: func(l *lanes, _ fixtureInput) error {
+			return callWrite(context.Background(), l.wire.MarkDue, &engramv1.MarkDueRequest{Ids: []string{"0000000000"}, Action: "snooze"}, wireActor)
+		},
+	},
+	surfaces.RuleMarkDueUntilOnlyForSnooze: {
+		tool: "mark_due",
+		args: func(in fixtureInput) map[string]any {
+			at := in.l.now.Add(time.Hour)
+			return map[string]any{"ids": []any{"0000000000"}, "action": "done", "until": rfc(&at)}
+		},
+		connect: func(l *lanes, in fixtureInput) error {
+			req := &engramv1.MarkDueRequest{Ids: []string{"0000000000"}, Action: "done", Until: in.l.now.Add(time.Hour).Format(time.RFC3339)}
+			return callWrite(context.Background(), l.wire.MarkDue, req, wireActor)
+		},
+	},
 	surfaces.RuleScopeRequiredUnlessCrossSpine: {
 		tool: "list_memory",
 		args: func(fixtureInput) map[string]any { return map[string]any{} },

@@ -455,6 +455,7 @@ func (c *Config) Validate() error {
 
 	errs = append(errs, c.validateEgress()...)
 	errs = append(errs, c.validateFetch()...)
+	errs = append(errs, c.validateDue()...)
 
 	// These three run unconditionally (not gated by Summarize.Model), since the
 	// fields carry safe defaults and the runtime "both model set AND on_write

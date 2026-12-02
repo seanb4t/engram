@@ -162,6 +162,60 @@ read-only root filesystem.
 | `memory.summarize.cronjob.backoffLimit` | `2` | Retries of a failed sweep within one scheduled run. A sweep that reaches `timeout` leaves no time for a retry |
 | `memory.summarize.cronjob.resources` | requests `25m`/`64Mi`, limits `200m`/`128Mi` | Resources of the sweep container |
 
+### The worker
+
+`engram worker` runs background jobs in a process apart from the server. The only job is `due`.
+It finds the records that became due and stamps each one with the due kind and the time that it
+noticed it. A due record is a scheduled record whose reveal time passed, or whose expiry is near
+or passed. `engram serve` runs no job.
+
+A job writes only its own two keys, `due_noticed_kind` and `due_noticed_at`. It never changes
+the content, summary, tags or window of a record. It never creates, supersedes, archives,
+restores or deletes a record. This limit is code, so no setting and no flag can change it.
+
+`memory.worker.enabled: true` adds the Deployment `memory-mcp-worker`. It has one replica and the
+`Recreate` strategy, so a rollout never runs two workers at once. It runs `/engram worker` with
+the image, the environment and the CA bundle of the server. Its liveness probe calls `/livez`
+and its readiness probe calls `/readyz`, on port 8081. `/readyz` answers HTTP 200 while the last
+Qdrant health check passed. Every other route answers HTTP 404.
+
+| Helm value | Default | Description |
+|-----------|---------|-------------|
+| `memory.worker.enabled` | `false` | Renders the worker Deployment |
+| `memory.worker.jobs` | `[due]` | `ENGRAM_WORKER_JOBS`, the jobs that this worker runs |
+| `memory.worker.dueInterval` | empty (`1m`) | `ENGRAM_DUE_INTERVAL`, how often the due job runs, from `10s` to `1h` |
+| `memory.worker.resources` | requests `10m`/`32Mi`, limits `200m`/`128Mi` | Resources of the worker container |
+| `memory.dueExpiryLead` | empty (`24h`) | `ENGRAM_DUE_EXPIRY_LEAD`, how long before its expiry a record is due as expiring. Serve and the worker both read it |
+
+To turn the due job on, do two steps:
+
+1. Set `memory.worker.enabled: true`. The worker then names the job `due` in
+   `ENGRAM_WORKER_JOBS`.
+2. Turn the flag `worker.due` on. The flag is off by default. With the
+   default `config` provider, set it in `memory.flags`, for example
+   `{"worker.due":{"default":"on"}}`. With the `ofrep` provider, turn it on
+   in the flag service.
+
+The worker reads the flag at the start of each run. While the flag is off, a run makes no store
+call and counts in `engram.worker.job.runs` with the outcome `disabled`. The worker keeps running
+and answers its probes. To stop the job at once, turn the flag off. This is the kill switch. With
+the `config` provider, a changed `memory.flags` takes effect when the pod restarts. With the
+`ofrep` provider, a change on the flag service takes effect at the next run, with no restart.
+
+If you do not run Kubernetes, or you prefer a schedule of your own, use `engram worker --once`.
+It runs each enabled job one time, serves no route, and exits. It exits 0 when every run
+succeeds and 5 when it cannot reach the store. If the flag of a job is off, it logs one Info
+line that names the job and the flag, and runs nothing for that job. For example, a systemd timer
+or a crontab line can run it every minute:
+
+```sh
+ENGRAM_WORKER_JOBS=due ENGRAM_FLAGS='{"worker.due":{"default":"on"}}' engram worker --once
+```
+
+When the worker receives SIGTERM, it starts no new run and stops the run in progress at its next
+page. It waits up to 15 seconds for that run, then exits 0. If its health listener stops, the worker stops
+its jobs the same way and exits with an error, so that the supervisor starts it again.
+
 ### Startup and health probes
 
 The server opens its HTTP port before it contacts Qdrant. It then provisions

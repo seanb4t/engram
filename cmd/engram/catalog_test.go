@@ -860,3 +860,37 @@ func TestCatalogFetchRow(t *testing.T) {
 		t.Fatal("the catalog has no fetch entry")
 	})
 }
+
+func TestCatalogDueRows(t *testing.T) {
+	t.Run("Due done row", func(t *testing.T) {
+		for _, c := range decodeCatalog(t).Commands {
+			if c.Name != "due done" {
+				continue
+			}
+			b := c.BlastRadius
+			if b.ReadOnly || b.Destructive || !b.Idempotent || b.OpenWorld {
+				t.Fatalf("due done blast radius = %+v, want idempotent true, read_only, destructive and open_world false", b)
+			}
+			for _, f := range c.Flags {
+				if f.Name == "apply" {
+					t.Fatal("due done lists an apply flag: it never previews")
+				}
+			}
+			return
+		}
+		t.Fatal("the catalog has no due done entry")
+	})
+
+	t.Run("Due snooze row", func(t *testing.T) {
+		for _, c := range decodeCatalog(t).Commands {
+			if c.Name != "due snooze" {
+				continue
+			}
+			if b := c.BlastRadius; b.ReadOnly || b.Destructive || b.Idempotent || b.OpenWorld {
+				t.Fatalf("due snooze blast radius = %+v, want every flag false: --for moves the time again on a repeat", b)
+			}
+			return
+		}
+		t.Fatal("the catalog has no due snooze entry")
+	})
+}

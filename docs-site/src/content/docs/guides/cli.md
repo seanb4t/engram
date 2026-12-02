@@ -41,6 +41,7 @@ full UUID or a `short_id`.
 | `engram scheduled --scope <scope>` | `list_scheduled` | Your windowed records the recall gate is hiding; `--state scheduled \| expired \| all`, `--cross-spine`, `--cursor` |
 | `engram search-discovery --query <text> --scope discovery:...` | `search_discovery` | Semantic search over the discovery pool |
 | `engram fetch <url> --question <text>` | `fetch_source` | Answer a question from one https page on the operator allowlist. The call writes nothing. See [Fetch a page](#fetch-a-page) |
+| `engram due` | `list_due` | Your due records across every scope you own, newest first; `--scope`, `--kind revealed \| expiring \| expired`, `--tag`, `--include-acknowledged`, `--cursor`. See [Due records](#due-records) |
 
 **Writes that preserve or reverse**
 
@@ -53,6 +54,7 @@ full UUID or a `short_id`.
 | `engram set-visibility <id> --shared \| --private` | `set_visibility` | Share or unshare a record you own; rejected for a rule |
 | `engram store-discovery --content <text> --kind map \| fact --citation kind:ref --scope discovery:...` | `store_discovery` | Store a citation-backed discovery; `--id` replaces in place |
 | `engram store-rule --content <text> --scope rule:... --summary <line>` | `store_rule` | Store a user-blessed rule. A repository or project rule is shared, and a `rule:user` rule is private. `--id` replaces in place. Run it only when a person asks for it: nothing promotes a rule on its own |
+| `engram due ack <id>...` / `engram due snooze <id>... --until <rfc3339> \| --for <duration>` / `engram due done <id>...` | `mark_due` | Acknowledge, snooze or close your due records; one outcome per id, in order; a record you do not own reads `not_found`. See [Due records](#due-records) |
 
 **Destructive writes** — preview by default, write under `--apply` (see
 [Destructive commands](#destructive-commands))
@@ -102,6 +104,45 @@ code 2.
 
 The command writes no memory. To keep what you learned, store a discovery with
 `engram store-discovery` in a separate call.
+
+### Due records
+
+A due record is one of your own scheduled records whose window reached a
+boundary. It has one of three due kinds:
+
+| Kind | When |
+|------|------|
+| `revealed` | Its `not_before` time passed |
+| `expiring` | Its `not_after` time is within the expiry lead, `ENGRAM_DUE_EXPIRY_LEAD` (24 hours by default) |
+| `expired` | Its `not_after` time passed |
+
+Due is not a recall state. It hides nothing from `engram search` or
+`engram list`. A shared record of another user is never due for you.
+
+`engram due` lists your due records across every scope you own. Give `--scope`
+to read one scope. The text output has one row per record: `SHORT_ID`,
+`SCOPE`, `DUE_KIND`, `DUE_AT` and `SUMMARY`. When no record is due, the output
+is `no record is due`.
+
+```bash
+engram due --kind expiring
+```
+
+The three subcommands change the due marks of records that you own. None of
+them changes the content of a record, so none of them previews:
+
+- `engram due ack <id>...` hides each record from `engram due` until its due
+  kind changes. `--include-acknowledged` shows it again.
+- `engram due snooze <id>...` moves the `not_before` time of each record to a
+  later time. Give exactly one of `--until <rfc3339>` and `--for <duration>`.
+  If you give both or neither, the command exits 2 and sends no request.
+- `engram due done <id>...` marks each record done, so it is never due again.
+
+Each subcommand sends one request with the ids in your order, and writes one
+outcome for each id.
+
+The worker role of the server records when it first notices each due kind (see
+[the worker](/guides/deploy/#the-worker)). The list works without the worker.
 
 ## Shared flags
 
@@ -898,7 +939,7 @@ context. The Claude Code plugin's session-start hook runs it for you (see
 engram prime
 ```
 
-The primer has four parts, in this order:
+The primer has five parts, in this order:
 
 1. **The scope header.** `Memory spine scope: <scope>` and a line that names
    where the scope came from. In a linked git worktree it adds
@@ -917,7 +958,16 @@ The primer has four parts, in this order:
    that older records exist. An empty group is not shown. Archived,
    superseded, expired and not-yet-active records are never shown, and another
    user's record shows only when it is `shared`.
-4. **The catalog line.** It names `engram catalog`, the command that prints
+4. **The due line.** It counts your due records in scopes other than the
+   spine and the workspace scope, names up to three of those scopes and the
+   number of the rest, and names `engram due`. Acknowledged records do not
+   count. prime reads only your newest 1000 due records. When it reads a full
+   page, the line says "at least" before the count. When the full page holds
+   no record of another scope, the line says that the count is unknown. When
+   no such record is due, or the server is older than the due read, this part
+   is not shown. If the due read fails in another way, the line says that the
+   count is unknown and names the failure, and prime still succeeds.
+5. **The catalog line.** It names `engram catalog`, the command that prints
    [the machine-readable catalog](#the-self-describe-catalog).
 
 prime only reads. It never writes to the store, starts a login, prompts, or
@@ -992,6 +1042,7 @@ engram prime --output json | jq '.spine, .rule_scopes'
 | `rules` | The rules, in the record shape that `engram list` writes |
 | `memories.spine`, `memories.overlay`, `memories.user` | The digest records, in the same shape |
 | `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | `true` when the group holds 10 records, so older records exist. This is the JSON form of the full-group note. |
+| `due` | `{"count": ..., "scopes": [...], "at_least": ..., "error": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. `count` `0` with `at_least` `true` means that the count is unknown. `error` names the failure of the due read, and is absent when the read succeeded. |
 | `catalog_command` | `engram catalog` |
 
 ### Server, credential and exit codes

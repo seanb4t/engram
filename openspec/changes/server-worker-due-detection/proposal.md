@@ -14,10 +14,15 @@ This change comes from #1078.
 
 - A worker role of the same `engram` binary: `engram worker`. It runs background jobs on a fixed
   interval. It is one replica with idempotent jobs, no leader election and no new datastore. It
-  runs no job unless the operator enables the job. `engram serve` never runs a job.
+  runs a job only if `ENGRAM_WORKER_JOBS` names the job and the feature flag of the job is on.
+  `engram serve` never runs a job.
+- A feature flag `worker.due` in `internal/flags`. It is the rollout switch and the kill switch of
+  the due job. Its default is off. The worker reads it at the start of each run, so a remote flag
+  provider can stop the job without a restart.
 - One limit for every job, stated as a requirement: a job can set server-owned fields and can
   file proposals. A job never changes content, and it never supersedes, archives or deletes a
-  record.
+  record. The limit is a design invariant. It lives in code, and no setting and no flag can widen
+  it.
 - A due state for the owner's windowed records. Three events make a record due: its
   `not_before` passes, its `not_after` comes near, or its `not_after` passes. Handoffs are scheduled records
   tagged `handoff`, so an expiring handoff becomes due.
@@ -70,7 +75,10 @@ Out of scope:
 - Error hint codes: no new code. Rejections reuse `required`, `conditional_required`,
   `not_applicable`, `enum`, `format`, `ordering` and `out_of_range`.
 - `ENGRAM_` configuration keys (compatibility decision): new `ENGRAM_WORKER_JOBS`,
-  `ENGRAM_WORKER_LISTEN_ADDR`, `ENGRAM_DUE_INTERVAL` and `ENGRAM_DUE_EXPIRY_LEAD`.
+  `ENGRAM_WORKER_LISTEN_ADDR`, `ENGRAM_DUE_INTERVAL` and `ENGRAM_DUE_EXPIRY_LEAD`. They are wiring
+  and limits, so they stay in the configuration registry (design D16).
+- Feature flags (compatibility decision): one new flag, `worker.due`, with a row on docs-site
+  `reference/flags.md`. It is the first declared flag. It owns no design invariant (design D16).
 - Stored payload keys (compatibility decision): five new optional keys, `due_noticed_kind`,
   `due_noticed_at`, `due_ack_kind`, `due_ack_at` and `due_done_at`, plus three payload indexes.
   Each key reads as unset by absence, as `archived_at` does. No `internal/migrate` step, and
@@ -87,6 +95,7 @@ Out of scope:
 - CLAUDE.md memory contract: affected. It names the two tools and the worker limit.
 - Dependency (compatibility decision): `github.com/go-co-op/gocron/v2` for the job scheduler
   (design D2).
-- Sibling changes: this change needs no other change first. `discovery-source-revalidation`
+- Sibling changes: this change needs no other change first. It builds on the feature flags of
+  #1125, which are on `main`. `discovery-source-revalidation`
   (#1094) needs this change first. The change `mcp-events-memory-revealed` plans a shared
   `recallGateConditions` helper. Whichever change lands first extracts it (design D9).

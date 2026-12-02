@@ -83,6 +83,7 @@ var qdrantBackedPackages = []qdrantPackage{
 	{name: "internal/e2e", dir: "../e2e", allowUnqualified: false},
 	{name: "internal/retrievaleval", dir: "../retrievaleval", allowUnqualified: false},
 	{name: "internal/store/storetest", dir: "storetest", allowUnqualified: false},
+	{name: "internal/worker", dir: "../worker", allowUnqualified: false},
 }
 
 // storeConstructionFinding is one violation surfaced by scanConstructions:

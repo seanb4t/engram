@@ -112,15 +112,14 @@ func exactlyOneID(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// minPositionalArgs is cobra.MinimumNArgs(n) with the usage exit code, for
-// the client verbs that take one or more ids (archive, restore).
-func minPositionalArgs(n int) cobra.PositionalArgs {
-	return func(cmd *cobra.Command, args []string) error {
-		if len(args) < n {
-			return usageErrorf("%s requires at least %d id argument(s), got %d", cmd.CommandPath(), n, len(args))
-		}
-		return nil
+// atLeastOneID is cobra.MinimumNArgs(1) with the usage exit code, for the
+// client verbs that take one or more ids (archive, restore and the due
+// actions).
+func atLeastOneID(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return usageErrorf("%s requires at least one id argument, got 0", cmd.CommandPath())
 	}
+	return nil
 }
 
 // Execute runs the root command and exits non-zero on error, printing the error

@@ -228,6 +228,24 @@ memory:
     tokenSecret:
       name: "" # Secret holding ENGRAM_FLAGS_OFREP_TOKEN
       key: ""
+  # Due records. A due record is a scheduled record whose reveal time passed
+  # or whose expiry is near or passed. Serve and the worker both read the lead.
+  dueExpiryLead: "" # ENGRAM_DUE_EXPIRY_LEAD; how long before not_after a record is due as expiring, 1m to 720h; empty means the binary default of 24h
+  # engram worker runs background jobs in its own Deployment, with one replica
+  # and the Recreate strategy, so two workers never run at once. The due job
+  # also needs the flag worker.due on in memory.flags, for example
+  # {"worker.due":{"default":"on"}}. The flag is the kill switch of the job.
+  worker:
+    enabled: false # opt-in; renders the memory-mcp-worker Deployment
+    jobs: [due] # ENGRAM_WORKER_JOBS; the jobs this worker runs
+    dueInterval: "" # ENGRAM_DUE_INTERVAL; how often the due job runs, 10s to 1h; empty means the binary default of 1m
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
   qdrant:
     collection: "memory"
     # ENGRAM_QDRANT_QUANTIZATION: "int8" keeps an int8 copy of every vector

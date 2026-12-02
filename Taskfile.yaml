@@ -109,6 +109,10 @@ tasks:
     desc: Benchmark tag counting (exact Facet vs paged Scroll) at production scale (needs Docker or ENGRAM_QDRANT_TEST_ADDR)
     cmds:
       - ENGRAM_BENCH_TAGS=1 go test ./internal/store/ -run '^$' -bench BenchmarkFacetTags -benchtime 3x -count=1
+  bench:due:
+    desc: Benchmark the due job scan and the due read at production shape (needs Docker or ENGRAM_QDRANT_TEST_ADDR)
+    cmds:
+      - ENGRAM_BENCH_DUE=1 go test ./internal/store/ -run '^$' -bench BenchmarkDue -benchtime 20x -count=1
   eval:summary:
     desc: Score whether the configured summary model preserves caveats (needs a live gateway+model)
     cmds:
@@ -560,13 +564,44 @@ tasks:
           echo "chart:validate: --set memory.mcpResourceOrigins must emit ENGRAM_MCP_RESOURCE_ORIGINS with that value"
           exit 1
         fi
+        # engram worker: opt-in, so the default render holds no worker
+        # Deployment. The enabled render runs one worker at a time with the
+        # worker command, the job list, the flag value and both probes.
+        if helm template charts/engram | grep -q 'name: memory-mcp-worker'; then
+          echo "chart:validate: default render must NOT emit the memory-mcp-worker Deployment (memory.worker.enabled defaults false)"
+          exit 1
+        fi
+        if ! WORKER_DOC=$(helm template charts/engram --show-only templates/worker.yaml \
+          --set memory.worker.enabled=true --set-json 'memory.flags={"worker.due":{"default":"on"}}' 2>&1); then
+          echo "chart:validate: --set memory.worker.enabled=true must render templates/worker.yaml: $WORKER_DOC"
+          exit 1
+        fi
+        for WANT in 'kind: Deployment' 'name: memory-mcp-worker' 'replicas: 1' 'type: Recreate' 'command: ["/engram"]' 'args: ["worker"]' \
+          'name: ENGRAM_WORKER_JOBS, value: "due"' 'name: ENGRAM_FLAGS, value: "{\"worker.due\":{\"default\":\"on\"}}"' \
+          'httpGet: { path: /livez, port: health }' 'httpGet: { path: /readyz, port: health }'; do
+          if ! echo "$WORKER_DOC" | grep -qF "$WANT"; then
+            echo "chart:validate: the enabled worker Deployment must hold $WANT"
+            exit 1
+          fi
+        done
+        # ENGRAM_DUE_EXPIRY_LEAD sits in engram.containerEnv, because serve and
+        # the worker both read it. An empty value renders no variable.
+        if helm template charts/engram | grep -q 'ENGRAM_DUE_EXPIRY_LEAD'; then
+          echo "chart:validate: default render must NOT emit ENGRAM_DUE_EXPIRY_LEAD (memory.dueExpiryLead empty)"
+          exit 1
+        fi
+        if ! helm template charts/engram --show-only templates/memory-mcp.yaml --set memory.dueExpiryLead=12h \
+          | grep -qF 'name: ENGRAM_DUE_EXPIRY_LEAD, value: "12h"'; then
+          echo "chart:validate: --set memory.dueExpiryLead=12h must emit ENGRAM_DUE_EXPIRY_LEAD in the server Deployment"
+          exit 1
+        fi
         helm lint charts/engram
         # Drift pin: engram.containerEnv is the single source of the
         # Deployment+CronJob container env (D-09). Any edit to this block
         # must be a deliberate, verified change (re-run the byte-identical
         # Deployment render diff manually) — this checksum guards against
         # silent drift.
-        EXPECTED_CHECKSUM="b902ab7923d5ec47cf388ca007eaeb154c9c92e4118acac11544fa937265cc54"
+        EXPECTED_CHECKSUM="ad4a41896b8f2a358b4d6220425af3060fd36346f92b3c97b075c56e436ea9d4"
         ACTUAL_CHECKSUM=$(awk '/define "engram.containerEnv"/{f=1} f{print} f && /^\{\{- end -\}\}$/{exit}' charts/engram/templates/_helpers.tpl | shasum -a 256 | awk '{print $1}')
         if [ "$ACTUAL_CHECKSUM" != "$EXPECTED_CHECKSUM" ]; then
           echo "chart:validate: engram.containerEnv block in _helpers.tpl has drifted (checksum $ACTUAL_CHECKSUM != expected $EXPECTED_CHECKSUM)."

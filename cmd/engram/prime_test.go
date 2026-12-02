@@ -31,6 +31,10 @@ type primeFixture struct {
 	rules    map[string][]*engramv1.Memory
 	memories map[string][]*engramv1.Memory
 	listErr  error
+	// due, when set, answers ListDue; a nil due answers unimplemented, as
+	// a server older than the due read does. dueErr fails ListDue.
+	due    []*engramv1.DueRecord
+	dueErr error
 	// predatesUserTier makes ListRules reject rule:user the way a server
 	// without the user tier does.
 	predatesUserTier bool
@@ -40,6 +44,7 @@ type primeFixture struct {
 	mu        sync.Mutex
 	listReqs  []*engramv1.ListMemoriesRequest
 	rulesReqs []*engramv1.ListRulesRequest
+	dueReqs   []*engramv1.ListDueRequest
 }
 
 func (f *primeFixture) start(t *testing.T) string {
@@ -75,6 +80,26 @@ func (f *primeFixture) start(t *testing.T) string {
 			}
 			return &engramv1.ListRulesResponse{Rules: rules}, nil
 		},
+	}
+	if f.due != nil || f.dueErr != nil {
+		svc.listDueFn = func(_ context.Context, req *engramv1.ListDueRequest) (*engramv1.ListDueResponse, error) {
+			f.mu.Lock()
+			f.dueReqs = append(f.dueReqs, req)
+			f.mu.Unlock()
+			if f.dueErr != nil {
+				return nil, f.dueErr
+			}
+			var recs []*engramv1.DueRecord
+			for _, r := range f.due {
+				if !r.GetAcknowledged() || req.GetIncludeAcknowledged() {
+					recs = append(recs, r)
+				}
+			}
+			if limit := int(req.GetLimit()); limit > 0 && len(recs) > limit {
+				recs = recs[:limit]
+			}
+			return &engramv1.ListDueResponse{Records: recs}, nil
+		}
 	}
 	return startStubServer(t, svc)
 }
@@ -228,6 +253,35 @@ func TestPrimeLinkedWorktree(t *testing.T) {
 	)
 	if n := strings.Count(out, "mem0000001"); n != 1 {
 		t.Errorf("a record in both groups appears %d times, want once (repo-wide only):\n%s", n, out)
+	}
+}
+
+// TestPrimeLinkedWorktreeJSON: in a linked worktree the JSON primer holds
+// the overlay scope and its source, and the overlay digest.
+func TestPrimeLinkedWorktreeJSON(t *testing.T) {
+	root, repo := testGitRepo(t, "git@github.com:org/repo.git")
+	wt := testGitWorktree(t, root, repo, "feat")
+	const overlay = primeRepoScope + ":ws:feat"
+	f := defaultPrimeFixture()
+	f.memories[overlay] = []*engramv1.Memory{primeMem("wsmem00001", "workspace-only fact", overlay)}
+	out, err := primeRun(t, wt, nil, "--server", f.start(t), "--output", "json")
+	wantExit(t, err, exitOK)
+	var doc struct {
+		Overlay  *primeScope `json:"overlay"`
+		Memories struct {
+			Overlay []struct {
+				ShortID string `json:"short_id"`
+			} `json:"overlay"`
+		} `json:"memories"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out)
+	}
+	if doc.Overlay == nil || doc.Overlay.Scope != overlay || doc.Overlay.Source != primeSourceWorktree {
+		t.Fatalf("overlay = %+v, want %s from %s", doc.Overlay, overlay, primeSourceWorktree)
+	}
+	if len(doc.Memories.Overlay) != 1 || doc.Memories.Overlay[0].ShortID != "wsmem00001" {
+		t.Fatalf("overlay digest = %+v, want wsmem00001", doc.Memories.Overlay)
 	}
 }
 
@@ -608,6 +662,147 @@ func TestPrimeTextStripsControlRunes(t *testing.T) {
 	if strings.Contains(out, "\n## Rules\n- fake rule") {
 		t.Errorf("a summary forged a primer line:\n%s", out)
 	}
+}
+
+func primeDueRec(id, memoryScope string, acknowledged bool) *engramv1.DueRecord {
+	return &engramv1.DueRecord{Memory: primeMem(id, "due "+id, memoryScope), DueKind: "revealed", Acknowledged: acknowledged}
+}
+
+func TestPrimeDue(t *testing.T) {
+	_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+	const dueLine = "Due in other scopes:"
+
+	t.Run("Due records elsewhere", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = []*engramv1.DueRecord{
+			primeDueRec("d1", "repo:b", false), primeDueRec("d2", "repo:b", false), primeDueRec("d3", "repo:c", false),
+			primeDueRec("d4", primeRepoScope, false),
+		}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Count(out, dueLine) != 1 {
+			t.Fatalf("primer holds %d due lines, want 1:\n%s", strings.Count(out, dueLine), out)
+		}
+		wantInOrder(t, out, dueLine+" 3 due records in repo:b, repo:c. List them with: engram due\n")
+		if r := f.dueReqs[0]; r.GetScope() != "" || r.GetIncludeAcknowledged() || r.GetLimit() != 1000 {
+			t.Fatalf("ListDue request = %v, want every scope, no acknowledged records, limit 1000", r)
+		}
+	})
+
+	t.Run("Due records only in the spine scope", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = []*engramv1.DueRecord{primeDueRec("d1", primeRepoScope, false)}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, dueLine) {
+			t.Fatalf("primer holds a due line:\n%s", out)
+		}
+	})
+
+	t.Run("Acknowledged records do not count", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = []*engramv1.DueRecord{primeDueRec("d1", "repo:b", true)}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, dueLine) {
+			t.Fatalf("primer holds a due line:\n%s", out)
+		}
+	})
+
+	t.Run("Many scopes", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = []*engramv1.DueRecord{}
+		for _, sc := range []string{"repo:e", "repo:d", "repo:c", "repo:b", "repo:a"} {
+			f.due = append(f.due, primeDueRec("d-"+sc, sc, false))
+		}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, dueLine+" 5 due records in repo:a, repo:b, repo:c, and 2 more scopes. List them with: engram due\n")
+	})
+
+	t.Run("A full page says at least", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = make([]*engramv1.DueRecord, 0, 1000)
+		for i := range 1000 {
+			f.due = append(f.due, primeDueRec(fmt.Sprintf("d%d", i), "repo:b", false))
+		}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, dueLine+" at least 1000 due records in repo:b.")
+	})
+
+	t.Run("A full page from the spine scope", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = make([]*engramv1.DueRecord, 0, 1001)
+		for i := range 1000 {
+			f.due = append(f.due, primeDueRec(fmt.Sprintf("s%d", i), primeRepoScope, false))
+		}
+		f.due = append(f.due, primeDueRec("older", "repo:b", false))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Count(out, dueLine) != 1 {
+			t.Fatalf("primer holds %d due lines, want 1:\n%s", strings.Count(out, dueLine), out)
+		}
+		wantInOrder(t, out, dueLine+" unknown, because the newest 1000 due records are all in this repository's scopes. List them with: engram due\n")
+	})
+
+	t.Run("The due line comes before the catalog line", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = []*engramv1.DueRecord{primeDueRec("d1", "repo:b", false)}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "## Repo-wide memories", dueLine, "Machine-readable command catalog:")
+	})
+
+	t.Run("JSON carries the due count", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.due = []*engramv1.DueRecord{primeDueRec("d1", "repo:b", false), primeDueRec("d2", "repo:b", false)}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		var doc struct {
+			Due struct {
+				Count  int      `json:"count"`
+				Scopes []string `json:"scopes"`
+			} `json:"due"`
+		}
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatalf("decode: %v\n%s", err, out)
+		}
+		if doc.Due.Count != 2 || !slices.Equal(doc.Due.Scopes, []string{"repo:b"}) {
+			t.Fatalf("due = %+v, want count 2 in [repo:b]", doc.Due)
+		}
+	})
+
+	t.Run("An older server without the due read", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.dueErr = connect.NewError(connect.CodeUnimplemented, errors.New("not implemented"))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, dueLine) || !strings.Contains(out, "## Repo-wide memories") {
+			t.Fatalf("primer = %q, want the primer without a due line", out)
+		}
+	})
+
+	t.Run("The due read fails", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.dueErr = connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "## Rules", "## Repo-wide memories",
+			dueLine+" unknown, because the due read failed (unavailable). List them with: engram due\n")
+
+		out, err = primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		var doc struct {
+			Due primeDue `json:"due"`
+		}
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatalf("decode: %v\n%s", err, out)
+		}
+		if doc.Due.Error != "unavailable" {
+			t.Fatalf("due = %+v, want error unavailable", doc.Due)
+		}
+	})
 }
 
 // TestPrimeUserTierRules covers the Rules index requirement. The stub stands

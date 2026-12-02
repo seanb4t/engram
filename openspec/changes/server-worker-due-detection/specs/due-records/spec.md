@@ -41,6 +41,18 @@ order of precedence:
 - **WHEN** the caller reads `list_due`
 - **THEN** the record has `due_kind` `expiring`
 
+#### Scenario: The expiry instant is expired
+
+- **GIVEN** the caller owns a record whose `not_after` equals now
+- **WHEN** the caller reads `list_due`
+- **THEN** the record has `due_kind` `expired`
+
+#### Scenario: The reveal instant is revealed
+
+- **GIVEN** the caller owns a record whose `not_before` equals now and that has no `not_after`
+- **WHEN** the caller reads `list_due`
+- **THEN** the record has `due_kind` `revealed`
+
 #### Scenario: A pending record is not due
 
 - **GIVEN** the caller owns a record with `not_before` in one hour and `not_after` in two hours
@@ -64,6 +76,12 @@ anonymous bucket.
 - **GIVEN** caller A owns a `shared` record that is due
 - **WHEN** authenticated caller B reads `list_due`
 - **THEN** the result does not hold the record
+
+#### Scenario: An anonymous caller
+
+- **GIVEN** auth is off, the anonymous bucket holds a due record, and an authenticated owner holds a due `shared` record and a due `private` record
+- **WHEN** an anonymous caller reads `list_due` with no `scope`
+- **THEN** the result holds only the record of the anonymous bucket
 
 #### Scenario: Another caller's private record
 
@@ -181,7 +199,7 @@ The due read SHALL then omit the record while its kind stays the same. With
 
 WHEN the owner snoozes a record until a time, the server SHALL set `not_before` to that time. It
 SHALL clear the acknowledged kind and the noticed kind. Recall SHALL hide the record until that
-time. The record SHALL then be due again as `revealed`.
+time. At that time, the record SHALL be due again in the kind that its window then gives.
 
 #### Scenario: Snooze a reminder for one day
 
@@ -189,6 +207,18 @@ time. The record SHALL then be due again as `revealed`.
 - **WHEN** the caller snoozes it until one day from now
 - **THEN** `get_memory` shows `not_before` equal to that time, and `search_memory` does not return the record
 - **AND** after that time, `list_due` holds the record as `revealed` with `acknowledged` false
+
+#### Scenario: Snooze an expiring handoff
+
+- **GIVEN** the lead is 24 hours and the caller owns a record with `not_after` in 10 hours
+- **WHEN** the caller snoozes it until two hours from now, and two hours pass
+- **THEN** `list_due` holds the record as `expiring` with `acknowledged` false
+
+#### Scenario: Snooze up to the expiry
+
+- **GIVEN** the caller owns a record with `not_after` in two hours
+- **WHEN** the caller snoozes it until exactly its `not_after`
+- **THEN** the outcome for the record is `after_expiry`, and its `not_before` does not change
 
 #### Scenario: Snooze past the expiry
 
@@ -201,6 +231,34 @@ time. The record SHALL then be due again as `revealed`.
 - **GIVEN** the caller owns a record whose `not_after` passed
 - **WHEN** the caller snoozes it until one hour from now
 - **THEN** the outcome for the record is `after_expiry`
+
+### Requirement: Snooze acts only on a due, live record
+
+IF the owner snoozes a record that is not due now, or that is archived or superseded, THEN the
+outcome SHALL be `not_due` and the record SHALL NOT change.
+
+#### Scenario: Snooze a record that is not due yet
+
+- **GIVEN** the caller owns a record with `not_before` in seven days and no `not_after`
+- **WHEN** the caller snoozes it until one hour from now
+- **THEN** the outcome for the record is `not_due`, and its `not_before` does not change
+
+#### Scenario: Snooze an archived record
+
+- **GIVEN** the caller owns an archived record that its window makes `revealed`
+- **WHEN** the caller snoozes it until one hour from now
+- **THEN** the outcome for the record is `not_due`, and its `not_before` does not change
+
+### Requirement: A failed snooze keeps no old mark
+
+IF a snooze fails part way, THEN the record SHALL NOT keep an acknowledged kind or a noticed kind
+from before the snooze.
+
+#### Scenario: The move of the reveal time fails
+
+- **GIVEN** the caller acknowledged a revealed record
+- **WHEN** the caller snoozes it, and the write of `not_before` fails
+- **THEN** the call fails, and the record holds no acknowledged kind and no noticed kind
 
 ### Requirement: Done ends the due state
 
@@ -259,6 +317,12 @@ snooze, `until`. It SHALL return one outcome per id in the given order. The outc
 Done SHALL write only `due_done_at`. Snooze SHALL write `not_before` and clear the four
 acknowledged and noticed keys.
 
+#### Scenario: Done survives an update
+
+- **GIVEN** the caller marked a record done
+- **WHEN** the caller changes its content and tags with `update_memory`
+- **THEN** `list_due` with `include_acknowledged` true does not hold the record, and `get_memory` shows `due_done_at` unchanged
+
 #### Scenario: Acknowledge keeps the content
 
 - **GIVEN** the caller owns a revealed record
@@ -299,6 +363,11 @@ rejection SHALL name its field and hint code, as the scenarios state.
 
 - **WHEN** the caller sends `mark_due` with `action` `snooze` and `until` `tomorrow`
 - **THEN** the call fails with `field=until hint=format`
+
+#### Scenario: A time equal to now
+
+- **WHEN** the caller sends `mark_due` with `action` `snooze` and `until` equal to now
+- **THEN** the call fails with `field=until hint=ordering`
 
 #### Scenario: A time in the past
 

@@ -55,7 +55,7 @@ func TestValidateOperationsCatchesBothEmpty(t *testing.T) {
 // matching registertools_test.go's wantRegisteredToolNames inventory — with
 // no duplicate and no missing tool.
 func TestOperationsCoverEveryTool(t *testing.T) {
-	const wantToolCount = 20
+	const wantToolCount = 22
 
 	got := 0
 	for _, op := range Operations() {

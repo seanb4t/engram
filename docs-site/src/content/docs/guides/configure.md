@@ -434,6 +434,28 @@ is off. The Helm values are `memory.fetch.*` and `memory.egress.*`, and
 
 Source: `internal/config` (registry) + `internal/egress` (the guard) + `internal/server/fetch.go` (the tool).
 
+## Worker and due records
+
+`engram worker` is a second role of the engram binary. It runs background jobs. The only job is `due`, the due detection job. It stamps a record with the due kind that it noticed and the time that it noticed it. A job never changes the content of a record, and it never supersedes, archives or deletes a record. No setting and no flag can change this limit. The [deploy guide](/guides/deploy/#the-worker) explains how to run the worker.
+
+The due job runs only if both of these are on:
+
+1. `ENGRAM_WORKER_JOBS` names `due`. This setting is wiring: it names the jobs that one worker process can run.
+2. The feature flag `worker.due` resolves to on. Its default is off. The worker reads it at the start of each run, so a [remote flag service](#a-remote-flag-service-ofrep) can stop the job without a restart. See [Feature flags](#feature-flags).
+
+The due read (`list_due`, `ListDue`, `engram due`) does not depend on the worker. It computes the due state when it reads.
+
+| Environment variable | Flag | Default | Description |
+|---------------------|------|---------|-------------|
+| `ENGRAM_WORKER_JOBS` | — | _(empty)_ | Comma list of the jobs that `engram worker` can run. The only name is `due`. If it is empty or names an unknown job, `engram worker` exits 2 |
+| `ENGRAM_WORKER_LISTEN_ADDR` | — | `:8081` | Address of the worker health routes `/livez` and `/readyz` |
+| `ENGRAM_DUE_INTERVAL` | — | `1m` | Time between two runs of the due job. A duration from 10s to 1h |
+| `ENGRAM_DUE_EXPIRY_LEAD` | — | `24h` | A record with a `not_after` inside this lead is due as `expiring`. A duration from 1m to 720h. Serve and the worker both read it |
+
+If `ENGRAM_DUE_INTERVAL` or `ENGRAM_DUE_EXPIRY_LEAD` is out of its range, `engram serve` and `engram worker` exit 2 before they connect to the store. The Helm values are `memory.worker.*` and `memory.dueExpiryLead`.
+
+Source: `internal/config/worker.go` (the keys) + `internal/flags/registry.go` (the flag) + `internal/worker` (the jobs).
+
 ## OIDC / Auth
 
 Setting `ENGRAM_OIDC_ISSUER` enables bearer-token enforcement (JWKS signature + issuer + expiry validation). Without it, all requests are accepted and a loud warning is logged.

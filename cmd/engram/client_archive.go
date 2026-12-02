@@ -25,7 +25,7 @@ import (
 var archiveCmd = &cobra.Command{
 	Use:   "archive <id>...",
 	Short: "Archive one or more memories you own (reversible with restore)",
-	Args:  minPositionalArgs(1),
+	Args:  atLeastOneID,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		client, format, timeout, err := clientFromFlags(cmd)
 		if err != nil {
@@ -44,7 +44,7 @@ var archiveCmd = &cobra.Command{
 var restoreCmd = &cobra.Command{
 	Use:   "restore <id>...",
 	Short: "Restore one or more archived memories you own",
-	Args:  minPositionalArgs(1),
+	Args:  atLeastOneID,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		client, format, timeout, err := clientFromFlags(cmd)
 		if err != nil {

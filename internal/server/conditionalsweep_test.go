@@ -38,14 +38,15 @@ var crossFieldHints = map[string]bool{
 // needs its rationale argued in this plan's lineage (02-03-PLAN.md), not
 // slipped in as a side effect of an unrelated change.
 var conformanceExcludedSites = map[string]string{
-	// tools.go's parseWindow: "not_after must be in the future" compares
-	// the caller's not_after against time.Now(), not a second caller-
+	// tools.go's rejectNotFuture: "<field> must be in the future" compares
+	// one caller time (schedule_memory's not_after, mark_due's until)
+	// against the clock, not a second caller-
 	// supplied field. It is single-field and clock-dependent — a wall-clock
 	// state constraint, not an interface-legible relational rule — so it is
 	// carved out by name rather than swept in by a bare hint-code-in-set
 	// predicate, which would wrongly demand this wall-clock text appear in
 	// cobra Usage and jsonschema tags, where no such text exists or should.
-	"tools.go:parseWindow": "not_after-must-be-in-the-future is single-field/clock-dependent (D-02's one explicit registry exclusion)",
+	"tools.go:rejectNotFuture": "<field>-must-be-in-the-future is single-field/clock-dependent (D-02's one explicit registry exclusion); schedule_memory's not_after and mark_due's until share it",
 }
 
 // TestNoUnregisteredConditionalRejection is D-04's residual backstop: parses
@@ -158,7 +159,7 @@ func TestConformanceExcludedSitesStaysAtOne(t *testing.T) {
 		t.Fatalf("conformanceExcludedSites has %d entries, want exactly 1 — a new exclusion must be justified in 02-03-PLAN.md's lineage, not added quietly: %v",
 			len(conformanceExcludedSites), conformanceExcludedSites)
 	}
-	if _, ok := conformanceExcludedSites["tools.go:parseWindow"]; !ok {
+	if _, ok := conformanceExcludedSites["tools.go:rejectNotFuture"]; !ok {
 		t.Fatalf("conformanceExcludedSites' one entry is not the documented not_after-must-be-in-the-future carve-out: %v", conformanceExcludedSites)
 	}
 }

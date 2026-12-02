@@ -293,7 +293,8 @@ func TestEnsureSchemaLogsEachIndex(t *testing.T) {
 		return got
 	}
 	want := []string{"owner", "scope", "created_at", "short_id", schemaVersionKey, "tags",
-		"visibility", "superseded_by", "archived_at", "not_before", "not_after"}
+		"visibility", "superseded_by", "archived_at", dueNoticedKindKey, dueAckKindKey, dueDoneAtKey,
+		"not_before", "not_after"}
 	check := func(phase string, got map[string][]string, level string) {
 		t.Helper()
 		for _, f := range want {

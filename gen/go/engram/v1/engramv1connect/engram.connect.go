@@ -98,6 +98,10 @@ const (
 	// EngramServiceFetchSourceProcedure is the fully-qualified name of the EngramService's FetchSource
 	// RPC.
 	EngramServiceFetchSourceProcedure = "/engram.v1.EngramService/FetchSource"
+	// EngramServiceListDueProcedure is the fully-qualified name of the EngramService's ListDue RPC.
+	EngramServiceListDueProcedure = "/engram.v1.EngramService/ListDue"
+	// EngramServiceMarkDueProcedure is the fully-qualified name of the EngramService's MarkDue RPC.
+	EngramServiceMarkDueProcedure = "/engram.v1.EngramService/MarkDue"
 )
 
 // EngramServiceClient is a client for the engram.v1.EngramService service.
@@ -133,6 +137,9 @@ type EngramServiceClient interface {
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
 	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
 	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
+	// --- due records (server-worker-due-detection): ListDue is a read, MarkDue a CSRF-gated write ---
+	ListDue(context.Context, *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error)
+	MarkDue(context.Context, *connect.Request[v1.MarkDueRequest]) (*connect.Response[v1.MarkDueResponse], error)
 }
 
 // NewEngramServiceClient constructs a client for the engram.v1.EngramService service. By default,
@@ -278,6 +285,18 @@ func NewEngramServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(engramServiceMethods.ByName("FetchSource")),
 			connect.WithClientOptions(opts...),
 		),
+		listDue: connect.NewClient[v1.ListDueRequest, v1.ListDueResponse](
+			httpClient,
+			baseURL+EngramServiceListDueProcedure,
+			connect.WithSchema(engramServiceMethods.ByName("ListDue")),
+			connect.WithClientOptions(opts...),
+		),
+		markDue: connect.NewClient[v1.MarkDueRequest, v1.MarkDueResponse](
+			httpClient,
+			baseURL+EngramServiceMarkDueProcedure,
+			connect.WithSchema(engramServiceMethods.ByName("MarkDue")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -305,6 +324,8 @@ type engramServiceClient struct {
 	listTags          *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
 	understandQuery   *connect.Client[v1.UnderstandQueryRequest, v1.UnderstandQueryResponse]
 	fetchSource       *connect.Client[v1.FetchSourceRequest, v1.FetchSourceResponse]
+	listDue           *connect.Client[v1.ListDueRequest, v1.ListDueResponse]
+	markDue           *connect.Client[v1.MarkDueRequest, v1.MarkDueResponse]
 }
 
 // ListScopes calls engram.v1.EngramService.ListScopes.
@@ -417,6 +438,16 @@ func (c *engramServiceClient) FetchSource(ctx context.Context, req *connect.Requ
 	return c.fetchSource.CallUnary(ctx, req)
 }
 
+// ListDue calls engram.v1.EngramService.ListDue.
+func (c *engramServiceClient) ListDue(ctx context.Context, req *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error) {
+	return c.listDue.CallUnary(ctx, req)
+}
+
+// MarkDue calls engram.v1.EngramService.MarkDue.
+func (c *engramServiceClient) MarkDue(ctx context.Context, req *connect.Request[v1.MarkDueRequest]) (*connect.Response[v1.MarkDueResponse], error) {
+	return c.markDue.CallUnary(ctx, req)
+}
+
 // EngramServiceHandler is an implementation of the engram.v1.EngramService service.
 type EngramServiceHandler interface {
 	ListScopes(context.Context, *connect.Request[v1.ListScopesRequest]) (*connect.Response[v1.ListScopesResponse], error)
@@ -450,6 +481,9 @@ type EngramServiceHandler interface {
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
 	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
 	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
+	// --- due records (server-worker-due-detection): ListDue is a read, MarkDue a CSRF-gated write ---
+	ListDue(context.Context, *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error)
+	MarkDue(context.Context, *connect.Request[v1.MarkDueRequest]) (*connect.Response[v1.MarkDueResponse], error)
 }
 
 // NewEngramServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -591,6 +625,18 @@ func NewEngramServiceHandler(svc EngramServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(engramServiceMethods.ByName("FetchSource")),
 		connect.WithHandlerOptions(opts...),
 	)
+	engramServiceListDueHandler := connect.NewUnaryHandler(
+		EngramServiceListDueProcedure,
+		svc.ListDue,
+		connect.WithSchema(engramServiceMethods.ByName("ListDue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	engramServiceMarkDueHandler := connect.NewUnaryHandler(
+		EngramServiceMarkDueProcedure,
+		svc.MarkDue,
+		connect.WithSchema(engramServiceMethods.ByName("MarkDue")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/engram.v1.EngramService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EngramServiceListScopesProcedure:
@@ -637,6 +683,10 @@ func NewEngramServiceHandler(svc EngramServiceHandler, opts ...connect.HandlerOp
 			engramServiceUnderstandQueryHandler.ServeHTTP(w, r)
 		case EngramServiceFetchSourceProcedure:
 			engramServiceFetchSourceHandler.ServeHTTP(w, r)
+		case EngramServiceListDueProcedure:
+			engramServiceListDueHandler.ServeHTTP(w, r)
+		case EngramServiceMarkDueProcedure:
+			engramServiceMarkDueHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -732,4 +782,12 @@ func (UnimplementedEngramServiceHandler) UnderstandQuery(context.Context, *conne
 
 func (UnimplementedEngramServiceHandler) FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("engram.v1.EngramService.FetchSource is not implemented"))
+}
+
+func (UnimplementedEngramServiceHandler) ListDue(context.Context, *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("engram.v1.EngramService.ListDue is not implemented"))
+}
+
+func (UnimplementedEngramServiceHandler) MarkDue(context.Context, *connect.Request[v1.MarkDueRequest]) (*connect.Response[v1.MarkDueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("engram.v1.EngramService.MarkDue is not implemented"))
 }
