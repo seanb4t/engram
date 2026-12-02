@@ -7,6 +7,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -14,51 +15,79 @@ import (
 	"testing"
 )
 
-// TestServeRunsNoJob checks that engram serve has no path to a worker job.
-// Only worker.go imports internal/worker, and only the worker command calls
-// its entry points, so serve runs no job whatever ENGRAM_WORKER_JOBS and the
-// flag say.
+// TestServeRunsNoJob checks that engram serve has no path to a worker job,
+// across every non-test Go file of the module. Only cmd/engram/worker.go
+// imports internal/worker, only the worker command reaches its entry
+// points, and only internal/worker calls the two job store methods. So
+// serve, and every package it builds on, runs no job whatever
+// ENGRAM_WORKER_JOBS and the flag say.
 func TestServeRunsNoJob(t *testing.T) {
 	t.Run("Serve ignores the job setting", func(t *testing.T) {
-		files, err := filepath.Glob("*.go")
+		root, err := filepath.Abs(filepath.Join("..", ".."))
 		if err != nil {
 			t.Fatal(err)
 		}
 		fset := token.NewFileSet()
-		var importers []string
-		calls := map[string][]string{}
-		for _, path := range files {
-			if strings.HasSuffix(path, "_test.go") {
-				continue
+		var importers, entries, jobCalls []string
+		files := 0
+		err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(root, path)
+			if d.IsDir() {
+				if strings.HasPrefix(d.Name(), ".") || slices.Contains([]string{"gen", "node_modules", "ui", "docs-site"}, rel) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
 			}
 			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
 			if err != nil {
-				t.Fatalf("parse %s: %v", path, err)
+				return err
 			}
+			files++
 			for _, imp := range f.Imports {
 				if p, _ := strconv.Unquote(imp.Path.Value); p == "github.com/seanb4t/engram/internal/worker" {
-					importers = append(importers, path)
+					importers = append(importers, rel)
 				}
 			}
 			ast.Inspect(f, func(n ast.Node) bool {
-				if id, ok := n.(*ast.Ident); ok && (id.Name == "runWorker" || id.Name == "workerJobs") {
-					calls[id.Name] = append(calls[id.Name], fset.Position(id.Pos()).String())
+				switch n := n.(type) {
+				case *ast.Ident:
+					// The two entry points are cmd/engram functions.
+					if (n.Name == "runWorker" || n.Name == "workerJobs") && filepath.Dir(rel) == filepath.Join("cmd", "engram") {
+						entries = append(entries, fset.Position(n.Pos()).String())
+					}
+				case *ast.SelectorExpr:
+					if n.Sel.Name == "SetServerFields" || n.Sel.Name == "ScanDueUnnoticed" {
+						if dir := filepath.Dir(rel); dir != filepath.Join("internal", "worker") && dir != filepath.Join("internal", "store") {
+							jobCalls = append(jobCalls, fset.Position(n.Pos()).String())
+						}
+					}
 				}
 				return true
 			})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		if len(files) == 0 || !slices.Equal(importers, []string{"worker.go"}) {
-			t.Fatalf("files that import internal/worker = %v, want only worker.go", importers)
+		if files == 0 || !slices.Equal(importers, []string{filepath.Join("cmd", "engram", "worker.go")}) {
+			t.Fatalf("files that import internal/worker = %v, want only cmd/engram/worker.go", importers)
 		}
-		for name, at := range calls {
-			for _, pos := range at {
-				if !strings.HasPrefix(pos, "worker.go:") {
-					t.Fatalf("%s is referenced at %s: only the worker command may run a job", name, pos)
-				}
+		for _, pos := range entries {
+			if !strings.Contains(pos, filepath.Join("cmd", "engram", "worker.go")+":") {
+				t.Fatalf("a worker entry point is referenced at %s: only the worker command may run a job", pos)
 			}
 		}
-		if len(calls["runWorker"]) != 2 {
-			t.Fatalf("runWorker references = %v, want its declaration and the worker command's RunE", calls["runWorker"])
+		if len(entries) != 4 {
+			t.Fatalf("worker entry point references = %v, want the two declarations and the two calls in worker.go", entries)
+		}
+		if len(jobCalls) != 0 {
+			t.Fatalf("job store methods are called outside internal/worker and internal/store: %v", jobCalls)
 		}
 	})
 }
