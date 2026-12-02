@@ -222,9 +222,10 @@ var operations = []Operation{
 	// stance as the 17 MCP rows above.
 	{
 		// The CLI-only siblings of mark_due (its row above carries "due
-		// ack"): the same class, for the same reasons.
+		// ack"). due snooze is not idempotent: --for takes its time from the
+		// clock, so a repeat of the same command moves not_before again.
 		MCPTool: "", CLICommand: "due snooze",
-		Class: Class{ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false},
+		Class: Class{ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
 	},
 	{
 		MCPTool: "", CLICommand: "due done",

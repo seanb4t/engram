@@ -880,4 +880,17 @@ func TestCatalogDueRows(t *testing.T) {
 		}
 		t.Fatal("the catalog has no due done entry")
 	})
+
+	t.Run("Due snooze row", func(t *testing.T) {
+		for _, c := range decodeCatalog(t).Commands {
+			if c.Name != "due snooze" {
+				continue
+			}
+			if b := c.BlastRadius; b.ReadOnly || b.Destructive || b.Idempotent || b.OpenWorld {
+				t.Fatalf("due snooze blast radius = %+v, want every flag false: --for moves the time again on a repeat", b)
+			}
+			return
+		}
+		t.Fatal("the catalog has no due snooze entry")
+	})
 }

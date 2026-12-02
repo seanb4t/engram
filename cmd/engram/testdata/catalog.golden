@@ -345,7 +345,7 @@
       "blast_radius": {
         "read_only": false,
         "destructive": false,
-        "idempotent": true,
+        "idempotent": false,
         "open_world": false
       }
     },
