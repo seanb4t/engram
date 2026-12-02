@@ -21,10 +21,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jonboulle/clockwork"
 	"github.com/qdrant/go-client/qdrant"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/seanb4t/engram/internal/flags"
 	"github.com/seanb4t/engram/internal/store"
 	"github.com/seanb4t/engram/internal/store/storetest"
+	"github.com/seanb4t/engram/internal/telemetry"
 )
 
 const testCollectionPrefix = "worker_"
@@ -190,18 +192,22 @@ func TestWorkerScheduler(t *testing.T) {
 	})
 
 	t.Run("The store is down for one run", func(t *testing.T) {
+		e := newDueEnv(t)
+		id := e.put("o", dur(-time.Minute), nil)
 		fc := clockwork.NewFakeClock()
-		fake := &countingStore{}
+		fake := &countingStore{JobStore: e.st}
 		fake.failNext.Store(true)
 		logs := &syncBuffer{}
+		reader := sdkmetric.NewManualReader()
+		m := telemetry.NewWorkerMetrics(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("test"))
 		done := make(chan error, 10)
-		due := DueJob(fake, time.Hour, time.Minute, fc.Now, nil)
+		due := DueJob(NewDueJobStore(fake), e.lead, time.Minute, e.now, m)
 		job := Job{Name: "due", Interval: time.Minute, Flag: flags.WorkerDue, Run: func(ctx context.Context) error {
 			err := due(ctx)
 			done <- err
 			return err
 		}}
-		w, err := New([]Job{job}, Options{Clock: fc, Flags: flagOn(true), Logger: slog.New(slog.NewTextHandler(logs, nil))})
+		w, err := New([]Job{job}, Options{Clock: fc, Flags: flagOn(true), Metrics: m, Logger: slog.New(slog.NewTextHandler(logs, nil))})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -210,11 +216,22 @@ func TestWorkerScheduler(t *testing.T) {
 		if err := <-done; err == nil {
 			t.Fatal("first run: want the store error")
 		}
+		if got := e.get(id).DueNoticedKind; got != "" {
+			t.Fatalf("after the failed run due_noticed_kind = %q, want none", got)
+		}
 		if err := tickUntil(t, fc, time.Minute, done); err != nil {
 			t.Fatalf("second run: %v", err)
 		}
-		if got := fake.scans.Load(); got < 2 {
-			t.Fatalf("scans = %d, want at least 2: the worker ran the job again after the failure", got)
+		if got := e.get(id).DueNoticedKind; got != "revealed" {
+			t.Fatalf("after the next run due_noticed_kind = %q, want revealed", got)
+		}
+		// A run is counted once it returns, so the third run proves the
+		// count of the second.
+		if err := tickUntil(t, fc, time.Minute, done); err != nil {
+			t.Fatalf("third run: %v", err)
+		}
+		if got := runOutcomes(t, reader); got[OutcomeError] != 1 || got[OutcomeOK] < 1 {
+			t.Fatalf("run outcomes = %v, want one error and at least one ok", got)
 		}
 		if out := logs.String(); !strings.Contains(out, "worker job run failed") || !strings.Contains(out, "job=due") {
 			t.Fatalf("log = %q, want the failure with the job name", out)
