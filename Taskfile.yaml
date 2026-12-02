@@ -168,7 +168,7 @@ tasks:
   fmt:python:
     desc: Format the Python sources (ruff) of the skill-plugin hooks and tracking-audit
     cmds:
-      - uv run --with ruff ruff format skill/engram/hooks .agents/skills/tracking-audit
+      - uv run --with ruff=={{.RUFF_VERSION}} ruff format skill/engram/hooks .agents/skills/tracking-audit
   fmt:check:
     cmds:
       - gofmt -l .
@@ -248,6 +248,39 @@ tasks:
         fi
         if ! echo "$CHATKEY_RENDER" | grep -A5 'name: ENGRAM_OPENAI_CHAT_API_KEY' | grep -q 'key: "cv-key"'; then
           echo "chart:validate: ENGRAM_OPENAI_CHAT_API_KEY secretKeyRef must carry the configured secret key"
+          exit 1
+        fi
+        # The OFREP bearer token: same both-directions shape as the chat
+        # credential above, because the checksum cannot assert that the SET
+        # path renders a secretKeyRef.
+        if helm template charts/engram | grep -q 'ENGRAM_FLAGS_OFREP_TOKEN'; then
+          echo "chart:validate: default render must NOT emit ENGRAM_FLAGS_OFREP_TOKEN (tokenSecret unset)"
+          exit 1
+        fi
+        OFREP_RENDER=$(helm template charts/engram \
+          --set memory.flagsOfrep.tokenSecret.name=cv-flags \
+          --set memory.flagsOfrep.tokenSecret.key=cv-token)
+        if ! echo "$OFREP_RENDER" | grep -A5 'name: ENGRAM_FLAGS_OFREP_TOKEN' | grep -q 'secretKeyRef'; then
+          echo "chart:validate: ENGRAM_FLAGS_OFREP_TOKEN must render as a secretKeyRef, never a literal value"
+          exit 1
+        fi
+        if ! echo "$OFREP_RENDER" | grep -A5 'name: ENGRAM_FLAGS_OFREP_TOKEN' | grep -q 'name: "cv-flags"'; then
+          echo "chart:validate: ENGRAM_FLAGS_OFREP_TOKEN secretKeyRef must carry the configured secret name"
+          exit 1
+        fi
+        if ! echo "$OFREP_RENDER" | grep -A5 'name: ENGRAM_FLAGS_OFREP_TOKEN' | grep -q 'key: "cv-token"'; then
+          echo "chart:validate: ENGRAM_FLAGS_OFREP_TOKEN secretKeyRef must carry the configured secret key"
+          exit 1
+        fi
+        # memory.flags renders as one JSON string in ENGRAM_FLAGS, and an empty
+        # map renders no variable.
+        if helm template charts/engram | grep -q 'name: ENGRAM_FLAGS,'; then
+          echo "chart:validate: default render must NOT emit ENGRAM_FLAGS (memory.flags empty)"
+          exit 1
+        fi
+        if ! helm template charts/engram --set-json 'memory.flags={"example.behavior":{"default":"off"}}' \
+          | grep -qF 'name: ENGRAM_FLAGS, value: "{\"example.behavior\":{\"default\":\"off\"}}"'; then
+          echo "chart:validate: memory.flags must render as one JSON string in ENGRAM_FLAGS"
           exit 1
         fi
         # Static service tokens (v0.17.x, service-principal lane). Same
