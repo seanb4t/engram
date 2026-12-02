@@ -1,10 +1,10 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-02T12:24:28+00:00
-head: 7b04da75adfcddbc882f2a9159cca7e1d52fa65d
-round: 8
-next_id: 42
+reviewed_at: 2026-12-02T14:51:53+00:00
+head: efd7531bf81a156e73e053af956a9f3fd756ea96
+round: 9
+next_id: 44
 lenses:
   spec-lint: not-applicable
   plan-approach: not-applicable
@@ -19,11 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-40 | verify | blocker | in-change | the requirement 'Only an https URL on the egress allowlist is requested' is PARTIAL: The code produces each THEN: Shape refuses scheme, user information, port and parse failures with hint=format, the allowlist gives hint=enum, and both run before the provider, and the rejection path logs nothing. But the only test of 'A URL with user information' asserts the error text and not the log lines that the THEN also names (ver-1). The other five scenarios are covered. | review > requirement — "Only an https URL on the egress allowlist is requested" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-41 | verify | blocker | in-change | the requirement 'Each response is bounded in time and size' is PARTIAL: The guarded client ends a slow answer with timeout and stops the read one byte past the bound, and TestEgressBounds proves both with values it passes to egress.New. The scenarios start from ENGRAM_EGRESS_TIMEOUT and ENGRAM_EGRESS_MAX_BYTES, and no test runs either key through buildFetcher to the client (ver-2, ver-3). | review > requirement — "Each response is bounded in time and size" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-37 | verify | should-fix | in-change | The scenario 'A URL with user information' requires that neither the error text nor any log line holds `secret`. Its only test, the TestEgressTarget subtest, calls the target check alone and asserts only the hint and the error text. No test captures the log during a rejected fetch_source call, so a log line that echoed the raw URL on the rejection path would pass every test. | specs/outbound-guard/spec.md > Scenario: A URL with user information — "the call fails with `field=url hint=format`, the server sends no request, and neither" | Add a subtest to TestFetchSourceArgs that swaps slog.Default for a buffer handler, calls fetchSource with https://user:secret@pkg.go.dev/, and asserts field=url hint=format, zero provider calls, and that neither the error text nor the buffer holds `secret`. |  |  | false-test |
-| R-38 | verify | should-fix | in-change | The scenarios 'A body over the bound' and 'A body at the bound' start from ENGRAM_EGRESS_MAX_BYTES=1024, but TestEgressBounds passes 1024 straight to egress.New. buildFetcher passes the parsed key to egress.New, and every test that runs buildFetcher keeps the 2097152 default with a small body. If buildFetcher passed another bound, every test would still pass. This is the same gap R-28 named for ENGRAM_FETCH_MAX_ANSWER_CHARS. | specs/outbound-guard/spec.md > Scenario: A body over the bound — "**GIVEN** `ENGRAM_EGRESS_MAX_BYTES` is `1024`" | Give wiringFetcher a MaxBytes parameter and add a TestFetchWiring subtest with MaxBytes "1024": a 1025-byte page gives too_large with no text, and a 1024-byte page is fetched whole. |  |  | false-test |
-| R-39 | verify | should-fix | in-change | The scenario 'A slow answer' starts from ENGRAM_EGRESS_TIMEOUT=1s, but TestEgressBounds passes 100ms straight to egress.New. No test sets the key and runs buildFetcher against a slow page, so the path from ENGRAM_EGRESS_TIMEOUT to the guarded client is never run. If buildFetcher passed another timeout, every test would still pass. | specs/outbound-guard/spec.md > Scenario: A slow answer — "**GIVEN** `ENGRAM_EGRESS_TIMEOUT` is `1s`" | Add a TestFetchWiring subtest with Timeout "1s" against a page handler that blocks for 2 seconds or until the request context ends, and assert the provider fails with timeout. |  |  | false-test |
 
 ## Repeats
 
@@ -47,10 +42,11 @@ None.
 | 6 | implementation | pass | 029d05d21efc28a5acb48b89eccd76cb1e3a2049 | 56090ec49d015429936d0423499fe2b5e32e9f6b3887c8c1d1fb987500e485a9 | 28588a646a17 | changes-requested | 7 | 0 | 0 | 0 |  |
 | 7 | implementation | retry | 78692893b648c9be0aaa24f62c28cda0c3298e64 | 56090ec49d015429936d0423499fe2b5e32e9f6b3887c8c1d1fb987500e485a9 | 28588a646a17 | approve | 0 | 0 | 0 | 0 |  |
 | 8 | implementation | pass | 7b04da75adfcddbc882f2a9159cca7e1d52fa65d | 4bc5fa6fc9ea0aa2ad449cb2115682c1608809fa29a392d078b36bf25313a2f6 | 28588a646a17 | changes-requested | 5 | 0 | 0 | 7 | the lint rename and the design note changed the code after the round 7 approval |
+| 9 | implementation | retry | efd7531bf81a156e73e053af956a9f3fd756ea96 | 4bc5fa6fc9ea0aa2ad449cb2115682c1608809fa29a392d078b36bf25313a2f6 | 28588a646a17 | approve | 0 | 0 | 0 | 0 |  |
 
 ## Judge
 
-judge: 6 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -58,12 +54,12 @@ judge: 6 questions, 0.000 USD
 |---|---|---|---|---|
 | A page is fetched with a question | MET | cmd/engram/client_fetch.go:33 — "if strings.TrimSpace(fetchQuestion) == "" {"; cmd/engram/client_fetch.go:48 — "_, err := fmt.Fprintln(cmd.ErrOrStderr(), "fetch is off on this server: the operator has not set ENGRAM_FETCH_PROVIDER")"; cmd/engram/client_fetch.go:89 — "line("receipt", r.GetReceipt())"; cmd/engram/client_fetch_test.go:53 — "for _, want := range []string{"DefaultClient has no timeout.", "origin: external", "notice: " + fetchNoticeText, "status"; cmd/engram/client_fetch_test.go:63 — "if err != nil \|\| stdout != "" \|\| strings.Count(stderr, "\\n") != 1 \|\| !strings.Contains(stderr, "fetch is off") {"; cmd/engram/client_fetch_test.go:72 — "if !strings.Contains(err.Error(), "--question") \|\| svc.writeCalls["FetchSource"] != 0 {"; cmd/engram/clienttest_test.go:219 — "return stubWrite(ctx, s, "FetchSource", req, s.fetchFn)" |  | 8 |
 | Every new verb is catalogued with its blast radius | MET | cmd/engram/catalog.go:116 — "OpenWorld:   class.OpenWorld,"; internal/surfaces/toolclass.go:131 — "MCPTool: "fetch_source", CLICommand: "fetch","; cmd/engram/catalog_test.go:855 — "if !b.ReadOnly \|\| b.Destructive \|\| !b.Idempotent \|\| !b.OpenWorld {"; cmd/engram/golden_test.go:356 — "checkGolden(t, filepath.Join("testdata", "catalog.golden"), buildCatalogGoldenContent)"; cmd/engram/testdata/catalog.golden:131 — ""destructive": true,"; internal/surfaces/toolclass_test.go:115 — "if want := op.MCPTool == "fetch_source"; op.Class.OpenWorld != want {" |  | 8 |
-| Only an https URL on the egress allowlist is requested | PARTIAL | internal/egress/target.go:75 — "if u.Username() != "" \|\| u.Password() != "" {"; internal/server/fetch.go:212 — "if err := d.fetch.allow.Check(t); err != nil {"; internal/egress/target_test.go:63 — "if strings.Contains(err.Error(), "secret") {"; internal/server/fetch_test.go:202 — "if r.prov.calls.Load() != 0 {" | The code produces each THEN: Shape refuses scheme, user information, port and parse failures with hint=format, the allowlist gives hint=enum, and both run before the provider, and the rejection path logs nothing. But the only test of 'A URL with user information' asserts the error text and not the log lines that the THEN also names (ver-1). The other five scenarios are covered. | 8 |
+| Only an https URL on the egress allowlist is requested | MET | internal/egress/target.go:75 — "if u.Username() != "" \|\| u.Password() != "" {"; internal/egress/target.go:164 — "return targetErr(HintEnum, "url host must be on the operator allowlist")"; internal/server/fetch.go:204 — "t, question, err := d.fetchArgs(a)"; internal/server/fetch_test.go:442 — "if strings.Contains(err.Error(), "secret") \|\| strings.Contains(buf.String(), "secret") {"; internal/egress/target_test.go:50 — "{"A URL with user information", "pkg.go.dev", "https://user:secret@pkg.go.dev/", HintFormat}," |  | 9 |
 | The allowlist compares canonical hosts | MET | internal/egress/target.go:56 — "var profile = canonicalizer.WhatWg().Then(canonicalizer.RemoveFragment, canonicalizer.RewriteHostname(trimDot))"; internal/egress/target.go:163 — "if _, ok := a.hosts[t.Host]; !ok {"; internal/egress/target_test.go:69 — "tg, err := check(mustAllow(t, "pkg.go.dev"), "https://PKG.go.dev./net/http#Client")"; internal/egress/target_test.go:53 — "{"A subdomain is a different host", "go.dev", "https://pkg.go.dev/", HintEnum}," |  | 8 |
 | Bad allowlist entries stop the server start | MET | internal/egress/target.go:140 — "case strings.Contains(entry, "*"):"; internal/egress/target.go:145 — "if _, err := netip.ParseAddr(entry); err == nil {"; internal/config/fetch.go:61 — "errs = append(errs, fmt.Errorf("ENGRAM_EGRESS_ALLOWED_HOSTS: %w", err))"; internal/server/tools.go:251 — "if err := cfg.Validate(); err != nil {"; internal/config/fetch_test.go:59 — "wantRefused(t, c, "ENGRAM_EGRESS_ALLOWED_HOSTS", bad)" |  | 8 |
 | Each redirect hop passes the same checks | MET | internal/egress/egress.go:127 — "if len(via) > MaxRedirects {"; internal/egress/egress.go:130 — "t, err := Shape(req.URL.String(), c.ports)"; internal/egress/egress_test.go:135 — "if sent != 4 \|\| r.hits[4].Load() != 0 {"; internal/egress/egress_test.go:102 — "if classOf(err) != ClassRedirectBlocked \|\| !strings.Contains(failureOf(t, err).cause.Error(), "allowlist") {" |  | 8 |
 | Special-purpose addresses are refused at dial time | MET | internal/egress/egress.go:113 — "AllowedIPsCIDR:          opt.TestAllowedCIDRs,"; internal/egress/egress.go:216 — "if _, ok := errors.AsType[*safeurl.AllowedIPError](err); ok {"; github.com/doyensec/safeurl@v0.2.6:client.go:35 — "Control:  buildRunFunc(wc),"; internal/egress/egress_test.go:258 — "if f, ok := errors.AsType[*Failure](err); !ok \|\| f.Class != ClassBlockedAddress \|\| f.Status != 0 {" |  | 8 |
-| Each response is bounded in time and size | PARTIAL | internal/egress/egress.go:166 — "body, err := io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))"; internal/server/fetch.go:146 — "client := egress.New(allow, timeout, int64(maxBytes), fetchUserAgent, opts)"; internal/egress/egress_test.go:162 — "if classOf(err) != ClassTooLarge \|\| resp.Body != nil {" | The guarded client ends a slow answer with timeout and stops the read one byte past the bound, and TestEgressBounds proves both with values it passes to egress.New. The scenarios start from ENGRAM_EGRESS_TIMEOUT and ENGRAM_EGRESS_MAX_BYTES, and no test runs either key through buildFetcher to the client (ver-2, ver-3). | 8 |
+| Each response is bounded in time and size | MET | internal/server/fetch.go:146 — "client := egress.New(allow, timeout, int64(maxBytes), fetchUserAgent, opts)"; internal/egress/egress.go:166 — "body, err := io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))"; internal/egress/egress.go:209 — "if ne, ok := errors.AsType[net.Error](err); (ok && ne.Timeout()) \|\| errors.Is(err, context.DeadlineExceeded) {"; internal/server/fetch_wiring_test.go:161 — "}, "http://127.0.0.1:1", "2000", "10s", "1024")"; internal/server/fetch_wiring_test.go:192 — "if fe, ok := errors.AsType[*egress.Failure](err); !ok \|\| fe.Class != egress.ClassTimeout \|\| ctx.Err() != nil {"; internal/egress/egress_test.go:162 — "if classOf(err) != ClassTooLarge \|\| resp.Body != nil {" |  | 9 |
 | A request carries no credentials | MET | internal/egress/egress.go:151 — "req.Header.Set("User-Agent", c.userAgent)"; internal/server/fetch.go:33 — "fetchUserAgent = "engram-fetch""; internal/server/fetch_wiring_test.go:89 — "if h.Get("User-Agent") != "engram-fetch" \|\| h.Get("Cookie") != "" \|\| h.Get("Authorization") != "" {" |  | 8 |
 | A failed request names one failure class | MET | internal/egress/egress.go:164 — "return Response{}, &Failure{Class: ClassHTTPError, Status: resp.StatusCode, FinalURL: resp.Request.URL.String()}"; internal/egress/egress.go:212 — "return &Failure{Class: ClassNetwork, cause: err}"; internal/egress/egress_test.go:230 — "if f, ok := errors.AsType[*Failure](err); !ok \|\| f.Class != ClassHTTPError \|\| f.Status != 404 {"; internal/egress/egress_test.go:238 — "if classOf(err) != ClassNetwork {" |  | 8 |
 | The main text and its hash | MET | internal/egress/content.go:84 — "return strings.Join(strings.Fields(b.String()), " ")"; internal/egress/content.go:67 — "c.Hash = hashOf(body)"; internal/egress/content_test.go:58 — "if c.Media != MediaPDF \|\| c.Text != "" \|\| c.Hash != sha256Hex(body) {"; internal/egress/content_test.go:48 — "if a.Media != MediaHTML \|\| a.Text == "" \|\| a.Hash != b.Hash {" |  | 8 |
@@ -86,17 +82,17 @@ judge: 6 questions, 0.000 USD
 | A fetch with an answer | cmd/engram/client_fetch_test.go: TestClientFetch/A fetch with an answer | covered | pass | 8 |
 | A server with the fetch off | cmd/engram/client_fetch_test.go: TestClientFetch/A server with the fetch off | covered | pass | 8 |
 | No question | cmd/engram/client_fetch_test.go: TestClientFetch/No question | covered | pass | 8 |
-| A host that is not on the allowlist | cmd/engram/client_fetch_test.go: TestClientFetch/A host that is not on the allowlist | covered | pass | 8 |
+| A host that is not on the allowlist | internal/egress/target_test.go: TestEgressTarget/A host that is not on the allowlist; internal/server/fetch_test.go: TestFetchSourceArgs/a host that is not on the allowlist | covered | pass | 9 |
 | JSON output | cmd/engram/client_fetch_test.go: TestClientFetch/JSON output | covered | pass | 8 |
 | Read verb row | cmd/engram/golden_test.go: TestCatalogGolden | covered | pass | 8 |
 | Delete row | cmd/engram/golden_test.go: TestCatalogGolden | covered | pass | 8 |
 | Fetch row | cmd/engram/catalog_test.go: TestCatalogFetchRow/Fetch row | covered | pass | 8 |
-| An allowlisted https URL is requested | internal/egress/target_test.go: TestEgressTarget/An allowlisted https URL is requested; internal/server/fetch_wiring_test.go: TestFetchWiring/The facts of a documentation page | covered | pass | 8 |
+| An allowlisted https URL is requested | internal/egress/target_test.go: TestEgressTarget/An allowlisted https URL is requested | covered | pass | 9 |
 | A host that is not on the allowlist | internal/egress/target_test.go: TestEgressTarget/A host that is not on the allowlist; internal/server/fetch_test.go: TestFetchSourceArgs/a host that is not on the allowlist | covered | pass | 8 |
-| A plain http URL | internal/egress/target_test.go: TestEgressTarget/A plain http URL; internal/server/fetch_test.go: TestFetchSourceArgs/plain http | covered | pass | 8 |
-| A URL with user information | internal/egress/target_test.go: TestEgressTarget/A URL with user information | partial | pass | 8 |
-| A port other than 443 | internal/egress/target_test.go: TestEgressTarget/A port other than 443 | covered | pass | 8 |
-| A URL that does not parse | internal/egress/target_test.go: TestEgressTarget/A URL that does not parse | covered | pass | 8 |
+| A plain http URL | internal/egress/target_test.go: TestEgressTarget/A plain http URL; internal/server/fetch_test.go: TestFetchSourceArgs/plain http | covered | pass | 9 |
+| A URL with user information | internal/server/fetch_test.go: TestFetchAudit/A URL with user information; internal/egress/target_test.go: TestEgressTarget/A URL with user information | covered | pass | 9 |
+| A port other than 443 | internal/egress/target_test.go: TestEgressTarget/A port other than 443 | covered | pass | 9 |
+| A URL that does not parse | internal/egress/target_test.go: TestEgressTarget/A URL that does not parse | covered | pass | 9 |
 | Case and a trailing dot | internal/egress/target_test.go: TestEgressTarget/Case and a trailing dot | covered | pass | 8 |
 | A subdomain is a different host | internal/egress/target_test.go: TestEgressTarget/A subdomain is a different host | covered | pass | 8 |
 | A wildcard entry | internal/config/fetch_test.go: TestEgressSettings/A wildcard entry | covered | pass | 8 |
@@ -108,9 +104,9 @@ judge: 6 questions, 0.000 USD
 | Four redirect hops | internal/egress/egress_test.go: TestEgressRedirects/Four redirect hops | covered | pass | 8 |
 | An allowlisted host resolves to loopback | internal/egress/egress_test.go: TestEgressBlockedAddress/An allowlisted host resolves to loopback | covered | pass | 8 |
 | An allowlisted host resolves to the cloud metadata address | internal/egress/egress_test.go: TestEgressBlockedAddress/An allowlisted host resolves to the cloud metadata address | covered | pass | 8 |
-| A slow answer | internal/egress/egress_test.go: TestEgressBounds/A slow answer | partial | pass | 8 |
-| A body over the bound | internal/egress/egress_test.go: TestEgressBounds/A body over the bound | partial | pass | 8 |
-| A body at the bound | internal/egress/egress_test.go: TestEgressBounds/A body at the bound | partial | pass | 8 |
+| A slow answer | internal/server/fetch_wiring_test.go: TestFetchWiring/ENGRAM_EGRESS_TIMEOUT bounds the request; internal/egress/egress_test.go: TestEgressBounds/A slow answer | covered | pass | 9 |
+| A body over the bound | internal/server/fetch_wiring_test.go: TestFetchWiring/ENGRAM_EGRESS_MAX_BYTES bounds the body/A body over the bound; internal/egress/egress_test.go: TestEgressBounds/A body over the bound | covered | pass | 9 |
+| A body at the bound | internal/server/fetch_wiring_test.go: TestFetchWiring/ENGRAM_EGRESS_MAX_BYTES bounds the body/A body at the bound; internal/egress/egress_test.go: TestEgressBounds/A body at the bound | covered | pass | 9 |
 | The headers of a request | internal/server/fetch_wiring_test.go: TestFetchWiring/The headers of a request; internal/egress/egress_test.go: TestEgressHeaders/The headers of a request | covered | pass | 8 |
 | A 404 answer | internal/egress/egress_test.go: TestEgressFailureClass/A 404 answer | covered | pass | 8 |
 | A refused connection | internal/egress/egress_test.go: TestEgressFailureClass/A refused connection | covered | pass | 8 |
@@ -158,6 +154,7 @@ None.
 - exit 0: `gh issue list -R seanb4t/engram --search 'fetch in:title' --state open`
 - exit 0: `gh issue view 1094 -R seanb4t/engram --comments`
 - exit 0: `gh issue view 1106 -R seanb4t/engram --comments`
+- exit 0: `go build ./... && go test ./internal/surfaces ./internal/server -run 'TestToolAnnotations|OpenWorld'`
 - exit 0: `go build ./... && go vet ./internal/fetch`
 - exit 0: `go mod tidy && go build ./...`
 - exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogBlastRadiusMatchesToolClasses$' # cmd/engram: TestCatalogBlastRadiusMatchesToolClasses`
@@ -244,6 +241,8 @@ None.
 - exit 0: `go test -v ./internal/server -run TestFetchSourceConnect`
 - exit 0: `go test -v ./internal/server -run TestPropertyFetchWritesNothing`
 - exit 0: `go test -v ./internal/summarize -run 'TestReduceFence|TestPropertyReduceFence'`
+- exit 0: `go test ./internal/egress -run '^$' -fuzz FuzzEgressTarget -fuzztime 60s`
+- exit 0: `go test ./internal/server -run '^$' -fuzz FuzzFetchSourceArgs -fuzztime 60s`
 - exit 0: `task && task chart:validate && task ui:build`
 - exit 0: `task chart:validate && helm template charts/engram --set memory.fetch.provider=builtin --set 'memory.egress.allowedHosts={pkg.go.dev,go.dev}' | rg 'ENGRAM_FETCH_PROVIDER|ENGRAM_EGRESS_ALLOWED_HOSTS' -A1`
 - exit 0: `task lint:markdown`
@@ -257,9 +256,15 @@ None.
 - exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogGolden$' # cmd/engram/golden_test.go: TestCatalogGolden`
 - exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogBlastRadiusMatchesToolClasses$' # cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses`
 - exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogBlastRadiusMatchesToolClasses$' # covered_by item: with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses`
-- exit 0: `go build ./... && go test ./internal/surfaces ./internal/server -run 'TestToolAnnotations|OpenWorld'`
-- exit 0: `go test ./internal/egress -run '^$' -fuzz FuzzEgressTarget -fuzztime 60s`
-- exit 0: `go test ./internal/server -run '^$' -fuzz FuzzFetchSourceArgs -fuzztime 60s`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$/^ENGRAM_EGRESS_MAX_BYTES_bounds_the_body$' # TestFetchWiring/ENGRAM_EGRESS_MAX_BYTES bounds the body`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$/^ENGRAM_EGRESS_TIMEOUT_bounds_the_request$' # TestFetchWiring/ENGRAM_EGRESS_TIMEOUT bounds the request`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchAudit$/^A_URL_with_user_information$' # TestFetchAudit/A URL with user information`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$' # internal/egress/egress_test.go: TestEgressBounds`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$' # internal/egress/target_test.go: TestEgressTarget`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$/^ENGRAM_EGRESS_MAX_BYTES_bounds_the_body$/^A_body_over_the_bound$' # internal/server/fetch_wiring_test.go: TestFetchWiring/ENGRAM_EGRESS_MAX_BYTES bounds the body/A body over the bound`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$/^ENGRAM_EGRESS_MAX_BYTES_bounds_the_body$/^A_body_at_the_bound$' # internal/server/fetch_wiring_test.go: TestFetchWiring/ENGRAM_EGRESS_MAX_BYTES bounds the body/A body at the bound`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$/^A_body_over_the_bound$' # internal/egress/egress_test.go: TestEgressBounds/A body over the bound`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$/^A_body_at_the_bound$' # internal/egress/egress_test.go: TestEgressBounds/A body at the bound`
 
 ## Dropped
 
@@ -267,15 +272,10 @@ None.
 
 ## Lens notes
 
-- verify: All 30 tasks of apply.json are done; no open-task finding.
-- verify: Prior rows R-30 and R-31 (no verification run for 'Read verb row' and 'Delete row') are gone: verification-runs.txt holds passing runs of TestCatalogGolden and TestCatalogBlastRadiusMatchesToolClasses.
-- verify: The catalog and help list the fetch --timeout default as 30s, while fetchTimeout makes the effective default 90s when neither --timeout nor ENGRAM_TIMEOUT is set (cmd/engram/client_fetch.go:103). guides/cli.md states 90 seconds. No scenario of this batch names the timeout.
-- verify: R-27 is gone at head: the PDF subtest compares with sha256Hex, a test-local crypto/sha256 helper, and the text subtest pins a literal SHA-256 hex, so neither depends on hashOf.
-- verify: Task 2.4 asks for a resolver stub that maps an allowlisted host name to 127.0.0.1 and 169.254.169.254. TestEgressBlockedAddress allowlists the IP literals instead. The dial-time Control hook of safeurl refuses both the same way, so the scenario holds, but no test runs a name through DNS to the hook.
-- verify: Prior rows R-28, R-29 and R-33 (fixed): the defects are gone at head. TestFetchWiring sets ENGRAM_FETCH_MAX_ANSWER_CHARS=100 through buildFetcher and checks the 100-rune cut, and its 'The facts of a documentation page' and 'A 404 answer' subtests run the field mapping of fetch.Builtin with a pinned SHA-256.
-- verify: D16 names TestFetchDisabled 'with a counting provider and model'; the test instead asserts that fetcherFromConfig(default) returns nil, so no provider or model exists to call. Equivalent today because fetchEnabled is d.fetch != nil; when #1108 makes fetchEnabled a flag evaluation with a non-nil fetcher, a counting provider is needed to keep I2 tested.
-- verify: The 'A blocked address' row rests on two halves: TestFetchSourceFailures proves the handler result for a blocked_address failure (no status, no receipt, no model call) with a scripted provider, and TestEgressBlockedAddress (batch of outbound-guard) proves the resolution to 127.0.0.1 gives that class.
-- verify: The html media class of 'A documentation page answers the question' through fetch.Builtin rests on egress.Extract, graded in another batch; TestFetchWiring proves the Builtin copy of Media with a text/plain page.
+- verify: R-37 closed: TestFetchAudit/A URL with user information captures the default slog handler, calls deps.fetchSource with https://user:secret@pkg.go.dev/, and asserts hint=format, zero provider calls, and no 'secret' in the error or the log. The MCP middleware (instrument.go) logs only the error, which the test checks.
+- verify: R-38 closed: TestFetchWiring/ENGRAM_EGRESS_MAX_BYTES bounds the body sets MaxBytes "1024" in config.Config and runs buildFetcher; 1024 bytes succeed whole and 1025 bytes give too_large, so the default 2097152 or any other bound fails one case.
+- verify: R-39 closed: TestFetchWiring/ENGRAM_EGRESS_TIMEOUT bounds the request sets Timeout "1s" through buildFetcher and asserts timeout with the 5s parent context still live, so the 10s default would fail it. A configured bound anywhere under 5s would also pass; the scenario's THEN names only the outcome, so this is no finding.
+- verify: R-40 and R-41 closed: both retried requirements are MET at head.
 
 ## Ledger
 
@@ -314,11 +314,11 @@ None.
 | R-31 | 6 | 8 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"Delete row"] | resolved | resolved in round 8 from fixed 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | covered row 'Delete row' has no verification run |
 | R-32 | 6 | 8 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The main text and its hash"] | resolved | resolved in round 8 from fixed 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | the requirement 'The main text and its hash' is PARTIAL: The code produces both scenarios, and the white space scenario is proved by TestEgressContent and TestPropertyContentHash. The only test of 'A PDF answer' takes its expected hash from the production helper hashOf, so no test pins the SHA-256 that the requirement names (ver-1). |
 | R-33 | 6 | 8 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fetch returns a reduced answer and the source facts"] | resolved | resolved in round 8 from fixed 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | the requirement 'A fetch returns a reduced answer and the source facts' is PARTIAL: The code produces each THEN: runFetch copies the source facts and Reduce cuts the answer to runes. But the tests of 'A long model answer' and its multi-byte case pass the bound to summarize.New and never set ENGRAM_FETCH_MAX_ANSWER_CHARS, so the key-to-reducer wiring is untested (ver-1). The test of 'A documentation page answers the question' uses a scripted provider where the GIVEN names the built-in one, and no test runs the field mapping of fetch.Builtin (ver-2). |
-| R-37 | 8 | 8 | should-fix | in-change | false-test | ["artifact",["specs/outbound-guard/spec.md","Scenario: A URL with user information"],"the call fails with `field=url hint=format`, the server sends no request, and neither"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | The scenario 'A URL with user information' requires that neither the error text nor any log line holds `secret`. Its only test, the TestEgressTarget subtest, calls the target check alone and asserts only the hint and the error text. No test captures the log during a rejected fetch_source call, so a log line that echoed the raw URL on the rejection path would pass every test. |
-| R-38 | 8 | 8 | should-fix | in-change | false-test | ["artifact",["specs/outbound-guard/spec.md","Scenario: A body over the bound"],"**GIVEN** `ENGRAM_EGRESS_MAX_BYTES` is `1024`"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | The scenarios 'A body over the bound' and 'A body at the bound' start from ENGRAM_EGRESS_MAX_BYTES=1024, but TestEgressBounds passes 1024 straight to egress.New. buildFetcher passes the parsed key to egress.New, and every test that runs buildFetcher keeps the 2097152 default with a small body. If buildFetcher passed another bound, every test would still pass. This is the same gap R-28 named for ENGRAM_FETCH_MAX_ANSWER_CHARS. |
-| R-39 | 8 | 8 | should-fix | in-change | false-test | ["artifact",["specs/outbound-guard/spec.md","Scenario: A slow answer"],"**GIVEN** `ENGRAM_EGRESS_TIMEOUT` is `1s`"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | The scenario 'A slow answer' starts from ENGRAM_EGRESS_TIMEOUT=1s, but TestEgressBounds passes 100ms straight to egress.New. No test sets the key and runs buildFetcher against a slow page, so the path from ENGRAM_EGRESS_TIMEOUT to the guarded client is never run. If buildFetcher passed another timeout, every test would still pass. |
-| R-40 | 8 | 8 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Only an https URL on the egress allowlist is requested"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | the requirement 'Only an https URL on the egress allowlist is requested' is PARTIAL: The code produces each THEN: Shape refuses scheme, user information, port and parse failures with hint=format, the allowlist gives hint=enum, and both run before the provider, and the rejection path logs nothing. But the only test of 'A URL with user information' asserts the error text and not the log lines that the THEN also names (ver-1). The other five scenarios are covered. |
-| R-41 | 8 | 8 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Each response is bounded in time and size"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | the requirement 'Each response is bounded in time and size' is PARTIAL: The guarded client ends a slow answer with timeout and stops the read one byte past the bound, and TestEgressBounds proves both with values it passes to egress.New. The scenarios start from ENGRAM_EGRESS_TIMEOUT and ENGRAM_EGRESS_MAX_BYTES, and no test runs either key through buildFetcher to the client (ver-2, ver-3). |
+| R-37 | 8 | 9 | should-fix | in-change | false-test | ["artifact",["specs/outbound-guard/spec.md","Scenario: A URL with user information"],"the call fails with `field=url hint=format`, the server sends no request, and neither"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | The scenario 'A URL with user information' requires that neither the error text nor any log line holds `secret`. Its only test, the TestEgressTarget subtest, calls the target check alone and asserts only the hint and the error text. No test captures the log during a rejected fetch_source call, so a log line that echoed the raw URL on the rejection path would pass every test. |
+| R-38 | 8 | 9 | should-fix | in-change | false-test | ["artifact",["specs/outbound-guard/spec.md","Scenario: A body over the bound"],"**GIVEN** `ENGRAM_EGRESS_MAX_BYTES` is `1024`"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | The scenarios 'A body over the bound' and 'A body at the bound' start from ENGRAM_EGRESS_MAX_BYTES=1024, but TestEgressBounds passes 1024 straight to egress.New. buildFetcher passes the parsed key to egress.New, and every test that runs buildFetcher keeps the 2097152 default with a small body. If buildFetcher passed another bound, every test would still pass. This is the same gap R-28 named for ENGRAM_FETCH_MAX_ANSWER_CHARS. |
+| R-39 | 8 | 9 | should-fix | in-change | false-test | ["artifact",["specs/outbound-guard/spec.md","Scenario: A slow answer"],"**GIVEN** `ENGRAM_EGRESS_TIMEOUT` is `1s`"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | The scenario 'A slow answer' starts from ENGRAM_EGRESS_TIMEOUT=1s, but TestEgressBounds passes 100ms straight to egress.New. No test sets the key and runs buildFetcher against a slow page, so the path from ENGRAM_EGRESS_TIMEOUT to the guarded client is never run. If buildFetcher passed another timeout, every test would still pass. |
+| R-40 | 8 | 9 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Only an https URL on the egress allowlist is requested"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | the requirement 'Only an https URL on the egress allowlist is requested' is PARTIAL: The code produces each THEN: Shape refuses scheme, user information, port and parse failures with hint=format, the allowlist gives hint=enum, and both run before the provider, and the rejection path logs nothing. But the only test of 'A URL with user information' asserts the error text and not the log lines that the THEN also names (ver-1). The other five scenarios are covered. |
+| R-41 | 8 | 9 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Each response is bounded in time and size"] | fixed | 1bc803f4bf8c7b51340092ff261c8390d68fa807 | 8 |  |  | the requirement 'Each response is bounded in time and size' is PARTIAL: The guarded client ends a slow answer with timeout and stops the read one byte past the bound, and TestEgressBounds proves both with values it passes to egress.New. The scenarios start from ENGRAM_EGRESS_TIMEOUT and ENGRAM_EGRESS_MAX_BYTES, and no test runs either key through buildFetcher to the client (ver-2, ver-3). |
 
 ## Reviewed files
 
@@ -369,8 +369,8 @@ None.
 | internal/server/consent_test.go | da46ef366e089ac25765d9ff77006e09db0f8c48 |
 | internal/server/fetch.go | 0617d823361f683b556844eee8765cb1e8667f86 |
 | internal/server/fetch_property_test.go | ab3013633538bf057e06b0489482d4e18782374d |
-| internal/server/fetch_test.go | 336c62b9e2454d3b6f82ee899e5af5369d902791 |
-| internal/server/fetch_wiring_test.go | 5d12c2cdfb2241a2f0d3ba51721d9165a9d54656 |
+| internal/server/fetch_test.go | 1a9d0c64279a4ce0b17d7365548427203aae2a05 |
+| internal/server/fetch_wiring_test.go | 010829742081e0d3922f44b8ead1e658540fa801 |
 | internal/server/fetchreceipt.go | e551a8a1082948b056f4849a7b58c53d5112c701 |
 | internal/server/fetchreceipt_test.go | 844fa1cf556c70e3bd90fb6ed2dff23d82f4786f |
 | internal/server/model_derived_test.go | 4283a53ed945844d868d683cd508c5b61a9eefb6 |
