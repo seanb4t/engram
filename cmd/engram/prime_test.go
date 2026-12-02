@@ -424,7 +424,7 @@ func TestPrimeRequestShape(t *testing.T) {
 			t.Errorf("ListMemories request = %v, want limit 10, compact, recall-gated, one scope", lr)
 		}
 	}
-	var ruleScopes [][]string
+	ruleScopes := make([][]string, 0, len(f.rulesReqs))
 	for _, rr := range f.rulesReqs {
 		if rr.GetFull() {
 			t.Errorf("ListRules request = %v, want compact rules", rr)
