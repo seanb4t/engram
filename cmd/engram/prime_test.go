@@ -783,13 +783,24 @@ func TestPrimeDue(t *testing.T) {
 		}
 	})
 
-	t.Run("A failed due read fails prime", func(t *testing.T) {
+	t.Run("The due read fails", func(t *testing.T) {
 		f := defaultPrimeFixture()
-		f.dueErr = connect.NewError(connect.CodeUnauthenticated, errors.New("missing bearer token"))
+		f.dueErr = connect.NewError(connect.CodeUnavailable, errors.New("connection refused"))
 		out, err := primeRun(t, repo, nil, "--server", f.start(t))
-		wantExit(t, err, exitAuth)
-		if out != "" {
-			t.Fatalf("stdout = %q, want nothing", out)
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "## Rules", "## Repo-wide memories",
+			dueLine+" unknown, because the due read failed (unavailable). List them with: engram due\n")
+
+		out, err = primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		var doc struct {
+			Due primeDue `json:"due"`
+		}
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatalf("decode: %v\n%s", err, out)
+		}
+		if doc.Due.Error != "unavailable" {
+			t.Fatalf("due = %+v, want error unavailable", doc.Due)
 		}
 	})
 }

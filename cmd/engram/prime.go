@@ -32,8 +32,8 @@ import (
 // the agent to use.
 const primeDigestLimit = 10
 
-// primeDueLimit is the page size of the primer's one due read (design D10).
-// A full page makes the due line say "at least".
+// primeDueLimit is the page size of the primer's one due read. A full page
+// makes the due line say "at least".
 const primeDueLimit = 1000
 
 // primeDueScopesShown is how many scopes the due line names.
@@ -116,11 +116,14 @@ type primeRecall struct {
 }
 
 // primeDue counts the caller's due records outside the spine and overlay
-// scopes. scopes holds each such scope once, most records first.
+// scopes. scopes holds each such scope once, most records first. Error
+// names the Connect code of a failed due read, and the count is then
+// unknown.
 type primeDue struct {
 	Count   int      `json:"count"`
 	Scopes  []string `json:"scopes"`
 	AtLeast bool     `json:"at_least"`
+	Error   string   `json:"error,omitempty"`
 }
 
 func runPrime(cmd *cobra.Command, _ []string) error {
@@ -339,14 +342,15 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 // fetchPrimeDue reads one page of the caller's due records across every
 // scope they own, leaving out acknowledged ones, and counts those outside
 // the spine and overlay scopes. An older server that does not implement
-// the due read gives no due line and no error.
+// the due read gives no due line. Any other failure gives an unknown count
+// and never fails the primer, because the due line is advice.
 func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeDue, error) {
 	resp, err := client.ListDue(ctx, connect.NewRequest(&engramv1.ListDueRequest{Limit: primeDueLimit}))
 	if connect.CodeOf(err) == connect.CodeUnimplemented {
 		return primeDue{}, nil
 	}
 	if err != nil {
-		return primeDue{}, err
+		return primeDue{Error: connect.CodeOf(err).String()}, nil
 	}
 	perScope := map[string]int{}
 	d := primeDue{AtLeast: len(resp.Msg.GetRecords()) >= primeDueLimit}
@@ -371,6 +375,10 @@ func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClie
 // another scope. A full page with no record of another scope gives an
 // unknown count, because older records of other scopes can be past it.
 func writePrimeDue(b *strings.Builder, d primeDue) {
+	if d.Error != "" {
+		fmt.Fprintf(b, "\nDue in other scopes: unknown, because the due read failed (%s). List them with: %s\n", d.Error, dueCmd.CommandPath())
+		return
+	}
 	if d.Count == 0 && d.AtLeast {
 		fmt.Fprintf(b, "\nDue in other scopes: unknown, because the newest %d due records are all in this repository's scopes. List them with: %s\n", primeDueLimit, dueCmd.CommandPath())
 		return

@@ -965,7 +965,8 @@ The primer has five parts, in this order:
    page, the line says "at least" before the count. When the full page holds
    no record of another scope, the line says that the count is unknown. When
    no such record is due, or the server is older than the due read, this part
-   is not shown.
+   is not shown. If the due read fails in another way, the line says that the
+   count is unknown and names the failure, and prime still succeeds.
 5. **The catalog line.** It names `engram catalog`, the command that prints
    [the machine-readable catalog](#the-self-describe-catalog).
 
@@ -1041,7 +1042,7 @@ engram prime --output json | jq '.spine, .rule_scopes'
 | `rules` | The rules, in the record shape that `engram list` writes |
 | `memories.spine`, `memories.overlay`, `memories.user` | The digest records, in the same shape |
 | `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | `true` when the group holds 10 records, so older records exist. This is the JSON form of the full-group note. |
-| `due` | `{"count": ..., "scopes": [...], "at_least": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. `count` `0` with `at_least` `true` means that the count is unknown. |
+| `due` | `{"count": ..., "scopes": [...], "at_least": ..., "error": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. `count` `0` with `at_least` `true` means that the count is unknown. `error` names the failure of the due read, and is absent when the read succeeded. |
 | `catalog_command` | `engram catalog` |
 
 ### Server, credential and exit codes
