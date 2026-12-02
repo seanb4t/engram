@@ -125,7 +125,12 @@ the next `engram summarize-missing` sweep reclaims it. See `guides/configure.md`
 records are readable (never writable) by any **authenticated** caller — the
 shared read grant requires a non-empty owner-claim value. No issuer → single anonymous
 bucket (`owner==""`); anonymous callers (auth disabled) see only that bucket and
-cannot read other actors' `shared` records. The `set_visibility` tool and
+cannot read other actors' `shared` records. The user tier (`user`, `rule:user`,
+`discovery:user`, exact strings with no tail) is owner-only. No read by another
+caller returns a user-tier record, even one stored `shared` before the tier
+existed. A user-tier record never becomes `shared` (`field=shared
+hint=not_applicable`), and a write rejects a tailed user-tier scope
+(`field=scope hint=format`). The `set_visibility` tool and
 `update_memory`'s `shared` field toggle sharing; `update_memory`'s `tags` field
 replaces the tag set (omit to preserve, empty array to clear). `search_memory`
 and `list_memory` accept an optional `tags` filter — records must carry **all**
@@ -246,8 +251,10 @@ storing a discovery is always a separate, explicit `store_discovery` call.
 Rule tools: `store_rule` / `list_rules`, on Connect as `StoreRule` /
 `ListRules` (both delegate to the same core; `StoreRule` is a CSRF-gated
 write) and on the CLI as `engram store-rule` / `engram rules`. A rule is a 6th `category`: normative,
-user-blessed, always-shared ground truth in a dedicated `rule:repo:*` /
-`rule:project:*` scope. An agent proposes a rule candidate when it notices
+user-blessed ground truth in a dedicated `rule:repo:*` / `rule:project:*`
+scope, or in `rule:user` for the owner's own rules in every repository. A
+rule's visibility follows its tier: repository and project rules are `shared`,
+and `rule:user` rules are private. An agent proposes a rule candidate when it notices
 one; `store_rule` is invoked only after the user blesses it (never promoted
 unilaterally); its `summary` must be a single line (the index entry). `list_rules` returns the complete set — up to 1000
 rules per scope, the same shared recall maximum — for one or more `rule:*`

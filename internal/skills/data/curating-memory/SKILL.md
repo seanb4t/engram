@@ -269,7 +269,7 @@ repository of one owner. It has three scopes, each with no tail:
 
 | Scope | Holds | Example |
 |-------|-------|---------|
-| `user` | a preference, convention or gotcha that holds everywhere | "the default shell is fish" |
+| `user` | a preference, convention or gotcha that holds everywhere | "answer in short sentences" |
 | `rule:user` | a MUST-follow rule that holds everywhere | a commit-pathspec rule |
 | `discovery:user` | a discovery about a public source | a fact about a public library |
 

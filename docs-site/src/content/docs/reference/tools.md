@@ -92,7 +92,7 @@ or timestamps.
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
 | `content` | string | yes | The memory text to persist. Max `ENGRAM_MEMORY_MAX_CONTENT_BYTES` bytes (default 65536; see [Configuration](/guides/configure/)). |
-| `scope` | string | yes | `run:tier:repo` identifier, e.g. `eval-2026-05:project:selfhosted-cluster` |
+| `scope` | string | yes | `run:tier:repo` identifier, e.g. `eval-2026-05:project:selfhosted-cluster`, or `user` for your own records that apply in every repository. `user` takes no tail: `user:<anything>` is rejected with `field=scope hint=format`. |
 | `source` | string | yes | `user-said` or `agent-inferred` |
 | `category` | string | yes | `decision`, `preference`, `convention`, or `gotcha` |
 | `tags` | string[] | no | Free-form labels. At most `ENGRAM_MEMORY_MAX_TAGS` tags (default 128) of at most `ENGRAM_MEMORY_MAX_TAG_BYTES` bytes each (default 128). |
@@ -104,6 +104,9 @@ or timestamps.
 | `citations` | citation[] | no | Optional structured source anchors (same shape as [`store_discovery`](#store_discovery)'s `citations`, max 50); never inferred — only what you explicitly supply. Omit for none. |
 
 Returns the stored record's `id` and `short_id`.
+
+A record in `user` is owner-only: no other caller can read it, even when it is
+`shared`, and it never becomes `shared`.
 
 ---
 
@@ -437,7 +440,7 @@ summary), or clear it (empty `summary`) — or the update is rejected.
 |----------|------|----------|-------------|
 | `id` | string | yes | The UUID **or `short_id`** of the memory to update |
 | `content` | string | yes | The replacement text (re-embedded). Max `ENGRAM_MEMORY_MAX_CONTENT_BYTES` bytes (default 65536; see [Configuration](/guides/configure/)); enforced when the content changes. |
-| `shared` | bool | no | `true` = shared, `false` = private; omit to keep current visibility |
+| `shared` | bool | no | `true` = shared, `false` = private; omit to keep current visibility. A user-tier record stays private: `true` on a record in `user`, `rule:user` or `discovery:user` is rejected with `field=shared hint=not_applicable`. On a rule, a value that disagrees with the rule's tier is rejected. |
 | `tags` | string[] | no | Replaces the full tag set; an empty array clears all tags. Omit to keep the current tags. At most `ENGRAM_MEMORY_MAX_TAGS` tags (default 128) of at most `ENGRAM_MEMORY_MAX_TAG_BYTES` bytes each (default 128); enforced when the tag set changes. |
 | `summary` | string | no | Replace the summary; empty string clears it. Omit to keep the current summary. When changing `content`, must be addressed if `summary_source=client`. Max `ENGRAM_MEMORY_MAX_SUMMARY_BYTES` bytes (default 512). |
 
@@ -518,7 +521,7 @@ at session start.
 | `content` | string | yes | The understanding to cache (embedded and searched); max 64 KiB |
 | `kind` | string | yes | `map` (orientation/structure) or `fact` (pinned checkable claim) |
 | `citations` | citation[] | yes | At least one source anchor (max 50) |
-| `scope` | string | yes | Must start with `discovery:`, e.g. `discovery:repo:my-repo` |
+| `scope` | string | yes | Must start with `discovery:`, e.g. `discovery:repo:my-repo`, or be `discovery:user` for your own private discoveries. `discovery:user` takes no tail: `discovery:user:<anything>` is rejected with `field=scope hint=format`. |
 | `tags` | string[] | no | Free-form labels |
 | `summary` | string | no | Short human-readable summary |
 | `id` | string | no | Omit to create; supply the UUID **or `short_id`** to replace in place |
@@ -710,7 +713,7 @@ scope. Rules are the repository/project's normative ground truth.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
-| `scopes` | string[] | no | One or more `rule:*` scopes to fetch the complete rule set from; omit for every readable rule scope's rules |
+| `scopes` | string[] | no | One or more `rule:*` scopes to fetch the complete rule set from, `rule:user` included. Omit it for every readable rule scope's rules. `rule:user` returns only your own rules. |
 | `tags` | string[] | no | Restrict to rules carrying **all** listed tags (AND) |
 | `full` | bool | no | `true` adds full content; default returns the compact index shape |
 
