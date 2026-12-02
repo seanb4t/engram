@@ -990,7 +990,8 @@ engram prime --output json | jq '.spine, .rule_scopes'
 | `spine`, `overlay` | `{"scope": ..., "source": ...}`, or `null`. `source` is one of `flag`, `env`, `git_origin_remote`, `repo_directory_name` and `linked_worktree`. |
 | `rule_scopes` | The rule scopes that prime read |
 | `rules` | The rules, in the record shape that `engram list` writes |
-| `memories.spine`, `memories.overlay` | The digest records, in the same shape |
+| `memories.spine`, `memories.overlay`, `memories.user` | The digest records, in the same shape |
+| `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | `true` when the group holds 10 records, so older records exist. This is the JSON form of the full-group note. |
 | `catalog_command` | `engram catalog` |
 
 ### Server, credential and exit codes

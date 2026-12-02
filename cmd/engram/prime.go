@@ -397,7 +397,16 @@ type primeDoc struct {
 	RuleScopes     []string          `json:"rule_scopes"`
 	Rules          []json.RawMessage `json:"rules"`
 	Memories       primeMemoriesDoc  `json:"memories"`
+	MemoriesFull   primeFullDoc      `json:"memories_full"`
 	CatalogCommand string            `json:"catalog_command"`
+}
+
+// primeFullDoc is the JSON form of the text primer's full-group note: true
+// when a digest group holds the digest limit, so older records exist.
+type primeFullDoc struct {
+	Spine   bool `json:"spine"`
+	Overlay bool `json:"overlay"`
+	User    bool `json:"user"`
 }
 
 type primeMemoriesDoc struct {
@@ -411,6 +420,7 @@ func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall) error {
 		Spine:          s.spine,
 		Overlay:        s.overlay,
 		RuleScopes:     append([]string{}, s.ruleScopes...),
+		MemoriesFull:   primeFullDoc{Spine: r.spineFull, Overlay: r.overlayFull, User: r.userFull},
 		CatalogCommand: primeCatalogCommand(),
 	}
 	var err error

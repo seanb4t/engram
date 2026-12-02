@@ -768,12 +768,18 @@ func TestPrimeUserTierDigest(t *testing.T) {
 						ShortID string `json:"short_id"`
 					} `json:"user"`
 				} `json:"memories"`
+				MemoriesFull struct {
+					User *bool `json:"user"`
+				} `json:"memories_full"`
 			}
 			if err := json.Unmarshal([]byte(jsonOut), &doc); err != nil {
 				t.Fatalf("json: %v\n%s", err, jsonOut)
 			}
 			if len(doc.Memories.User) != c.n || doc.Memories.User[0].ShortID != "user000000" {
 				t.Errorf("memories.user = %+v, want %d records newest first", doc.Memories.User, c.n)
+			}
+			if got := doc.MemoriesFull.User; got == nil || *got != c.wantNote {
+				t.Errorf("%d user records: memories_full.user is missing or not %v:\n%s", c.n, c.wantNote, jsonOut)
 			}
 		}
 	})
