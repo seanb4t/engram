@@ -4,6 +4,8 @@
 package egress
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 
@@ -33,6 +35,12 @@ func page(sep func(i int) string) []byte {
 	return []byte(b.String())
 }
 
+// sha256Hex is the hash the spec names: SHA-256 as lower-case hex.
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
 func TestEgressContent(t *testing.T) {
 	t.Run("The hash ignores white space layout", func(t *testing.T) {
 		a := Extract(page(func(int) string { return " " }), "text/html; charset=utf-8", "https://pkg.go.dev/net/http")
@@ -47,7 +55,7 @@ func TestEgressContent(t *testing.T) {
 	t.Run("A PDF answer", func(t *testing.T) {
 		body := []byte("%PDF-1.7 bytes")
 		c := Extract(body, "application/pdf", "https://go.dev/x.pdf")
-		if c.Media != MediaPDF || c.Text != "" || c.Hash != hashOf(body) {
+		if c.Media != MediaPDF || c.Text != "" || c.Hash != sha256Hex(body) {
 			t.Fatalf("got %+v, want pdf, no main text and the hash of the body bytes", c)
 		}
 	})
@@ -63,7 +71,7 @@ func TestEgressContent(t *testing.T) {
 	}
 	t.Run("a text answer is its own main text", func(t *testing.T) {
 		c := Extract([]byte("line one\nline two"), "text/plain", "https://go.dev/x.txt")
-		if c.Text != "line one\nline two" || c.Hash != hashOf([]byte(c.Text)) {
+		if c.Text != "line one\nline two" || c.Hash != "b6858b03a6cae635deeaeab09a74e598979b72c917cbfff0bb3fe2cd05111dbc" {
 			t.Fatalf("got %+v", c)
 		}
 	})
