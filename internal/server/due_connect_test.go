@@ -26,8 +26,9 @@ func TestDueConnectParity(t *testing.T) {
 		e.put(e.owner, nil, off(-time.Hour))
 		ctx, cs := newMCPSession(t, e.d, e.owner)
 		structured, _ := callToolTextJSON(ctx, t, cs, "list_due", map[string]any{"scope": e.scope})
-		var mcpRows []string
-		for _, r := range structured["records"].([]any) {
+		records := structured["records"].([]any)
+		mcpRows := make([]string, 0, len(records))
+		for _, r := range records {
 			m := r.(map[string]any)
 			mcpRows = append(mcpRows, m["id"].(string)+" "+m["due_kind"].(string)+" "+m["due_at"].(string))
 		}
@@ -35,7 +36,7 @@ func TestDueConnectParity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ListDue: %v", err)
 		}
-		var connRows []string
+		connRows := make([]string, 0, len(resp.Msg.GetRecords()))
 		for _, r := range resp.Msg.GetRecords() {
 			connRows = append(connRows, r.GetMemory().GetId()+" "+r.GetDueKind()+" "+r.GetDueAt())
 		}
