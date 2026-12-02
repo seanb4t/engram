@@ -186,8 +186,8 @@ memory:
     maxAnswerChars: "" # ENGRAM_FETCH_MAX_ANSWER_CHARS; empty means the binary default of 2000
     reduceInputChars: "" # ENGRAM_FETCH_REDUCE_INPUT_CHARS; empty means the binary default of 60000
     reduceTimeout: "" # ENGRAM_FETCH_REDUCE_TIMEOUT; empty means the binary default of 60s
-  # Outbound requests to URLs that a caller supplies. The fetch tool and
-  # source revalidation share these values.
+  # Outbound requests to URLs that a caller supplies. Only the fetch tool
+  # reads these values.
   egress:
     allowedHosts: [] # ENGRAM_EGRESS_ALLOWED_HOSTS; exact lower-case host names, no wildcard, no IP address
     timeout: "" # ENGRAM_EGRESS_TIMEOUT; empty means the binary default of 10s

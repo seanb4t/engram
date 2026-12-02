@@ -1,5 +1,5 @@
 # engram memory MCP server. Multi-stage: build a static binary, ship it on
-# distroless. Base is golang:1.26 to satisfy go.mod's `go 1.26.3`.
+# distroless. The base image satisfies the `go` line of go.mod.
 # Note: CI (goreleaser) builds the binary itself and injects the real version;
 # this Dockerfile is the standalone/local build path (VERSION defaults to dev).
 FROM golang:1.27@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS build
