@@ -63,11 +63,10 @@ three SHALL preview, because none deletes or overwrites content.
 ### Requirement: Every new verb is catalogued with its blast radius
 
 `engram catalog` SHALL list each verb in this capability with a blast radius that holds for
-every invocation. The five read verbs, `due` and `fetch` SHALL be read-only. No write verb SHALL
-be read-only, and that includes `supersede` under `--validate-only`. `archive`, `restore`,
-`set-visibility`, `update`, `fetch`, `due ack` and `due done` SHALL be idempotent. `delete` and
-`update` SHALL be destructive, each with the row of its MCP tool, so each previews by default.
-Only `fetch` SHALL be open-world.
+every invocation. The read verbs, `due` and `fetch` SHALL be read-only, and no write verb SHALL
+be, `supersede --validate-only` included. `archive`, `restore`, `set-visibility`, `update`,
+`fetch`, `due ack` and `due done` SHALL be idempotent. `delete` and `update` SHALL be
+destructive with the row of their MCP tool, so each previews. Only `fetch` SHALL be open-world.
 
 #### Scenario: Read verb row
 
