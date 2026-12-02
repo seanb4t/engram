@@ -190,7 +190,7 @@ func TestFetchSourceArgs(t *testing.T) {
 		{"A blank question", docURL, " \t\n ", "question", HintRequired},
 		{"A question over the bound", docURL, strings.Repeat("q", 1025), "question", HintTooLong},
 		{"An empty URL", "", "q", "url", HintRequired},
-		{"A URL over the bound", urlOfBytes(egress.MaxURLBytes + 1), "q", "url", HintTooLong},
+		{"A URL over the bound", urlOfBytes(2049), "q", "url", HintTooLong},
 		{"a host that is not on the allowlist", "https://example.com/", "q", "url", HintEnum},
 		{"plain http", "http://pkg.go.dev/", "q", "url", HintFormat},
 	} {
@@ -205,7 +205,7 @@ func TestFetchSourceArgs(t *testing.T) {
 		})
 	}
 	t.Run("a URL of exactly 2048 bytes", func(t *testing.T) {
-		if res := r.call(t, urlOfBytes(egress.MaxURLBytes), "q"); !res.Enabled || res.Failure != "" {
+		if res := r.call(t, urlOfBytes(2048), "q"); !res.Enabled || res.Failure != "" {
 			t.Fatalf("got %+v, want the 2048-byte URL to pass the shape check", res)
 		}
 	})
