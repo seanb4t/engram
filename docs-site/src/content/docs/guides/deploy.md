@@ -46,6 +46,13 @@ The chart sets `ENGRAM_*` environment variables from these Helm values. Supply t
 | `memory.decisions.model` | `ENGRAM_DECISIONS_MODEL` | Decision model (default `typesafe/jev-1.13`, pinned) |
 | `memory.decisions.timeout` | `ENGRAM_DECISIONS_TIMEOUT` | Per-request decision call timeout (empty → binary default `10s`) |
 | `memory.decisions.concurrency` | `ENGRAM_DECISIONS_CONCURRENCY` | Cap on concurrent decision calls per batch (empty → binary default `4`) |
+| `memory.fetch.provider` | `ENGRAM_FETCH_PROVIDER` | Fetch provider of `fetch_source`; empty (default) keeps the fetch off, `builtin` turns it on. See [Fetch through engram](/guides/configure/#fetch-through-engram) |
+| `memory.fetch.maxAnswerChars` | `ENGRAM_FETCH_MAX_ANSWER_CHARS` | Bound of a fetch answer in characters (empty → binary default `2000`) |
+| `memory.fetch.reduceInputChars` | `ENGRAM_FETCH_REDUCE_INPUT_CHARS` | Bound of the page text sent to the model in characters (empty → binary default `60000`) |
+| `memory.fetch.reduceTimeout` | `ENGRAM_FETCH_REDUCE_TIMEOUT` | Timeout of one answer reduction (empty → binary default `60s`) |
+| `memory.egress.allowedHosts` | `ENGRAM_EGRESS_ALLOWED_HOSTS` | List of exact lower-case host names that the server can fetch from; empty (default) allows no host |
+| `memory.egress.timeout` | `ENGRAM_EGRESS_TIMEOUT` | Timeout of one outbound request (empty → binary default `10s`) |
+| `memory.egress.maxBytes` | `ENGRAM_EGRESS_MAX_BYTES` | Bound of one outbound response body in bytes (empty → binary default `2097152`) |
 | `memory.search.ranker` | `ENGRAM_SEARCH_RANKER` | Search ranker; `lexical` (default; renders no variable) or `jev` (opt-in reranking of `search_memory` and `search_discovery` by the decision provider, adding a per-hit `relevance`; requires `memory.decisions.provider`) |
 | `memory.search.rerankTimeout` | `ENGRAM_SEARCH_RERANK_TIMEOUT` | Per-search rerank call timeout, one attempt and no retry (empty → binary default `2s`) |
 | `memory.search.rerankAudit` | `ENGRAM_SEARCH_RERANK_AUDIT` | `"true"` logs every reranked search's query text and candidate ids (never content) for offline grading; empty renders no variable (off). Only rendered with `ranker: jev` |

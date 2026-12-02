@@ -23,7 +23,8 @@ const (
 	CSRFHeaderName = "X-CSRF-Token"
 )
 
-// csrfWriteProcedures is the write-only allowlist (D-07): the CSRF
+// csrfWriteProcedures is the set of procedures a cross-site request must not
+// start (D-07): the writes, plus FetchSource. The CSRF
 // interceptor gates on this set instead of every Connect procedure. Keyed on
 // the generated Procedure string constants (never a hand-maintained path
 // list, Pitfall 3) so a proto regen can't silently drift the allowlist away
@@ -42,6 +43,9 @@ var csrfWriteProcedures = map[string]bool{
 	engramv1connect.EngramServiceArchiveMemoryProcedure:   true,
 	engramv1connect.EngramServiceRestoreMemoryProcedure:   true,
 	engramv1connect.EngramServiceSupersedeMemoryProcedure: true,
+	// FetchSource writes nothing, but it starts an outbound request, which a
+	// cross-site request must not do.
+	engramv1connect.EngramServiceFetchSourceProcedure: true,
 }
 
 // newConnectCSRFInterceptor returns a unary interceptor enforcing the

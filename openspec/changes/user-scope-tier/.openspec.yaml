@@ -1,9 +1,9 @@
 schema: spec-driven-reviewed
 created: 2026-12-01
 goal: >-
-  Add a user tier above the repository spine. A rule, a preference or a research note in the user tier applies in
-  every repository of its owner. A user form of the rule scope, the discovery scope and the memory spine. The session
-  primer shows user-tier rules and recent user-tier records in every repository. A user-tier rule is readable only by
-  its owner. Today every rule is stored as `shared`, so "rules are always shared" stays true for the repository and
-  project tiers only. A duplicate rule moves to the user tier by proposal, one at a time, with consent. There is no
-  bulk migration. Out of scope: sharing user-tier records with other owners.
+  Add a user tier above the repository spine. A rule, a preference or a research note in the user tier applies in every repository
+  of its owner. A user form of the rule scope, the discovery scope and the memory spine. The session primer shows user-tier
+  rules and recent user-tier records in every repository. A user-tier rule is readable only by its owner. Today every rule
+  is stored as `shared`, so "rules are always shared" stays true for the repository and project tiers only. A duplicate rule
+  moves to the user tier by proposal, one at a time, with consent. There is no bulk migration. Out of scope: sharing user-tier
+  records with other owners.

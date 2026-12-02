@@ -175,14 +175,21 @@ func csrfWriteCases(futureNotBefore *timestamppb.Timestamp) []csrfWriteRPCCase {
 				return doCSRFWrite(ctx, c.SupersedeMemory, &engramv1.SupersedeMemoryRequest{Content: "valid content", Scope: "test:scope", Source: "agent-inferred", Category: "decision", Supersedes: []string{"some-id"}}, h)
 			},
 		},
+		{
+			name: "FetchSource",
+			call: func(ctx context.Context, c engramv1connect.EngramServiceClient, h csrfHeaders) error {
+				return doCSRFWrite(ctx, c.FetchSource, &engramv1.FetchSourceRequest{Url: "https://pkg.go.dev/", Question: "q"}, h)
+			},
+		},
 	}
 }
 
 // TestCSRFWriteProcedureAllowlist pins csrfWriteProcedures at the data level
-// (SC3 / T-16-08): exactly the ten generated write Procedure constants
+// (SC3 / T-16-08): exactly the eleven generated Procedure constants
 // (the original six plus milestone 2026-09-25.01 Phase 3's
 // ArchiveMemory/RestoreMemory (D-15), plan 03-02's SupersedeMemory
-// (D-15) and change cli-parity's StoreRule), and none of the read
+// (D-15), change cli-parity's StoreRule and change discovery-engram-fetch's
+// FetchSource), and none of the read
 // Procedure constants — independent of,
 // and a faster backstop than, the full httptest matrices below.
 func TestCSRFWriteProcedureAllowlist(t *testing.T) {
@@ -199,9 +206,12 @@ func TestCSRFWriteProcedureAllowlist(t *testing.T) {
 		// StoreRule (change cli-parity): the store_rule MCP tool's Connect
 		// lane, a write Procedure gated like StoreDiscovery.
 		engramv1connect.EngramServiceStoreRuleProcedure,
+		// FetchSource (change discovery-engram-fetch): it writes nothing,
+		// but it starts an outbound request.
+		engramv1connect.EngramServiceFetchSourceProcedure,
 	}
-	if got := len(csrfWriteProcedures); got != 10 {
-		t.Fatalf("csrfWriteProcedures has %d entries, want exactly 10", got)
+	if got := len(csrfWriteProcedures); got != 11 {
+		t.Fatalf("csrfWriteProcedures has %d entries, want exactly 11", got)
 	}
 	for _, p := range wantWrite {
 		if !csrfWriteProcedures[p] {

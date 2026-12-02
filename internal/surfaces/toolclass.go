@@ -26,7 +26,7 @@ type Class struct {
 	// the same arguments has no additional effect on the environment
 	// under EVERY valid invocation (D-09).
 	Idempotent bool
-	// OpenWorld is always false across this table: engram is a closed
+	// OpenWorld is false on every row except fetch_source: engram is a closed
 	// memory domain, never an "open world of external entities" (D-10).
 	// go-sdk's OpenWorldHint defaults to true when unset (nil), so this
 	// field exists to be explicitly written, never omitted.
@@ -126,6 +126,12 @@ var operations = []Operation{
 	{
 		MCPTool: "search_discovery", CLICommand: "search-discovery",
 		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+	},
+	{
+		MCPTool: "fetch_source", CLICommand: "fetch",
+		// The one open-world row: the call reads a page outside engram. It
+		// writes nothing, so it is read-only, and a repeat changes nothing.
+		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: true},
 	},
 	{
 		MCPTool: "set_visibility", CLICommand: "set-visibility",

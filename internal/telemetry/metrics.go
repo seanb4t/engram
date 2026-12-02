@@ -61,6 +61,7 @@ type layerMetrics struct {
 	storeDur metric.Float64Histogram
 	embedDur metric.Float64Histogram
 	authDur  metric.Float64Histogram
+	fetches  metric.Int64Counter
 }
 
 // layer is nil until InitLayerMetrics runs (telemetry disabled => helpers no-op).
@@ -77,7 +78,9 @@ func InitLayerMetrics(m metric.Meter) {
 		metric.WithUnit("ms"), metric.WithDescription("embedder call latency"))
 	authDur, _ := m.Float64Histogram("engram.auth.verify.duration",
 		metric.WithUnit("ms"), metric.WithDescription("token verification latency"))
-	layer = &layerMetrics{storeDur: storeDur, embedDur: embedDur, authDur: authDur}
+	fetches, _ := m.Int64Counter("engram.fetch.calls",
+		metric.WithUnit("{call}"), metric.WithDescription("fetch_source calls by outcome"))
+	layer = &layerMetrics{storeDur: storeDur, embedDur: embedDur, authDur: authDur, fetches: fetches}
 }
 
 func outcomeOf(err error) string {
@@ -107,6 +110,15 @@ func RecordEmbed(ctx context.Context, start time.Time, err error) {
 	}
 	layer.embedDur.Record(ctx, msSince(start),
 		metric.WithAttributes(attribute.String("outcome", outcomeOf(err))))
+}
+
+// RecordFetch counts one fetch_source call by outcome. The outcome is a
+// failure class, ok, or disabled for an off switch.
+func RecordFetch(ctx context.Context, outcome string) {
+	if layer == nil {
+		return
+	}
+	layer.fetches.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome)))
 }
 
 // RecordAuthVerify records one token verification's latency keyed by outcome.

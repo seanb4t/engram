@@ -482,6 +482,37 @@ func (a *engramAPI) StoreDiscovery(ctx context.Context, req *connect.Request[eng
 	return connect.NewResponse(idsToStoreDiscoveryResponse(id, shortID)), nil
 }
 
+// FetchSource is the fetch_source MCP tool's Connect lane. It delegates to
+// the same deps.fetchSource core, so the off answer, the failure classes, the
+// external mark and every field=/hint= rejection match on both lanes. It is a
+// CSRF-gated call, because a cross-site request must not start an outbound
+// request.
+func (a *engramAPI) FetchSource(ctx context.Context, req *connect.Request[engramv1.FetchSourceRequest]) (*connect.Response[engramv1.FetchSourceResponse], error) {
+	c, err := callerFromConnectContext(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	res, err := a.d.fetchSource(ctx, c, fetchSourceArgs{URL: req.Msg.GetUrl(), Question: req.Msg.GetQuestion()})
+	if err != nil {
+		return nil, connectError(ctx, err)
+	}
+	return connect.NewResponse(fetchResultToResponse(res)), nil
+}
+
+func fetchResultToResponse(r fetchSourceResult) *engramv1.FetchSourceResponse {
+	out := &engramv1.FetchSourceResponse{
+		Enabled: r.Enabled, Answer: r.Answer, Origin: r.Origin, Notice: r.Notice,
+		Truncated: r.Truncated, Failure: r.Failure, Receipt: r.Receipt,
+	}
+	if s := r.Source; s != nil {
+		out.Source = &engramv1.FetchedSource{
+			Url: s.URL, FinalUrl: s.FinalURL, Status: int32(s.Status), MediaClass: s.MediaClass,
+			Etag: s.ETag, LastModified: s.LastModified, ContentHash: s.ContentHash, FetchedAt: s.FetchedAt,
+		}
+	}
+	return out
+}
+
 // StoreRule (change cli-parity) is the store_rule MCP tool's Connect lane:
 // the same thin-adapter shape as StoreDiscovery, delegating to the SAME
 // deps.storeRule core, so the always-shared posture, the short_id
@@ -735,6 +766,9 @@ func (d *deps) mountConnect(mux *http.ServeMux, resolve connectResolver, csrfVer
 	otelIc, err := otelconnect.NewInterceptor()
 	if err != nil {
 		return fmt.Errorf("otelconnect interceptor: %w", err)
+	}
+	if err := d.ensureReceiptSigner(); err != nil {
+		return err
 	}
 	validator, err := protovalidate.New()
 	if err != nil {

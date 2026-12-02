@@ -89,7 +89,7 @@ func TestStartupAcceptsHostedChatBaseURL(t *testing.T) {
 // handler directly rather than going through registration. Adding a tool should
 // require updating this list deliberately.
 var documentedTools = []string{
-	"archive_memory", "delete_all", "delete_memory", "get_memory", "list_memory",
+	"archive_memory", "delete_all", "delete_memory", "fetch_source", "get_memory", "list_memory",
 	"list_rules", "list_scheduled", "list_tags", "related_memories", "restore_memory", "schedule_memory",
 	"search_discovery", "search_memory", "set_visibility", "store_discovery",
 	"store_memory", "store_rule", "supersede_memory", "update_memory",

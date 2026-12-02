@@ -157,7 +157,7 @@ xattr -d com.apple.quarantine "$engram_bin_dir/engram"
 Building from source is optional for development. Released binaries already
 include setup. Start from a local checkout of
 [engram](https://github.com/seanb4t/engram), with
-the Go version required by its `go.mod` (currently Go 1.26.3). Building may download
+the Go version that the `go` line of its `go.mod` names. Building may download
 the checkout's Go dependencies.
 
 From the repository root, choose an absolute temporary output directory. Record

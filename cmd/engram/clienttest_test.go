@@ -55,6 +55,7 @@ type stubEngramService struct {
 	archiveFn        func(context.Context, *engramv1.ArchiveMemoryRequest) (*engramv1.ArchiveMemoryResponse, error)
 	restoreFn        func(context.Context, *engramv1.RestoreMemoryRequest) (*engramv1.RestoreMemoryResponse, error)
 	supersedeFn      func(context.Context, *engramv1.SupersedeMemoryRequest) (*engramv1.SupersedeMemoryResponse, error)
+	fetchFn          func(context.Context, *engramv1.FetchSourceRequest) (*engramv1.FetchSourceResponse, error)
 
 	// readOnly, when set, fails that test on any write RPC: the evidence
 	// that the terminal console only reads.
@@ -211,6 +212,11 @@ func stubWrite[Req, Resp any](ctx context.Context, s *stubEngramService, procedu
 
 func (s *stubEngramService) StoreDiscovery(ctx context.Context, req *connect.Request[engramv1.StoreDiscoveryRequest]) (*connect.Response[engramv1.StoreDiscoveryResponse], error) {
 	return stubWrite(ctx, s, "StoreDiscovery", req, s.storeDiscoveryFn)
+}
+
+// FetchSource counts as a write call: it is CSRF-gated on the server.
+func (s *stubEngramService) FetchSource(ctx context.Context, req *connect.Request[engramv1.FetchSourceRequest]) (*connect.Response[engramv1.FetchSourceResponse], error) {
+	return stubWrite(ctx, s, "FetchSource", req, s.fetchFn)
 }
 
 func (s *stubEngramService) StoreRule(ctx context.Context, req *connect.Request[engramv1.StoreRuleRequest]) (*connect.Response[engramv1.StoreRuleResponse], error) {

@@ -95,6 +95,9 @@ const (
 	// EngramServiceUnderstandQueryProcedure is the fully-qualified name of the EngramService's
 	// UnderstandQuery RPC.
 	EngramServiceUnderstandQueryProcedure = "/engram.v1.EngramService/UnderstandQuery"
+	// EngramServiceFetchSourceProcedure is the fully-qualified name of the EngramService's FetchSource
+	// RPC.
+	EngramServiceFetchSourceProcedure = "/engram.v1.EngramService/FetchSource"
 )
 
 // EngramServiceClient is a client for the engram.v1.EngramService service.
@@ -128,6 +131,8 @@ type EngramServiceClient interface {
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// --- query understanding (milestone 2026-09-25.01 Phase 6, D-02: Connect-only, no MCP tool or CLI verb) ---
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
+	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
+	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
 }
 
 // NewEngramServiceClient constructs a client for the engram.v1.EngramService service. By default,
@@ -267,6 +272,12 @@ func NewEngramServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(engramServiceMethods.ByName("UnderstandQuery")),
 			connect.WithClientOptions(opts...),
 		),
+		fetchSource: connect.NewClient[v1.FetchSourceRequest, v1.FetchSourceResponse](
+			httpClient,
+			baseURL+EngramServiceFetchSourceProcedure,
+			connect.WithSchema(engramServiceMethods.ByName("FetchSource")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -293,6 +304,7 @@ type engramServiceClient struct {
 	relatedMemories   *connect.Client[v1.RelatedMemoriesRequest, v1.RelatedMemoriesResponse]
 	listTags          *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
 	understandQuery   *connect.Client[v1.UnderstandQueryRequest, v1.UnderstandQueryResponse]
+	fetchSource       *connect.Client[v1.FetchSourceRequest, v1.FetchSourceResponse]
 }
 
 // ListScopes calls engram.v1.EngramService.ListScopes.
@@ -400,6 +412,11 @@ func (c *engramServiceClient) UnderstandQuery(ctx context.Context, req *connect.
 	return c.understandQuery.CallUnary(ctx, req)
 }
 
+// FetchSource calls engram.v1.EngramService.FetchSource.
+func (c *engramServiceClient) FetchSource(ctx context.Context, req *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error) {
+	return c.fetchSource.CallUnary(ctx, req)
+}
+
 // EngramServiceHandler is an implementation of the engram.v1.EngramService service.
 type EngramServiceHandler interface {
 	ListScopes(context.Context, *connect.Request[v1.ListScopesRequest]) (*connect.Response[v1.ListScopesResponse], error)
@@ -431,6 +448,8 @@ type EngramServiceHandler interface {
 	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// --- query understanding (milestone 2026-09-25.01 Phase 6, D-02: Connect-only, no MCP tool or CLI verb) ---
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
+	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
+	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
 }
 
 // NewEngramServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -566,6 +585,12 @@ func NewEngramServiceHandler(svc EngramServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(engramServiceMethods.ByName("UnderstandQuery")),
 		connect.WithHandlerOptions(opts...),
 	)
+	engramServiceFetchSourceHandler := connect.NewUnaryHandler(
+		EngramServiceFetchSourceProcedure,
+		svc.FetchSource,
+		connect.WithSchema(engramServiceMethods.ByName("FetchSource")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/engram.v1.EngramService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case EngramServiceListScopesProcedure:
@@ -610,6 +635,8 @@ func NewEngramServiceHandler(svc EngramServiceHandler, opts ...connect.HandlerOp
 			engramServiceListTagsHandler.ServeHTTP(w, r)
 		case EngramServiceUnderstandQueryProcedure:
 			engramServiceUnderstandQueryHandler.ServeHTTP(w, r)
+		case EngramServiceFetchSourceProcedure:
+			engramServiceFetchSourceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -701,4 +728,8 @@ func (UnimplementedEngramServiceHandler) ListTags(context.Context, *connect.Requ
 
 func (UnimplementedEngramServiceHandler) UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("engram.v1.EngramService.UnderstandQuery is not implemented"))
+}
+
+func (UnimplementedEngramServiceHandler) FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("engram.v1.EngramService.FetchSource is not implemented"))
 }

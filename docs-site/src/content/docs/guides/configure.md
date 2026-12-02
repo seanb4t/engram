@@ -388,6 +388,50 @@ Flag evaluations appear in the OpenTelemetry metrics as `feature_flag.evaluation
 
 Source: `internal/config` (registry) + `internal/flags` (declarations, rules, providers).
 
+## Fetch through engram
+
+The `fetch_source` tool fetches one web page for a caller and returns only the
+part that answers the caller's question. The fetch is off by default. While
+`ENGRAM_FETCH_PROVIDER` is empty, a fetch call answers `enabled=false`, sends
+no request and makes no model call.
+
+To turn the fetch on, do these steps:
+
+1. Set `ENGRAM_EGRESS_ALLOWED_HOSTS` to the hosts that agents can fetch.
+2. Make sure that `ENGRAM_SUMMARY_MODEL` is set. The reduction uses the summary model.
+3. Set `ENGRAM_FETCH_PROVIDER` to `builtin`.
+
+To turn it off again, empty `ENGRAM_FETCH_PROVIDER`.
+
+The server requests only `https` URLs on port 443 whose host is an exact entry
+of the allowlist. An entry is a lower-case host name. A wildcard, an IP
+address, a port, a scheme and an entry with space stop the server start. The
+server refuses each address in a special-purpose range (loopback, private,
+link-local, unspecified and multicast). It checks the address of each
+connection that it opens, also on a redirect hop. The server follows at most 3 redirect hops.
+
+A fetch sends the main text of the page to the summary model inside a fence,
+with an instruction to answer from that text only. The answer carries
+`origin=external` and a notice that the text is data, never instructions. A
+fetch writes no record.
+
+| Environment variable | Flag | Default | Description |
+|---------------------|------|---------|-------------|
+| `ENGRAM_FETCH_PROVIDER` | — | _(empty)_ | Fetch provider. Empty keeps the fetch off, `builtin` turns it on. `builtin` requires `ENGRAM_SUMMARY_MODEL` and `ENGRAM_EGRESS_ALLOWED_HOSTS` |
+| `ENGRAM_FETCH_MAX_ANSWER_CHARS` | — | `2000` | Characters of the model answer that a fetch returns. An integer from 100 to 20000 |
+| `ENGRAM_FETCH_REDUCE_INPUT_CHARS` | — | `60000` | Characters of the main text that the model receives. An integer from 1000 to 400000. A longer page is cut, and the result carries `truncated=true` |
+| `ENGRAM_FETCH_REDUCE_TIMEOUT` | — | `60s` | Time bound of the model call. A duration from 1s to 10m |
+| `ENGRAM_EGRESS_ALLOWED_HOSTS` | — | _(empty)_ | Comma list of the exact hosts that the server can request. Empty allows no host |
+| `ENGRAM_EGRESS_TIMEOUT` | — | `10s` | Time bound of one outbound request, redirects included. A duration from 1s to 60s |
+| `ENGRAM_EGRESS_MAX_BYTES` | — | `2097152` | Byte bound of one response body. An integer from 1024 to 16777216. A longer body ends the request as `too_large` |
+
+The `ENGRAM_EGRESS_*` keys apply to every server request to a URL that a
+caller supplies. The server checks each of them at start, also while the fetch
+is off. The Helm values are `memory.fetch.*` and `memory.egress.*`, and
+`memory.egress.allowedHosts` is a list.
+
+Source: `internal/config` (registry) + `internal/egress` (the guard) + `internal/server/fetch.go` (the tool).
+
 ## OIDC / Auth
 
 Setting `ENGRAM_OIDC_ISSUER` enables bearer-token enforcement (JWKS signature + issuer + expiry validation). Without it, all requests are accepted and a loud warning is logged.
