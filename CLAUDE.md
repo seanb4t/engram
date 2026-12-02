@@ -59,6 +59,9 @@ OAuth-secured memory MCP server for coding agents (Go + Qdrant).
   async summary fill, and embedder config identity respectively, none of
   which is version-driven, so none is in the registry or the status
   histogram.
+- **Feature flags:** OpenFeature through `internal/flags`. A flag is for rollout, a kill switch or an
+  experiment only, never a design invariant. Read docs-site `contributing/feature-flags.md` before you
+  declare one.
 - **Not used here:** viper, cocogitto.
 - **Spike findings for engram** (implementation patterns, constraints, gotchas) → `Skill("spike-findings-engram")`
 - **Sketch findings for engram** (console design decisions, CSS patterns, visual direction) → `Skill("sketch-findings-engram")`

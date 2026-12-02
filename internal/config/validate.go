@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/seanb4t/engram/internal/flags"
 )
 
 // Validate reports whether c's data-plane fields are well-formed. It is pure
@@ -498,6 +500,8 @@ func (c *Config) Validate() error {
 		errs = append(errs, errors.New("ENGRAM_SUMMARY_QUEUE_SIZE must be greater than 0"))
 	}
 
+	errs = append(errs, c.Flags.validate()...)
+
 	if len(errs) == 0 {
 		return nil
 	}
@@ -611,4 +615,38 @@ func ParseNonNegativeIntCap(value string) (int, error) {
 		return 0, errors.New("must be a non-negative integer")
 	}
 	return n, nil
+}
+
+// Validate checks ENGRAM_FLAGS_PROVIDER, ENGRAM_FLAGS_OFREP_URL and their
+// combination with ENGRAM_FLAGS. Only this check reads the shape of the URL,
+// and it reports every provider-key error together, so serve calls it before
+// it builds the flag client and before any listener binds.
+func (f FlagsConfig) Validate() error {
+	return errors.Join(f.validate()...)
+}
+
+// validate returns each provider-key error. internal/flags checks the content
+// of ENGRAM_FLAGS against the declared flags at server start.
+func (f FlagsConfig) validate() []error {
+	var errs []error
+	switch f.Provider {
+	case "", "config":
+	case "ofrep":
+		switch u, err := url.Parse(f.OFREPURL); {
+		case f.OFREPURL == "":
+			errs = append(errs, errors.New("ENGRAM_FLAGS_OFREP_URL is empty: required when ENGRAM_FLAGS_PROVIDER=ofrep"))
+		case err != nil:
+			errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_OFREP_URL %q: must be a valid URL: %w", f.OFREPURL, err))
+		case u.Scheme != "http" && u.Scheme != "https":
+			errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_OFREP_URL %q: scheme must be http or https", f.OFREPURL))
+		case u.Host == "":
+			errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_OFREP_URL %q: missing host", f.OFREPURL))
+		}
+		if !flags.RulesEmpty(f.Rules) {
+			errs = append(errs, errors.New("ENGRAM_FLAGS and ENGRAM_FLAGS_PROVIDER=ofrep cannot be set together: the OFREP service holds the targeting"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_PROVIDER %q: must be \"config\" or \"ofrep\"", f.Provider))
+	}
+	return errs
 }

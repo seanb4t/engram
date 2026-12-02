@@ -250,6 +250,39 @@ tasks:
           echo "chart:validate: ENGRAM_OPENAI_CHAT_API_KEY secretKeyRef must carry the configured secret key"
           exit 1
         fi
+        # The OFREP bearer token: same both-directions shape as the chat
+        # credential above, because the checksum cannot assert that the SET
+        # path renders a secretKeyRef.
+        if helm template charts/engram | grep -q 'ENGRAM_FLAGS_OFREP_TOKEN'; then
+          echo "chart:validate: default render must NOT emit ENGRAM_FLAGS_OFREP_TOKEN (tokenSecret unset)"
+          exit 1
+        fi
+        OFREP_RENDER=$(helm template charts/engram \
+          --set memory.flagsOfrep.tokenSecret.name=cv-flags \
+          --set memory.flagsOfrep.tokenSecret.key=cv-token)
+        if ! echo "$OFREP_RENDER" | grep -A5 'name: ENGRAM_FLAGS_OFREP_TOKEN' | grep -q 'secretKeyRef'; then
+          echo "chart:validate: ENGRAM_FLAGS_OFREP_TOKEN must render as a secretKeyRef, never a literal value"
+          exit 1
+        fi
+        if ! echo "$OFREP_RENDER" | grep -A5 'name: ENGRAM_FLAGS_OFREP_TOKEN' | grep -q 'name: "cv-flags"'; then
+          echo "chart:validate: ENGRAM_FLAGS_OFREP_TOKEN secretKeyRef must carry the configured secret name"
+          exit 1
+        fi
+        if ! echo "$OFREP_RENDER" | grep -A5 'name: ENGRAM_FLAGS_OFREP_TOKEN' | grep -q 'key: "cv-token"'; then
+          echo "chart:validate: ENGRAM_FLAGS_OFREP_TOKEN secretKeyRef must carry the configured secret key"
+          exit 1
+        fi
+        # memory.flags renders as one JSON string in ENGRAM_FLAGS, and an empty
+        # map renders no variable.
+        if helm template charts/engram | grep -q 'name: ENGRAM_FLAGS,'; then
+          echo "chart:validate: default render must NOT emit ENGRAM_FLAGS (memory.flags empty)"
+          exit 1
+        fi
+        if ! helm template charts/engram --set-json 'memory.flags={"example.behavior":{"default":"off"}}' \
+          | grep -qF 'name: ENGRAM_FLAGS, value: "{\"example.behavior\":{\"default\":\"off\"}}"'; then
+          echo "chart:validate: memory.flags must render as one JSON string in ENGRAM_FLAGS"
+          exit 1
+        fi
         # Static service tokens (v0.17.x, service-principal lane). Same
         # both-directions shape as the chat credential above, and for the same
         # reason: the checksum pins the template text but cannot assert the SET
@@ -533,7 +566,7 @@ tasks:
         # must be a deliberate, verified change (re-run the byte-identical
         # Deployment render diff manually) — this checksum guards against
         # silent drift.
-        EXPECTED_CHECKSUM="564e4bce5dc8b39361cbc09564fc7db1b5308d2e0533b303003b3eb4aadf1e8f"
+        EXPECTED_CHECKSUM="b902ab7923d5ec47cf388ca007eaeb154c9c92e4118acac11544fa937265cc54"
         ACTUAL_CHECKSUM=$(awk '/define "engram.containerEnv"/{f=1} f{print} f && /^\{\{- end -\}\}$/{exit}' charts/engram/templates/_helpers.tpl | shasum -a 256 | awk '{print $1}')
         if [ "$ACTUAL_CHECKSUM" != "$EXPECTED_CHECKSUM" ]; then
           echo "chart:validate: engram.containerEnv block in _helpers.tpl has drifted (checksum $ACTUAL_CHECKSUM != expected $EXPECTED_CHECKSUM)."

@@ -340,6 +340,56 @@ Whenever query understanding runs — decided, fell back, or skipped because no 
 
 **Opt-in audit capture.** `ENGRAM_SEARCH_UNDERSTANDING_AUDIT=true` additionally emits one `query understanding audit` info line per understood query, carrying `query` (the text — this is the one place this path deliberately logs it), `outcome`, `questions_asked`, `fallback_class` (only when set), and `suggestions` — a JSON array of every suggestion's label in response order. Record content never appears. Startup logs a warning while it is on; setting it while query understanding is off logs a warning that nothing is actually audited.
 
+## Feature flags
+
+A feature flag guards the rollout of a new behavior. It gives the behavior a kill switch and can name a variant for an experiment. engram evaluates flags through [OpenFeature](https://openfeature.dev). The code declares each flag with a safe default, an owner issue and a removal condition. The [flags reference](/reference/flags/) lists every declared flag. If you configure nothing, every flag resolves to its declared default.
+
+A design invariant is never a flag. The rules for what a flag can gate are on the [feature flags](/contributing/feature-flags/) contributing page.
+
+### Targeting rules
+
+`ENGRAM_FLAGS` holds a JSON object keyed by flag key. Each entry can replace the default variant and can hold an ordered list of rules. The server walks the rules in order, and the first rule that matches decides. If no rule matches, the caller gets the `default` of the entry, else the declared default.
+
+```json
+{
+  "example.behavior": {
+    "default": "off",
+    "rules": [
+      { "clients": ["codex"], "variant": "off" },
+      { "owners": ["a@example.com"], "variant": "on" },
+      { "scopes": ["repo:github.com/x/y"], "split": { "on": 10, "off": 90 } }
+    ]
+  }
+}
+```
+
+A rule holds at least one of the lists `owners`, `clients` and `scopes`. Each list that a rule holds must contain the value of the caller. For an MCP request, the client is the lowercased name that the MCP client sends, or `unknown` if it sends none. The MCP client chooses that name itself, so a `clients` rule is not an access control. The client of the console is `console`, of the CLI `cli`, and of work that no request started `server`. A rule names one `variant` or a `split`. A split gives each variant a weight from 0 to 100, and the weights sum to 100. The split hashes the flag key and the owner, so one owner always gets the same variant of one flag.
+
+```bash
+export ENGRAM_FLAGS='{"example.behavior":{"default":"off","rules":[{"owners":["a@example.com"],"variant":"on"}]}}'
+```
+
+A change to `ENGRAM_FLAGS` takes effect at the next start. If the value is not valid, `engram serve` exits 2 before it listens, and the error names `ENGRAM_FLAGS` and the flag key. A value that is not a JSON object, an unknown field, an undeclared flag or variant, an empty list, and trailing data after the object are each not valid. An empty string, only white space and `{}` each mean that you configure no flag.
+
+### A remote flag service (OFREP)
+
+If you set `ENGRAM_FLAGS_PROVIDER=ofrep`, the server asks an [OFREP](https://openfeature.dev/specification/appendix-c) service at `ENGRAM_FLAGS_OFREP_URL` for each evaluation. A flag change on the service then takes effect with no restart. flagd and other flag services speak OFREP. Each evaluation waits at most one second. If the service is slow, down, or answers with a value that the flag does not declare, the caller gets the declared default. The server never waits for the service at start. You cannot set `ENGRAM_FLAGS` together with `ofrep`, because the service holds the targeting.
+
+If an evaluation fails, the server logs one warning for each flag and error code in each minute. The warning names the flag key, the provider and the error code, and never the caller. If OTLP export is on, the error counter also counts each failure, and an answer that the flag does not declare counts as a failure.
+
+What leaves your deployment: under `ofrep`, each evaluation request carries the flag key and the owner of the caller as the targeting key. The owner is the value of `ENGRAM_OWNER_CLAIM`, for example an email address. The request also carries the client and scope values. Record content, summaries and tags never leave. The configuration provider sends nothing out of the process.
+
+| Environment variable | Flag | Default | Description |
+|---------------------|------|---------|-------------|
+| `ENGRAM_FLAGS` | — | _(empty)_ | JSON targeting rules for the configuration provider (see above). Empty means no flag is configured |
+| `ENGRAM_FLAGS_PROVIDER` | — | `config` | `config` reads `ENGRAM_FLAGS`. `ofrep` asks the OFREP service |
+| `ENGRAM_FLAGS_OFREP_URL` | — | _(empty)_ | Base URL of the OFREP service, `http` or `https`. Required with `ofrep` |
+| `ENGRAM_FLAGS_OFREP_TOKEN` | — | _(empty)_ | Bearer token for the OFREP service. Read only with `ofrep` |
+
+Flag evaluations appear in the OpenTelemetry metrics as `feature_flag.evaluation_*` counters, and each evaluation adds a `feature_flag.evaluation` event to the span of its request. Neither carries the owner, the client or the scope.
+
+Source: `internal/config` (registry) + `internal/flags` (declarations, rules, providers).
+
 ## Fetch through engram
 
 The `fetch_source` tool fetches one web page for a caller and returns only the

@@ -29,6 +29,7 @@ import (
 
 	"github.com/seanb4t/engram/internal/auth"
 	"github.com/seanb4t/engram/internal/config"
+	"github.com/seanb4t/engram/internal/flags"
 	"github.com/seanb4t/engram/internal/server"
 	"github.com/seanb4t/engram/internal/telemetry"
 	"github.com/seanb4t/engram/internal/webauth"
@@ -128,9 +129,36 @@ func runServe(cmd *cobra.Command) error {
 	// state so the layer Record* helpers emit (no-op until this runs).
 	telemetry.InitLayerMetrics(otel.Meter("github.com/seanb4t/engram"))
 
+	// The feature-flag client registers after the global meter so the
+	// evaluation hooks export. Bucket 1: an invalid ENGRAM_FLAGS* value stops
+	// the start before any listener binds. FlagsConfig.Validate runs first,
+	// because only it checks the shape of the OFREP URL and it reports every
+	// provider-key error together. New makes no network call.
+	if err := cfg.Flags.Validate(); err != nil {
+		slog.Error("invalid feature flag configuration", "err", err)
+		return usageErrorf("%w", err)
+	}
+	flagClient, err := flags.New(context.Background(), flags.Declared, flags.Options{
+		Rules:      cfg.Flags.Rules,
+		Provider:   cfg.Flags.Provider,
+		OFREPURL:   cfg.Flags.OFREPURL,
+		OFREPToken: cfg.Flags.OFREPToken,
+	})
+	if err != nil {
+		slog.Error("invalid feature flag configuration", "err", err)
+		return usageErrorf("%w", err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := flagClient.Shutdown(ctx); err != nil {
+			slog.Warn("feature flag provider shutdown failed", "err", err)
+		}
+	}()
+
 	// The MCP path and the protected-resource settings are serve-only, so they
 	// are shape-checked here in runServe rather than in Config.Validate (which
-	// is scoped to fields every command's store/embedder path consumes), and
+	// every command runs), and
 	// before any backend is dialled. Bucket 1: a malformed or colliding
 	// ENGRAM_MCP_PATH, a malformed ENGRAM_MCP_RESOURCE_URL or
 	// ENGRAM_MCP_RESOURCE_ORIGINS, or both of the last two set.
@@ -182,7 +210,7 @@ func runServe(cmd *cobra.Command) error {
 	slog.Info("engram listening; provisioning", listening...)
 	sv := startServing(bound)
 	drain, err := startServe(sigCtx, sv, func(ctx context.Context) (func(context.Context), error) {
-		return serveSetup{cfg: cfg, tm: tm, sqm: sqm, uqm: uqm, mcpPath: resolvedMCPPath, resource: resource, streams: streams, listeners: listeners, health: health}.provision(ctx)
+		return serveSetup{cfg: cfg, tm: tm, sqm: sqm, uqm: uqm, mcpPath: resolvedMCPPath, resource: resource, streams: streams, listeners: listeners, health: health, flags: flagClient}.provision(ctx)
 	})
 	if err != nil {
 		return startupResult(sigCtx, err)
@@ -203,6 +231,7 @@ type serveSetup struct {
 	streams   context.Context
 	listeners []listener
 	health    *healthLoop
+	flags     *flags.Client
 }
 
 // provision builds everything that contacts an OIDC issuer or Qdrant:
@@ -331,7 +360,7 @@ func (in serveSetup) provision(ctx context.Context) (func(context.Context), erro
 
 	// The consent gate shares ui.cookie_key with the console, so replicas
 	// accept each other's answers. It applies with the UI off too.
-	var registerOpts []server.RegisterOption
+	registerOpts := []server.RegisterOption{server.WithFlags(in.flags)}
 	if cfg.UI.CookieKey != "" {
 		key, err := decodeCookieKey(cfg.UI.CookieKey)
 		if err != nil {

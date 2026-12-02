@@ -144,6 +144,22 @@
 {{- with .Values.memory.search.understandingAudit }}
 - { name: ENGRAM_SEARCH_UNDERSTANDING_AUDIT, value: "{{ . }}" }
 {{- end }}
+{{- with .Values.memory.flags }}
+- { name: ENGRAM_FLAGS, value: {{ toJson . | quote }} }
+{{- end }}
+{{- with .Values.memory.flagsProvider }}
+- { name: ENGRAM_FLAGS_PROVIDER, value: "{{ . }}" }
+{{- end }}
+{{- with .Values.memory.flagsOfrep.url }}
+- { name: ENGRAM_FLAGS_OFREP_URL, value: "{{ . }}" }
+{{- end }}
+{{- if .Values.memory.flagsOfrep.tokenSecret.name }}
+- name: ENGRAM_FLAGS_OFREP_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: "{{ .Values.memory.flagsOfrep.tokenSecret.name }}"
+      key: "{{ .Values.memory.flagsOfrep.tokenSecret.key }}"
+{{- end }}
 {{- /* Empty omits the var → server defaults the MCP transport to /mcp. "/" restores the legacy root catch-all. */}}
 {{- with .Values.memory.mcpPath }}
 - { name: ENGRAM_MCP_PATH, value: "{{ . }}" }

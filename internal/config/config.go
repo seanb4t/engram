@@ -31,6 +31,7 @@ type Config struct {
 	Fetch       FetchConfig       `koanf:"fetch"`
 	Egress      EgressConfig      `koanf:"egress"`
 	Search      SearchConfig      `koanf:"search"`
+	Flags       FlagsConfig       `koanf:"flags"`
 	OIDC        OIDCConfig        `koanf:"oidc"`
 	ServiceAuth ServiceAuthConfig `koanf:"service_auth"`
 	UI          UIConfig          `koanf:"ui"`
@@ -276,6 +277,19 @@ type DecisionsConfig struct {
 	// characters, sent to the provider for each side of a consolidate
 	// candidate pair.
 	VerdictStateChars string `koanf:"verdict_state_chars"`
+}
+
+// FlagsConfig selects the feature-flag provider. internal/flags
+// parses Rules against the declared flags when the server starts.
+type FlagsConfig struct {
+	// Rules is ENGRAM_FLAGS: a JSON object of flag key to configuration.
+	Rules string `koanf:"rules"`
+	// Provider is ENGRAM_FLAGS_PROVIDER: "config" (default) or "ofrep".
+	Provider string `koanf:"provider"`
+	// OFREPURL is ENGRAM_FLAGS_OFREP_URL, required with Provider "ofrep".
+	OFREPURL string `koanf:"ofrep_url"`
+	// OFREPToken is ENGRAM_FLAGS_OFREP_TOKEN, sent as a bearer token.
+	OFREPToken string `koanf:"ofrep_token"`
 }
 
 // FetchConfig selects the fetch provider of fetch_source. An empty Provider

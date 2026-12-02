@@ -59,6 +59,10 @@ The chart sets `ENGRAM_*` environment variables from these Helm values. Supply t
 | `memory.search.understanding` | `ENGRAM_SEARCH_UNDERSTANDING` | Console query-understanding switch; empty (default) follows `memory.decisions.provider` (on once a provider is set), `"off"` opts out explicitly, `"jev"` turns it on explicitly |
 | `memory.search.understandingTimeout` | `ENGRAM_SEARCH_UNDERSTANDING_TIMEOUT` | Per-query understanding call timeout, one attempt and no retry (empty → binary default `2s`) |
 | `memory.search.understandingAudit` | `ENGRAM_SEARCH_UNDERSTANDING_AUDIT` | `"true"` logs each understood console query's text and suggestion labels (never record content) for offline grading; empty renders no variable (off) |
+| `memory.flags` | `ENGRAM_FLAGS` | Map of flag key to `default` and `rules`, rendered as JSON. An empty map (the default) renders no variable, so every flag resolves to its declared default |
+| `memory.flagsProvider` | `ENGRAM_FLAGS_PROVIDER` | `config` (the binary default when empty) reads `memory.flags`. `ofrep` asks an OFREP flag service |
+| `memory.flagsOfrep.url` | `ENGRAM_FLAGS_OFREP_URL` | Base URL of the OFREP service. Required with `flagsProvider: ofrep` |
+| `memory.flagsOfrep.tokenSecret` | `ENGRAM_FLAGS_OFREP_TOKEN` | `name` and `key` of the Secret that holds the bearer token for the OFREP service. Secret-backed only |
 
 `ENGRAM_QDRANT_ADDR` is set automatically by the chart to the in-cluster Qdrant service address and does not need a Helm value.
 
@@ -87,6 +91,18 @@ advisory filter suggestions. Set `memory.search.understanding: off` to
 disable it while keeping the provider for other features — read
 [Query understanding (Jev)](/guides/configure/#query-understanding-jev)
 before deploying with a decisions provider configured.
+
+You write `memory.flags` as YAML, and the chart renders it as the JSON value of `ENGRAM_FLAGS`. An invalid value stops the start with exit code 2. You cannot set `memory.flags` together with `flagsProvider: ofrep`. Under `ofrep`, each evaluation sends the owner, the client and the scope of the caller to the service. Read [Feature flags](/guides/configure/#feature-flags) before you target a flag.
+
+```yaml
+memory:
+  flags:
+    example.behavior:
+      default: "off"
+      rules:
+        - owners: ["a@example.com"]
+          variant: "on"
+```
 
 For the full environment variable reference, see [Configure](/guides/configure/).
 
