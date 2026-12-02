@@ -481,3 +481,55 @@ func TestStoreServerFieldKeys(t *testing.T) {
 		unchanged(t)
 	})
 }
+
+func TestDueMarksSurviveStaleUpdate(t *testing.T) {
+	s, fixture := newDueFixture(t)
+	const lead = 24 * time.Hour
+	// update applies a content edit from a snapshot read before the marks.
+	update := func(f *dueFixture, cur Memory) Memory {
+		f.t.Helper()
+		if err := s.Update(f.ctx, cur, "edited", nil, nil, nil, []float32{0.2, 0.3, 0.4}); err != nil {
+			f.t.Fatalf("Update: %v", err)
+		}
+		got, err := s.Get(f.ctx, cur.ID)
+		if err != nil || got.Content != "edited" {
+			f.t.Fatalf("Get: %v, content %q", err, got.Content)
+		}
+		return got
+	}
+
+	t.Run("Acknowledge and done survive", func(t *testing.T) {
+		f := fixture(t)
+		subj := Authenticated(f.owner)
+		id := f.put(dueRec{nb: at(-time.Minute)})
+		cur, err := s.FetchForUpdate(f.ctx, id, subj)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range []DueAction{DueAcknowledge, DueDone} {
+			if _, err := s.MarkDue(f.ctx, id, subj, a, time.Time{}, lead); err != nil {
+				t.Fatalf("%s: %v", a, err)
+			}
+		}
+		got := update(f, cur)
+		if got.DueAckKind != string(DueRevealed) || got.DueAckAt == nil || got.DueDoneAt == nil {
+			t.Fatalf("marks lost: ack=%q/%v done=%v", got.DueAckKind, got.DueAckAt, got.DueDoneAt)
+		}
+	})
+	t.Run("A snoozed reveal time survives", func(t *testing.T) {
+		f := fixture(t)
+		subj := Authenticated(f.owner)
+		id := f.put(dueRec{nb: at(-time.Minute)})
+		cur, err := s.FetchForUpdate(f.ctx, id, subj)
+		if err != nil {
+			t.Fatal(err)
+		}
+		until := f.now.Add(time.Hour)
+		if _, err := s.MarkDue(f.ctx, id, subj, DueSnooze, until, lead); err != nil {
+			t.Fatal(err)
+		}
+		if got := update(f, cur); got.NotBefore == nil || !got.NotBefore.Equal(until) {
+			t.Fatalf("not_before = %v, want %v", got.NotBefore, until)
+		}
+	})
+}
