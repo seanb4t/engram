@@ -68,9 +68,9 @@ type switchFlag struct{ on atomic.Bool }
 
 func (f *switchFlag) Bool(context.Context, flags.BoolFlag, flags.Context) bool { return f.on.Load() }
 
-// countingStore counts the calls of a JobStore and can fail the next scan.
+// countingStore counts the calls of a DueStore and can fail the next scan.
 type countingStore struct {
-	JobStore
+	DueStore
 	scans, stamps atomic.Int32
 	failNext      atomic.Bool
 	beforeStamp   func(id string)
@@ -81,10 +81,10 @@ func (c *countingStore) ScanDueUnnoticed(ctx context.Context, now time.Time, lea
 	if c.failNext.CompareAndSwap(true, false) {
 		return errors.New("connection refused")
 	}
-	if c.JobStore == nil {
+	if c.DueStore == nil {
 		return nil
 	}
-	return c.JobStore.ScanDueUnnoticed(ctx, now, lead, fn)
+	return c.DueStore.ScanDueUnnoticed(ctx, now, lead, fn)
 }
 
 func (c *countingStore) SetServerFields(ctx context.Context, id string, match store.Match, fields map[string]any) error {
@@ -92,7 +92,7 @@ func (c *countingStore) SetServerFields(ctx context.Context, id string, match st
 	if c.beforeStamp != nil {
 		c.beforeStamp(id)
 	}
-	return c.JobStore.SetServerFields(ctx, id, match, fields)
+	return c.DueStore.SetServerFields(ctx, id, match, fields)
 }
 
 // syncBuffer is a log sink that the worker goroutines write to.
@@ -195,13 +195,13 @@ func TestWorkerScheduler(t *testing.T) {
 		e := newDueEnv(t)
 		id := e.put("o", dur(-time.Minute), nil)
 		fc := clockwork.NewFakeClock()
-		fake := &countingStore{JobStore: e.st}
+		fake := &countingStore{DueStore: e.st}
 		fake.failNext.Store(true)
 		logs := &syncBuffer{}
 		reader := sdkmetric.NewManualReader()
 		m := telemetry.NewWorkerMetrics(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("test"))
 		done := make(chan error, 10)
-		due := DueJob(NewDueJobStore(fake), e.lead, time.Minute, e.now, m)
+		due := DueJob(fake, e.lead, time.Minute, e.now, m)
 		job := Job{Name: "due", Interval: time.Minute, Flag: flags.WorkerDue, Run: func(ctx context.Context) error {
 			err := due(ctx)
 			done <- err
@@ -245,7 +245,7 @@ func TestJobStoreMethodSet(t *testing.T) {
 	for i := range typ.NumMethod() {
 		got = append(got, typ.Method(i).Name)
 	}
-	want := []string{"ScanDueUnnoticed", "SetServerFields"}
+	want := []string{"SetServerFields"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("JobStore methods = %v, want exactly %v: a job never creates, supersedes, archives, restores or deletes a record", got, want)
 	}
@@ -270,7 +270,7 @@ func TestJobStoreAllowlist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	js := NewDueJobStore(st)
+	js := dueJobStore(st)
 	match := store.DueUnnoticedMatch(store.DueRevealed, now, time.Hour)
 	for _, key := range []string{
 		"content", "summary", "tags", "owner", "scope", "visibility", "not_before", "not_after",

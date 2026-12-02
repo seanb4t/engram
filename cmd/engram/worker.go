@@ -47,7 +47,7 @@ func init() {
 // workerBackend is the store that engram worker opens: the job store
 // surface plus the health check of the readiness route.
 type workerBackend interface {
-	worker.JobStore
+	worker.DueStore
 	HealthCheck(ctx context.Context) error
 }
 
@@ -184,7 +184,7 @@ func runWorker(cmd *cobra.Command) error {
 }
 
 // workerJobs builds the jobs that names enable, in the given order.
-func workerJobs(names []string, st worker.JobStore, interval, lead time.Duration, opts worker.Options) []worker.Job {
+func workerJobs(names []string, st worker.DueStore, interval, lead time.Duration, opts worker.Options) []worker.Job {
 	jobs := make([]worker.Job, 0, len(names))
 	for _, name := range names {
 		if name == "due" {
@@ -192,7 +192,7 @@ func workerJobs(names []string, st worker.JobStore, interval, lead time.Duration
 				Name:     "due",
 				Interval: interval,
 				Flag:     flags.WorkerDue,
-				Run:      worker.DueJob(worker.NewDueJobStore(st), lead, interval, opts.Clock.Now, opts.Metrics),
+				Run:      worker.DueJob(st, lead, interval, opts.Clock.Now, opts.Metrics),
 			})
 		}
 	}

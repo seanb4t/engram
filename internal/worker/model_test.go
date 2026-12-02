@@ -137,7 +137,7 @@ func (m *jobModel) count(t *rapid.T) uint64 {
 func (m *jobModel) runJob(t *rapid.T) {
 	before := m.snapshot(t)
 	n := m.count(t)
-	job := DueJob(NewDueJobStore(m.st), m.lead, time.Minute, m.now, nil)
+	job := DueJob(m.st, m.lead, time.Minute, m.now, nil)
 	if err := job(m.ctx); err != nil {
 		t.Fatalf("due job: %v", err)
 	}
@@ -150,8 +150,8 @@ func (m *jobModel) runJob(t *rapid.T) {
 			r.noticed, r.noticedAt = k, now.Unix()
 		}
 	}
-	repeat := &countingStore{JobStore: m.st}
-	if err := DueJob(NewDueJobStore(repeat), m.lead, time.Minute, m.now, nil)(m.ctx); err != nil {
+	repeat := &countingStore{DueStore: m.st}
+	if err := DueJob(repeat, m.lead, time.Minute, m.now, nil)(m.ctx); err != nil {
 		t.Fatalf("repeat due job: %v", err)
 	}
 	if got := repeat.stamps.Load(); got != 0 {
@@ -325,7 +325,7 @@ func (m *jobModel) forbiddenWrite(t *rapid.T) {
 		t.Skip("only allowed keys")
 	}
 	before := m.snapshot(t)[id]
-	err := NewDueJobStore(m.st).SetServerFields(m.ctx, id, store.DueUnnoticedMatch(store.DueRevealed, m.now(), m.lead), fields)
+	err := dueJobStore(m.st).SetServerFields(m.ctx, id, store.DueUnnoticedMatch(store.DueRevealed, m.now(), m.lead), fields)
 	if !errors.Is(err, ErrKeyNotAllowed) {
 		t.Fatalf("SetServerFields(%v) = %v, want ErrKeyNotAllowed", keys, err)
 	}

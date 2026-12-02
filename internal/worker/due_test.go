@@ -76,11 +76,11 @@ func (e *dueEnv) get(id string) store.Memory {
 }
 
 // job returns the due job over js, with the clock of the env.
-func (e *dueEnv) job(js JobStore) func(context.Context) error {
-	return DueJob(NewDueJobStore(js), e.lead, time.Minute, e.now, nil)
+func (e *dueEnv) job(js DueStore) func(context.Context) error {
+	return DueJob(js, e.lead, time.Minute, e.now, nil)
 }
 
-func (e *dueEnv) run(js JobStore) {
+func (e *dueEnv) run(js DueStore) {
 	e.t.Helper()
 	if err := e.job(js)(context.Background()); err != nil {
 		e.t.Fatalf("due job: %v", err)
@@ -98,7 +98,7 @@ func TestDueJob(t *testing.T) {
 		notBefore := *e.get(id).NotBefore
 		fc := clockwork.NewFakeClockAt(e.now())
 		done := make(chan error, 10)
-		due := DueJob(NewDueJobStore(e.st), e.lead, time.Minute, fc.Now, nil)
+		due := DueJob(e.st, e.lead, time.Minute, fc.Now, nil)
 		w, err := New([]Job{{Name: "due", Interval: time.Minute, Flag: flags.WorkerDue, Run: func(ctx context.Context) error {
 			err := due(ctx)
 			done <- err
@@ -133,13 +133,13 @@ func TestDueJob(t *testing.T) {
 		e.put("bob", nil, dur(-time.Minute))
 		e.put("", dur(-time.Hour), dur(30*time.Minute))
 		e.put("alice", nil, nil)
-		first := &countingStore{JobStore: e.st}
+		first := &countingStore{DueStore: e.st}
 		e.run(first)
 		if got := first.stamps.Load(); got != 3 {
 			t.Fatalf("first run stamped %d records, want 3", got)
 		}
 		e.advance(time.Second)
-		second := &countingStore{JobStore: e.st}
+		second := &countingStore{DueStore: e.st}
 		e.run(second)
 		if got := second.stamps.Load(); got != 0 {
 			t.Fatalf("second run stamped %d records, want 0", got)
@@ -201,7 +201,7 @@ func TestDueJob(t *testing.T) {
 	t.Run("A snooze between the scan and the stamp writes nothing", func(t *testing.T) {
 		e := newDueEnv(t)
 		id := e.put("alice", dur(-time.Minute), nil)
-		race := &countingStore{JobStore: e.st, beforeStamp: func(id string) {
+		race := &countingStore{DueStore: e.st, beforeStamp: func(id string) {
 			out, err := e.st.MarkDue(ctx, id, store.Authenticated("alice"), store.DueSnooze, e.now().Add(time.Hour), e.lead)
 			if err != nil || out != store.DueOutcomeSnoozed {
 				t.Errorf("snooze = %q, %v", out, err)

@@ -455,11 +455,22 @@ func (s *Store) ScanDueUnnoticed(ctx context.Context, now time.Time, lead time.D
 	})
 }
 
+// serverFieldKey reports whether SetServerFields may write key: the keys
+// that only the server sets and that no owner verb and no content write
+// touches. A job's own allowlist in internal/worker is a subset of it.
+func serverFieldKey(key string) bool {
+	switch key {
+	case dueNoticedKindKey, dueNoticedAtKey:
+		return true
+	}
+	return false
+}
+
 // SetServerFields writes fields onto the record id with a partial
-// SetPayload, only while the record still matches match. It never re-embeds
-// and never touches another key. Only internal/worker calls it, through the
-// allowlist of its job store (design D3), which rejects any key outside the
-// allowlist of the job before this method runs.
+// SetPayload, only while the record still matches match. It rejects the
+// whole call before any write if a key is not a server-owned key, so no
+// caller can write content, ownership or a window through it (design D3).
+// It never re-embeds and never touches another key.
 func (s *Store) SetServerFields(ctx context.Context, id string, match Match, fields map[string]any) (err error) {
 	ctx, span := tracer.Start(ctx, "store.SetServerFields", trace.WithAttributes(attribute.String("engram.id", id)))
 	defer span.End()
@@ -473,6 +484,14 @@ func (s *Store) SetServerFields(ctx context.Context, id string, match Match, fie
 	}()
 	if match.cond == nil {
 		return fmt.Errorf("set server fields: empty match: %w", ErrInvalidArgument)
+	}
+	if len(fields) == 0 {
+		return fmt.Errorf("set server fields: no field: %w", ErrInvalidArgument)
+	}
+	for k := range fields {
+		if !serverFieldKey(k) {
+			return fmt.Errorf("set server fields: %q is not a server-owned key: %w", k, ErrInvalidArgument)
+		}
 	}
 	_, err = s.client.SetPayload(ctx, &qdrant.SetPayloadPoints{
 		CollectionName: s.collection, Wait: qdrant.PtrOf(true),

@@ -387,4 +387,4 @@ func TestWorkerCommand(t *testing.T) {
 	})
 }
 
-var _ worker.JobStore = (*fakeWorkerStore)(nil)
+var _ worker.DueStore = (*fakeWorkerStore)(nil)

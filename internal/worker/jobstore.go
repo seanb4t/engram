@@ -16,13 +16,24 @@ import (
 // allowlist of the job.
 var ErrKeyNotAllowed = errors.New("key is outside the job allowlist")
 
-// JobStore is the only store surface that a job gets (design D3). It reads
-// the candidates of a scan and stamps server-owned keys. It has no method
-// that creates, upserts, supersedes, archives, restores or deletes a
-// record, so no job can call one. TestJobStoreMethodSet pins this set.
+// JobStore is the only write surface that a job gets (design D3): it stamps
+// server-owned keys. It has no method that creates, upserts, supersedes,
+// archives, restores or deletes a record, so no job can call one.
+// TestJobStoreMethodSet pins this set. Each job reads through its own scan
+// interface, so a new job adds a reader and leaves JobStore as it is.
 type JobStore interface {
-	ScanDueUnnoticed(ctx context.Context, now time.Time, lead time.Duration, fn func(store.DueCandidate) error) error
 	SetServerFields(ctx context.Context, id string, match store.Match, fields map[string]any) error
+}
+
+// DueScanner is the read of the due job.
+type DueScanner interface {
+	ScanDueUnnoticed(ctx context.Context, now time.Time, lead time.Duration, fn func(store.DueCandidate) error) error
+}
+
+// DueStore is the store that the due job gets: its scan and the job write.
+type DueStore interface {
+	DueScanner
+	JobStore
 }
 
 // dueJobKey reports whether the due job may write key. The allowlist is
@@ -43,14 +54,10 @@ type limitedStore struct {
 	allowed func(string) bool
 }
 
-// NewDueJobStore wraps backend, normally a *store.Store, in the allowlist
-// of the due job.
-func NewDueJobStore(backend JobStore) JobStore {
+// dueJobStore wraps backend in the allowlist of the due job. DueJob applies
+// it itself, so no caller can hand the job an unlimited write.
+func dueJobStore(backend JobStore) JobStore {
 	return limitedStore{backend: backend, allowed: dueJobKey}
-}
-
-func (l limitedStore) ScanDueUnnoticed(ctx context.Context, now time.Time, lead time.Duration, fn func(store.DueCandidate) error) error {
-	return l.backend.ScanDueUnnoticed(ctx, now, lead, fn)
 }
 
 func (l limitedStore) SetServerFields(ctx context.Context, id string, match store.Match, fields map[string]any) error {

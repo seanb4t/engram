@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -441,5 +442,42 @@ func TestMarkDueSnoozeFailure(t *testing.T) {
 		if !got.NotBefore.Equal(f.now.Add(-time.Minute)) {
 			t.Fatalf("not_before = %v, want the old reveal time", got.NotBefore)
 		}
+	})
+}
+
+func TestStoreServerFieldKeys(t *testing.T) {
+	s, fixture := newDueFixture(t)
+	f := fixture(t)
+	id := f.put(dueRec{nb: at(-time.Minute), na: at(48 * time.Hour), tags: []string{"handoff"}})
+	before, err := s.Get(f.ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The record matches the stamp clause, so only the key check stops a
+	// write.
+	match := DueUnnoticedMatch(DueRevealed, f.now, time.Hour)
+	unchanged := func(t *testing.T) {
+		t.Helper()
+		if after, _ := s.Get(f.ctx, id); !reflect.DeepEqual(before, after) {
+			t.Fatalf("record changed:\nbefore %+v\nafter  %+v", before, after)
+		}
+	}
+	for _, key := range []string{
+		"content", "summary", "tags", "owner", "scope", "visibility", "not_before", "not_after",
+		"archived_at", "superseded_by", "due_ack_kind", "due_ack_at", "due_done_at",
+	} {
+		t.Run(key, func(t *testing.T) {
+			if err := s.SetServerFields(f.ctx, id, match, map[string]any{key: "x"}); !errors.Is(err, ErrInvalidArgument) {
+				t.Fatalf("SetServerFields(%s) = %v, want ErrInvalidArgument", key, err)
+			}
+			unchanged(t)
+		})
+	}
+	t.Run("a server key with another key", func(t *testing.T) {
+		err := s.SetServerFields(f.ctx, id, match, map[string]any{DueNoticedKindKey: "revealed", "content": "x"})
+		if !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("SetServerFields = %v, want ErrInvalidArgument", err)
+		}
+		unchanged(t)
 	})
 }

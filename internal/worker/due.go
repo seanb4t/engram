@@ -18,7 +18,8 @@ import (
 // lands only while the record still matches, so a stamp that races a
 // snooze, a done or an archive writes nothing. A run stops when ctx ends or
 // when budget passes, and the next run picks up the rest.
-func DueJob(st JobStore, lead, budget time.Duration, now func() time.Time, m *telemetry.WorkerMetrics) func(context.Context) error {
+func DueJob(st DueStore, lead, budget time.Duration, now func() time.Time, m *telemetry.WorkerMetrics) func(context.Context) error {
+	w := dueJobStore(st)
 	return func(ctx context.Context) error {
 		at := now()
 		rctx, cancel := context.WithTimeout(ctx, budget)
@@ -28,7 +29,7 @@ func DueJob(st JobStore, lead, budget time.Duration, now func() time.Time, m *te
 				return err
 			}
 			fields := map[string]any{store.DueNoticedKindKey: string(c.Kind), store.DueNoticedAtKey: at.Unix()}
-			if err := st.SetServerFields(rctx, c.ID, store.DueUnnoticedMatch(c.Kind, at, lead), fields); err != nil {
+			if err := w.SetServerFields(rctx, c.ID, store.DueUnnoticedMatch(c.Kind, at, lead), fields); err != nil {
 				return err
 			}
 			m.Noticed(rctx, string(c.Kind))

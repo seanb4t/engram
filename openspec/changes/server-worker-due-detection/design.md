@@ -108,8 +108,9 @@ Kubernetes, or one who prefers a CronJob or a systemd timer, can run it on any s
 
 `internal/worker/jobstore.go` (new) defines `JobStore`, the only write surface that a job gets.
 It has one method, `SetServerFields(ctx, id, match, fields)`. Each job also gets the read
-interface of its own scan: the due job takes a `DueScanner` with `ScanDueUnnoticed`. So a second
-job (#1094) adds its own read interface, and `JobStore` does not change.
+interface of its own scan: the due job reads through a `DueScanner` with `ScanDueUnnoticed`. So a
+second job (#1094) adds its own read interface, and `JobStore` does not change. `DueJob` wraps
+its store in the allowlist of the job itself, so no caller can give it an unlimited write.
 
 `SetServerFields` has two key checks, and each rejects the whole call before any write:
 
