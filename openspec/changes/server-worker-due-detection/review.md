@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-02T19:52:26+00:00
-head: f02a1a7c4d9a362aa03f82b162025beac8296b70
-round: 4
+reviewed_at: 2026-12-02T20:14:38+00:00
+head: dca3da2d751e8643e71022bf2f2e60d8f48e5fa7
+round: 5
 next_id: 33
 lenses:
   spec-lint: not-applicable
@@ -19,10 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-29 | verify | blocker | in-change | I8 names internal/worker/due.go as its enforcement, but due.go reads no flag. The check that makes a run with worker.due off do no store call is in run() of internal/worker/worker.go, so a change there breaks I8 with no edit to the named path. | design.md > Invariants — "I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/due.go`. Test: `Te" | Change the Enforced path of I8 in design.md to internal/worker/worker.go (run). |  | severity? should-fix 0.76 | wrong-behaviour |
-| R-32 | verify | blocker | in-change | the requirement 'The worker runs only the jobs that the operator enables' is PARTIAL: 'No job is enabled' and 'An unknown job name' hold and are tested end to end with no store call. 'The due job is enabled' holds in code, but its only test accepts a second run after up to 1000 ticks, so it does not check the interval (ver-2). | review > requirement — "The worker runs only the jobs that the operator enables" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-30 | verify | should-fix | in-change | TestModelDue is the named test of I6 (mark_due writes only the keys of its action), but its per-record check compares a subset of keys: no summary, due_ack_at, due_noticed_kind, due_noticed_at, source, category, created_at or short_id. If done or snooze also wrote one of those keys, TestModelDue passes, and no other test compares the whole payload for done or snooze (only acknowledge has a raw payload comparison in TestDueTools). | internal/server/model_due_test.go:267 — "if g.Content != r.content \|\| !slices.Equal(g.Tags, r.tags) \|\| g.Scope != m.scope \|\| g.Owner != r.owner \|\|" | In TestModelDue, read the raw payload of the marked record before and after each mark_due step and compare every key outside the write set of the action, as the subtest 'Acknowledge keeps the content' does for acknowledge. |  |  | false-test |
-| R-31 | verify | should-fix | in-change | The test of 'The due job is enabled' accepts a second run after up to 1000 one-minute ticks, so it passes when ENGRAM_DUE_INTERVAL is ignored and the job runs every hour or any interval under 1000 minutes. The THEN names the job's interval. | cmd/engram/worker_test.go:228 — "if i == 1000 {" | Assert no second scan after an advance of 59s, and a second scan within two advances of 1m (the singleton slot can skip the first tick). |  |  | false-test |
 
 ## Repeats
 
@@ -40,10 +36,11 @@ None.
 | 2 | plan | check | 928fc19a98570a4d128e9ab30c90b1e1a2d68562 | 0d819b2c041af3c8da920af4d20b3a3c050639dbad4eaa9db8b3fc20d99439f1 | 4204173a88d8 | approve | 0 | 0 | 0 | 0 |  |
 | 3 | implementation | pass | 7321dccb6be3c3c180da9ee32eccacecfabadb1b | ecf914f533a7bc18764e57122d4fc23de9ac2b6914755b8b30c12c74dea482e2 | 4204173a88d8 | changes-requested | 15 | 0 | 0 | 13 |  |
 | 4 | implementation | pass | f02a1a7c4d9a362aa03f82b162025beac8296b70 | 95192b49bc8ca9e2ed0d49a65729d5f046fce83796b48efbcfd39b9ceeb3a346 | 26664fdfc255 | changes-requested | 4 | 0 | 0 | 15 |  |
+| 5 | implementation | retry | dca3da2d751e8643e71022bf2f2e60d8f48e5fa7 | 2685ed5b608241442ca229da4116f159dbac01a19427be52e2b3434b4dcd43b8 | 26664fdfc255 | approve | 0 | 0 | 0 | 4 |  |
 
 ## Judge
 
-judge: 6 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -69,7 +66,7 @@ judge: 6 questions, 0.000 USD
 | Prime emits a session primer | MET | cmd/engram/prime.go:409 — "writePrimeDue(&b, r.due)"; cmd/engram/prime.go:411 — "fmt.Fprintf(&b, "\\nMachine-readable command catalog: %s\\n", primeCatalogCommand())"; cmd/engram/prime_test.go:48 — "readOnly: t,"; cmd/engram/prime_test.go:734 — "wantInOrder(t, out, "## Repo-wide memories", dueLine, "Machine-readable command catalog:")"; cmd/engram/prime_test.go:182 — ""Machine-readable command catalog: "," |  | 4 |
 | Primer output format | MET | cmd/engram/prime.go:439 — "Due            primeDue          `json:"due"`"; cmd/engram/prime.go:451 — "Overlay:        s.overlay,"; cmd/engram/prime_test.go:751 — "if doc.Due.Count != 2 \|\| !slices.Equal(doc.Due.Scopes, []string{"repo:b"}) {"; cmd/engram/prime_test.go:269 — "if doc.Overlay == nil \|\| doc.Overlay.Scope != overlay \|\| doc.Overlay.Source != primeSourceWorktree {"; cmd/engram/prime_test.go:511 — "if !strings.HasPrefix(out, "# engram session primer\\n") {" |  | 4 |
 | Prime failures | MET | cmd/engram/prime.go:316 — "if connect.CodeOf(err) == connect.CodeUnimplemented {"; cmd/engram/prime.go:290 — "if err := cmp.Or(rulesErr, spineErr, overlayErr, dueErr); err != nil {"; cmd/engram/prime_test.go:758 — "f.dueErr = connect.NewError(connect.CodeUnimplemented, errors.New("not implemented"))"; cmd/engram/prime_test.go:761 — "if strings.Contains(out, dueLine) \|\| !strings.Contains(out, "## Repo-wide memories") {"; cmd/engram/prime_test.go:770 — "wantExit(t, err, exitAuth)"; cmd/engram/prime_test.go:579 — "{name: "no server configured", want: exitUsage, names: []string{"--server", "ENGRAM_SERVER_URL"}}," |  | 4 |
-| The worker runs only the jobs that the operator enables | PARTIAL | internal/config/worker.go:84 — "return nil, fmt.Errorf("ENGRAM_WORKER_JOBS: no job is enabled; set it to a comma list of %s", strings.Join(workerJobs, ""; cmd/engram/worker.go:195 — "Run:      worker.DueJob(worker.NewDueJobStore(st), lead, interval, opts.Clock.Now, opts.Metrics),"; cmd/engram/worker_test.go:251 — "wantUsage(t, err, "ENGRAM_WORKER_JOBS", "revalidate")" | 'No job is enabled' and 'An unknown job name' hold and are tested end to end with no store call. 'The due job is enabled' holds in code, but its only test accepts a second run after up to 1000 ticks, so it does not check the interval (ver-2). | 4 |
+| The worker runs only the jobs that the operator enables | MET | internal/config/worker.go:84 — "return nil, fmt.Errorf("ENGRAM_WORKER_JOBS: no job is enabled; set it to a comma list of %s", strings.Join(workerJobs, ""; internal/config/worker.go:94 — "errs = append(errs, fmt.Errorf("ENGRAM_WORKER_JOBS: unknown job %q (want one of %s)", name, strings.Join(workerJobs, ", "; cmd/engram/worker.go:81 — "if err := cfg.ValidateWorker(); err != nil {"; cmd/engram/worker.go:193 — "Interval: interval,"; internal/worker/worker.go:95 — "gocron.DurationJob(j.Interval),"; cmd/engram/worker_test.go:231 — "if gap := next.Sub(first); gap < interval \|\| gap >= 8*interval {"; cmd/engram/worker_test.go:251 — "wantUsage(t, err, "ENGRAM_WORKER_JOBS")"; cmd/engram/worker_test.go:260 — "wantUsage(t, err, "ENGRAM_WORKER_JOBS", "revalidate")" |  | 5 |
 | A named job runs only while its flag is on | MET | internal/worker/worker.go:160 — "if !opts.Flags.Bool(ctx, j.Flag, flags.ServerContext()) {"; internal/worker/due_test.go:235 — "client, err := flags.New(context.Background(), flags.Declared, flags.Options{})"; internal/worker/due_test.go:262 — "if got := runOutcomes(t, reader); got[OutcomeDisabled] < 3 \|\| len(got) != 1 {"; cmd/engram/worker_test.go:312 — "if got := httpStatus(t, http.MethodGet, base+"/livez"); got != http.StatusOK {" |  | 4 |
 | The server role runs no job | MET | cmd/engram/worker.go:25 — ""github.com/seanb4t/engram/internal/worker""; cmd/engram/worker_serve_test.go:78 — "if files == 0 \|\| !slices.Equal(importers, []string{filepath.Join("cmd", "engram", "worker.go")}) {" |  | 4 |
 | A job writes only server-owned fields | MET | internal/worker/jobstore.go:61 — "if !l.allowed(k) {"; internal/store/due.go:472 — "PointsSelector: qdrant.NewPointsSelectorFilter(&qdrant.Filter{Must: []*qdrant.Condition{"; internal/worker/model_test.go:164 — "if !reflect.DeepEqual(a, b) {"; internal/worker/due_test.go:224 — "if m.ArchivedAt != nil \|\| m.SupersededBy != nil {" |  | 4 |
@@ -166,9 +163,9 @@ judge: 6 questions, 0.000 USD
 | Deadline exceeded | cmd/engram/prime_test.go: TestPrimeFailures/deadline | covered | pass | 4 |
 | No server configured | cmd/engram/prime_test.go: TestPrimeFailures/no server configured | covered | pass | 4 |
 | An older server without the due read | cmd/engram/prime_test.go: TestPrimeDue/An older server without the due read | covered | pass | 4 |
-| The due job is enabled | cmd/engram/worker_test.go: TestWorkerCommand/The due job is enabled | partial | pass | 4 |
-| No job is enabled | cmd/engram/worker_test.go: TestWorkerCommand/No job is enabled | covered | pass | 4 |
-| An unknown job name | cmd/engram/worker_test.go: TestWorkerCommand/An unknown job name | covered | pass | 4 |
+| The due job is enabled | cmd/engram/worker_test.go: TestWorkerCommand/The due job is enabled | covered | pass | 5 |
+| No job is enabled | cmd/engram/worker_test.go: TestWorkerCommand/No job is enabled | covered | pass | 5 |
+| An unknown job name | cmd/engram/worker_test.go: TestWorkerCommand/An unknown job name | covered | pass | 5 |
 | The flag is off by default | internal/worker/due_test.go: TestWorkerDueFlag/The flag is off by default; cmd/engram/worker_test.go: TestWorkerCommand/The flag is off by default | covered | pass | 4 |
 | The flag turns off while the worker runs | internal/worker/due_test.go: TestWorkerDueFlag/The flag turns off while the worker runs | covered | pass | 4 |
 | Serve ignores the job setting | cmd/engram/worker_serve_test.go: TestServeRunsNoJob/Serve ignores the job setting | covered | pass | 4 |
@@ -339,22 +336,10 @@ None.
 
 ## Lens notes
 
-- verify: TestClientDue runs against a stub Connect server, as design D15 plans for the CLI lane. Its Unknown kind and Done for a record of another caller subtests prove the CLI passthrough and rendering; the server validation and owner gate behind them are proven by TestDueTools subtests that passed in verification-runs.txt.
-- verify: TestCatalogDueRows/Due snooze row pins due snooze as not idempotent, which matches the requirement listing only due ack and due done of the due verbs as idempotent.
-- verify: A repository-wide Grep for scenario names matched lines of the change's review.md; those lines were not used for any grade.
-- verify: unlisted-edge: mark_due snooze with an `until` that carries a fractional second (time.RFC3339 parses one) stores not_before truncated to the whole second, so recall and the due read reveal the record up to one second early, and an `until` within the current second is accepted yet reveals at once. This is the whole-second resolution of every window key that predates the change, so it is no blocker.
-- verify: Store.MarkDue snooze writes not_before and then removes the four mark keys in a second call (internal/store/due.go:371 and :374). If the second call fails, the error reaches the caller with not_before moved and the old marks kept; a retry of the snooze clears them.
-- verify: All verification runs passed (0 failed), including every TestListDue, TestDueTools and TestModelDue run that this batch relies on.
-- verify: Invariants I3, I4, I6 and I9 name enforcement paths that hold the check at head: ownerOnlyCondition in Store.ListDue, DueKindOf and dueWindowCondition in internal/store/due.go, the key sets in Store.MarkDue, and the due fields in payload(), fromPayload and the in-lock refresh of Store.Update.
-- verify: unlisted-edge: an `until` with a sub-second part (e.g. now 12:00:00.3, until 12:00:00.9Z) passes the ordering check in parseMarkDueArgs, but Store.MarkDue stores until.Unix(), a not_before at or before now. The snooze then clears the ack and notice keys and the record is due again at once. No scenario of this batch gives a wrong result on it; Snooze moves the reveal time belongs to another batch.
-- verify: internal/worker/due.go counts engram.due.noticed after every SetServerFields call, also when the filter selector matched nothing because a snooze, done or archive raced the stamp. The metric can then count a notice that did not land. No requirement of this batch names the metric.
-- verify: Invariant I5 now names internal/store/due.go (ScanDueUnnoticed and DueUnnoticedMatch), where the must_not due_noticed_kind clause lives, and TestModelDueJob asserts a repeat run stamps nothing. Row R-17 does not recur.
-- verify: TestPrimeDue/The due line comes before the catalog line orders the due line after the '## Repo-wide memories' heading, not after the last digest entry or the workspace group. The code at cmd/engram/prime.go:407-409 writes it after both groups, so the scenario holds; a stricter order check would pin it.
-- verify: TestPrimeFailures/authentication (unchanged by this change) asserts exit 3 and an empty stdout; it reads the returned error, not the stderr stream, as the other failure cases do.
-- verify: Prior rows R-18 (full due page from the spine scope) and R-25 (JSON overlay in a linked worktree) are fixed at head: fetchPrimeDue and writePrimeDue give the unknown-count line, and TestPrimeLinkedWorktreeJSON asserts the overlay scope and source.
-- verify: TestWorkerDueFlag/The flag is off by default can flake: observedFlags signals ran inside Bool, before run() records the disabled count, so the third run's count may be missing when the test collects. It fails rather than passes falsely, so it is not a false test.
-- verify: TestServeRunsNoJob is a static scan: it lets internal/store call SetServerFields or ScanDueUnnoticed itself, so a job started from inside the store package would pass it. No such call exists at head.
-- verify: Invariants I1, I2 (internal/worker/jobstore.go) and I7 (cmd/engram/serve.go, by absence of any worker import) are enforced where design.md says, and their tests exist and passed.
+- verify: R-29: I8 of design.md now names internal/worker/worker.go (run), and run() reads the flag before any call to j.Run and counts the run disabled; the defect is gone.
+- verify: R-30: TestModelDue now reads the whole raw Qdrant payload before and after each mark_due call and compares every key outside the write set of the outcome (checkWriteSet); the defect is gone.
+- verify: R-31: TestWorkerCommand/The due job is enabled now sets ENGRAM_DUE_INTERVAL to 7m and fails when the gap between the first two scans is under 7m or at least 56m, so the default 1m and the 1h ceiling both fail it; the defect is gone.
+- verify: R-32: the requirement is graded MET in this retry.
 
 ## Ledger
 
@@ -388,10 +373,10 @@ None.
 | R-26 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The server role runs no job"] | resolved | resolved in round 4 from fixed 5ce1d4d0da70aa8881dbe57e18273cff2b826714 | 3 |  |  | the requirement 'The server role runs no job' is PARTIAL: The behaviour holds at head (only cmd/engram/worker.go imports internal/worker), but the only test is a static scan of cmd/engram that a job wired through internal/server would pass (ver-2). |
 | R-27 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A failed run does not stop the worker"] | resolved | resolved in round 4 from fixed fa8f84918a79dbb252f06c9d6da7378fbccda242 | 3 |  |  | the requirement 'A failed run does not stop the worker' is PARTIAL: The code logs, counts and reschedules, but the scenario test has no due record, so 'the next run stamps the due records' is not asserted, and no test asserts the error outcome (ver-3). |
 | R-28 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Bad due settings stop the start"] | resolved | resolved in round 4 from fixed c075b16066a3e6a5b6996ea7c4d0a6208787a9d1 | 3 |  |  | the requirement 'Bad due settings stop the start' is PARTIAL: Worker scenarios hold and are tested end to end, but 'Lead above the ceiling' names engram serve exiting 2 and its only test checks Config.Validate, not the serve exit code (ver-4). |
-| R-29 | 4 | 4 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/due.go`. Test: `TestWorkerDueFlag`."] | fixed | 7c11cf5dc51efc8d3d112b520b2878a1cb8688a6 | 4 |  | severity? should-fix 0.76 | I8 names internal/worker/due.go as its enforcement, but due.go reads no flag. The check that makes a run with worker.due off do no store call is in run() of internal/worker/worker.go, so a change there breaks I8 with no edit to the named path. |
-| R-30 | 4 | 4 | should-fix | in-change | false-test | ["path","internal/server/model_due_test.go",267] | fixed | bb856d118af6f82312820e9a285c3460af9553a4 | 4 |  |  | TestModelDue is the named test of I6 (mark_due writes only the keys of its action), but its per-record check compares a subset of keys: no summary, due_ack_at, due_noticed_kind, due_noticed_at, source, category, created_at or short_id. If done or snooze also wrote one of those keys, TestModelDue passes, and no other test compares the whole payload for done or snooze (only acknowledge has a raw payload comparison in TestDueTools). |
-| R-31 | 4 | 4 | should-fix | in-change | false-test | ["path","cmd/engram/worker_test.go",228] | fixed | c1268adf2884b10da64ccf7906b032b9beac73bd | 4 |  |  | The test of 'The due job is enabled' accepts a second run after up to 1000 one-minute ticks, so it passes when ENGRAM_DUE_INTERVAL is ignored and the job runs every hour or any interval under 1000 minutes. The THEN names the job's interval. |
-| R-32 | 4 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The worker runs only the jobs that the operator enables"] | fixed | c1268adf2884b10da64ccf7906b032b9beac73bd | 4 |  |  | the requirement 'The worker runs only the jobs that the operator enables' is PARTIAL: 'No job is enabled' and 'An unknown job name' hold and are tested end to end with no store call. 'The due job is enabled' holds in code, but its only test accepts a second run after up to 1000 ticks, so it does not check the interval (ver-2). |
+| R-29 | 4 | 5 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/due.go`. Test: `TestWorkerDueFlag`."] | resolved | resolved in round 5 from fixed 7c11cf5dc51efc8d3d112b520b2878a1cb8688a6 | 4 |  | severity? should-fix 0.76 | I8 names internal/worker/due.go as its enforcement, but due.go reads no flag. The check that makes a run with worker.due off do no store call is in run() of internal/worker/worker.go, so a change there breaks I8 with no edit to the named path. |
+| R-30 | 4 | 5 | should-fix | in-change | false-test | ["path","internal/server/model_due_test.go",267] | resolved | resolved in round 5 from fixed bb856d118af6f82312820e9a285c3460af9553a4 | 4 |  |  | TestModelDue is the named test of I6 (mark_due writes only the keys of its action), but its per-record check compares a subset of keys: no summary, due_ack_at, due_noticed_kind, due_noticed_at, source, category, created_at or short_id. If done or snooze also wrote one of those keys, TestModelDue passes, and no other test compares the whole payload for done or snooze (only acknowledge has a raw payload comparison in TestDueTools). |
+| R-31 | 4 | 5 | should-fix | in-change | false-test | ["path","cmd/engram/worker_test.go",228] | resolved | resolved in round 5 from fixed c1268adf2884b10da64ccf7906b032b9beac73bd | 4 |  |  | The test of 'The due job is enabled' accepts a second run after up to 1000 one-minute ticks, so it passes when ENGRAM_DUE_INTERVAL is ignored and the job runs every hour or any interval under 1000 minutes. The THEN names the job's interval. |
+| R-32 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The worker runs only the jobs that the operator enables"] | resolved | resolved in round 5 from fixed c1268adf2884b10da64ccf7906b032b9beac73bd | 4 |  |  | the requirement 'The worker runs only the jobs that the operator enables' is PARTIAL: 'No job is enabled' and 'An unknown job name' hold and are tested end to end with no store call. 'The due job is enabled' holds in code, but its only test accepts a second run after up to 1000 ticks, so it does not check the interval (ver-2). |
 
 ## Reviewed files
 
@@ -419,7 +404,7 @@ None.
 | cmd/engram/testdata/help.golden | fd394b392ef68b503d1b0037c05d212fc23d502a |
 | cmd/engram/worker.go | f7d5371371dd41b42df8363818aa2f48f099ffcd |
 | cmd/engram/worker_serve_test.go | 08f0cebd14e7150e2cf4624b24163c8ef4c51c2f |
-| cmd/engram/worker_test.go | f328a732230dd15c3079765eacabea943733b5b1 |
+| cmd/engram/worker_test.go | 202801f1ad15a05046fa7dfdfd7da59c3f6b5172 |
 | docs-site/src/content/docs/guides/cli.md | c0a40e2cd28075807434d3210830c98cbd6d6185 |
 | docs-site/src/content/docs/guides/configure.md | 46465cc3e755e065e5bfaa1580861e3bb07b537b |
 | docs-site/src/content/docs/guides/deploy.md | 73baff2f838c3da9ef5fe435ffa88edeeedc705a |
@@ -450,7 +435,7 @@ None.
 | internal/server/due_test.go | 79f9e375add6ce597e696762d0b3bd87d313f354 |
 | internal/server/fakestore_test.go | 5a1b849cdcefc830d3b07fadfc39e01304b755d3 |
 | internal/server/model_derived_test.go | cf093a19f306e617e473d4f344fbfe0fa16ca8d7 |
-| internal/server/model_due_test.go | b1a08c43b46fa0d69da17c8c25ff111784e9aa6e |
+| internal/server/model_due_test.go | e88116a56a866ee03ff01f5583cb92dad0c2646a |
 | internal/server/protoconv.go | b1dd94dddf67a17477f765f8daf1e0fe9d07d0d0 |
 | internal/server/registertools_test.go | c87e7e8abb09b9c1214e09c3bb654321d89cd370 |
 | internal/server/store_iface.go | 6b8c86310776ad2c51f69c73446c4928835bb236 |
@@ -479,7 +464,7 @@ None.
 | internal/worker/worker_test.go | 554529e7139e9db8c5ca1bc871f0dd2261134420 |
 | openspec/changes/server-worker-due-detection/.openspec.yaml | 6135930db3d841558a22fd4a0568baf24e8904a5 |
 | openspec/changes/server-worker-due-detection/clarify.md | 731838803c97eb649996d702b6b7aac53b7ea438 |
-| openspec/changes/server-worker-due-detection/design.md | 2f510cbd1a565601d07395517c8d2ec4d8a701f2 |
+| openspec/changes/server-worker-due-detection/design.md | d5113a8856df940adf5943cc874535ab25f39029 |
 | openspec/changes/server-worker-due-detection/proposal.md | ae8424142de924921c4ae92bc4f5839165fe5169 |
 | openspec/changes/server-worker-due-detection/specs/cli-memory-verbs/spec.md | dd3d06c5a97f82caf62cf140be5538e723c9b357 |
 | openspec/changes/server-worker-due-detection/specs/due-records/spec.md | 9c6132df4ab3ce6841f5c93a5ae065d1edf5181f |
