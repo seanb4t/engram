@@ -22,6 +22,8 @@ env:
   # ci.yaml, deep-test.yaml and release.yaml pin the same Renovate-tracked value.
   # renovate: datasource=github-releases depName=go-task/task extractVersion=^v(?<version>.*)$
   TASK_VERSION: 3.54.0
+  # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.*)$
+  ACTIONLINT_VERSION: 1.7.12
 
 # CI installs each gate via its official action (the runner is bare; the local
 # `task lint`/`fmt` suite assumes the tools are already on PATH). `task` remains
@@ -254,7 +256,7 @@ jobs:
           go-version-file: go.mod
       - name: actionlint
         run: |-
-          go install github.com/rhysd/actionlint/cmd/actionlint@latest
+          go install "github.com/rhysd/actionlint/cmd/actionlint@v${ACTIONLINT_VERSION}"
           "$(go env GOPATH)/bin/actionlint"
 
   python:

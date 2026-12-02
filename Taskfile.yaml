@@ -168,7 +168,7 @@ tasks:
   fmt:python:
     desc: Format the Python sources (ruff) of the skill-plugin hooks and tracking-audit
     cmds:
-      - uv run --with ruff ruff format skill/engram/hooks .agents/skills/tracking-audit
+      - uv run --with ruff=={{.RUFF_VERSION}} ruff format skill/engram/hooks .agents/skills/tracking-audit
   fmt:check:
     cmds:
       - gofmt -l .
