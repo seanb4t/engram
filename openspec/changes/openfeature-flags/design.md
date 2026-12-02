@@ -226,8 +226,14 @@ off. In v0.3.8, `eventAttributes` in `pkg/traces.go` reads the flag key, the pro
 value, the variant and the reason. It also sets `feature_flag.context.id` from the targeting key,
 which is the owner, or from the flag metadata key `contextId` that an OFREP service can send.
 So `internal/flags/telemetry.go` wraps the traces hook in `redactingTracesHook`. Its `Finally`
-hands the contrib hook an empty evaluation context and flag metadata without `contextId`. Then no
-owner, client or scope value reaches an attribute, under either provider.
+hands the contrib hook an empty evaluation context. An OFREP service can also echo the owner in
+the value, the variant, the reason, the metadata or the error message. So `internal/flags/guard.go`
+wraps each provider in `declaredProvider`. It keeps only a declared variant name and value, a
+reason of the OpenFeature specification, no metadata, and an error with a fixed message. A value
+that no variant holds becomes a `TYPE_MISMATCH` error, so the error counter counts it. Then no
+owner, client or scope value reaches an attribute, under either provider. A failed evaluation also
+writes one warning per flag and error code each minute, with the flag key, the provider and the
+error code only.
 
 - Alternative: a hand-made hook that calls the SDK `telemetry.CreateEvaluationEvent`. Rejected.
   That event adds `feature_flag.context.id`, which is the targeting key, so it exports the owner.
@@ -341,7 +347,8 @@ owner, client and scope values. It does not test the hook's counter logic as suc
 - [The OFREP service gets the owner value.] → The service is the operator's choice. The configure
   guide states which values leave the process. The configuration provider sends nothing.
 - [The contrib traces hook exports the targeting key as `feature_flag.context.id`.] →
-  `redactingTracesHook` hides the evaluation context and the `contextId` metadata from it (D9).
+  `redactingTracesHook` hides the evaluation context from it, and `declaredProvider` drops the
+  metadata (D9).
   A later version of the hook can read another source. If the owner reaches any attribute,
   `TestFlagTelemetry` fails, so a module bump shows it.
 - [A slow OFREP service adds latency.] → One second at most per evaluation, then the default.

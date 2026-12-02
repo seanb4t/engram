@@ -43,6 +43,14 @@ func (r *telemetryRig) evaluate(t *testing.T, ec Context) {
 	span.End()
 }
 
+// evaluateMode runs one evaluation of exampleMode inside a traced request and
+// returns its value.
+func (r *telemetryRig) evaluateMode(t *testing.T, ec Context) string {
+	ctx, span := r.tp.Tracer("test").Start(t.Context(), "request")
+	defer span.End()
+	return r.client.String(ctx, exampleMode, ec)
+}
+
 // sums returns each counter's total per metric name for one flag key, and
 // every metric attribute value seen.
 func (r *telemetryRig) sums(t *testing.T, key string) (map[string]int64, []string) {
@@ -127,6 +135,40 @@ func TestFlagTelemetry(t *testing.T) {
 			t.Fatalf("the service error was not counted: totals %v", totals)
 		}
 		assertNoSecret(t, append(values, eventValues(r)...), ec)
+	})
+	t.Run("no owner from an OFREP value, variant or metadata", func(t *testing.T) {
+		ec := Context{Owner: "a@example.com", Client: "codex", Scope: "repo:github.com/x/y"}
+		fake := newOFREPFake(t, map[string]any{"example.mode": ec.Owner})
+		fake.variant = ec.Owner
+		fake.meta = map[string]any{"flagSetId": ec.Owner, "version": ec.Scope}
+		r := newTelemetryRig(t, Options{Provider: ProviderOFREP, OFREPURL: fake.srv.URL})
+		if got := r.evaluateMode(t, ec); got != "a" {
+			t.Fatalf("got %q, want the declared default a", got)
+		}
+		_, values := r.sums(t, exampleMode.Key)
+		assertNoSecret(t, append(values, eventValues(r)...), ec)
+	})
+	t.Run("an undeclared value from the service is counted as an error", func(t *testing.T) {
+		fake := newOFREPFake(t, map[string]any{"example.mode": "banana"})
+		r := newTelemetryRig(t, Options{Provider: ProviderOFREP, OFREPURL: fake.srv.URL})
+		r.evaluateMode(t, Context{Owner: "a@example.com"})
+		totals, _ := r.sums(t, exampleMode.Key)
+		if totals["feature_flag.evaluation_error_total"] != 1 || totals["feature_flag.evaluation_success_total"] != 0 {
+			t.Fatalf("want one error and no success, got totals %v", totals)
+		}
+	})
+	t.Run("a declared value from the service carries the declared variant name", func(t *testing.T) {
+		fake := newOFREPFake(t, map[string]any{"example.mode": "b"})
+		r := newTelemetryRig(t, Options{Provider: ProviderOFREP, OFREPURL: fake.srv.URL})
+		if got := r.evaluateMode(t, Context{Owner: "a@example.com"}); got != "b" {
+			t.Fatalf("got %q, want b", got)
+		}
+		_, values := r.sums(t, exampleMode.Key)
+		for _, v := range append(values, eventValues(r)...) {
+			if v == "remote" {
+				t.Fatalf("telemetry holds the service variant name %q, want the declared name b", v)
+			}
+		}
 	})
 }
 

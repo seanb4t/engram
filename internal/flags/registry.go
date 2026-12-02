@@ -47,9 +47,10 @@ var Declared = []Decl{}
 
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 
-// Validate rejects a declaration set with a malformed key, a duplicate key, a
-// variant of the wrong type, a default outside the variants, or no owning
-// issue or removal condition. Every error names the flag key.
+// Validate rejects a declaration set with a malformed key, a duplicate key,
+// an unknown type, no variants, an empty variant name, a variant of the wrong
+// type, a default outside the variants, or no owning issue or removal
+// condition. Every error names the flag key.
 func Validate(decls []Decl) error {
 	seen := map[string]bool{}
 	var errs []error
@@ -77,6 +78,9 @@ func validateDecl(d Decl) error {
 		problems = append(problems, "no variants")
 	}
 	for _, name := range variantNames(d) {
+		if name == "" {
+			problems = append(problems, "a variant has an empty name")
+		}
 		if !valueMatchesType(d.Type, d.Variants[name]) {
 			problems = append(problems, fmt.Sprintf("variant %q has a value of the wrong type", name))
 		}
@@ -116,14 +120,4 @@ func variantNames(d Decl) []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-// declaredValue reports whether v equals the value of one of d's variants.
-func declaredValue(d Decl, v any) bool {
-	for _, val := range d.Variants {
-		if val == v {
-			return true
-		}
-	}
-	return false
 }

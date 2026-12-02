@@ -9,8 +9,8 @@ import (
 )
 
 // TestFlagsProviderSettings covers the requirement "Invalid provider
-// configuration stops the start" of openfeature-flags (#1108): one subtest per
-// scenario, plus the env load of the four keys.
+// configuration stops the start": one subtest per scenario, plus the env load
+// of the four keys.
 func TestFlagsProviderSettings(t *testing.T) {
 	t.Run("the four keys load from the environment", func(t *testing.T) {
 		t.Setenv("ENGRAM_QDRANT_ADDR", "localhost:6334")
@@ -42,6 +42,7 @@ func TestFlagsProviderSettings(t *testing.T) {
 		{"A URL that is not http", func(c *Config) { ofrep(c); c.Flags.OFREPURL = "ftp://flags.example.com" }, []string{"ENGRAM_FLAGS_OFREP_URL"}},
 		{"OFREP with an empty object", func(c *Config) { ofrep(c); c.Flags.Rules = " {} " }, nil},
 		{"OFREP and configuration rules together", func(c *Config) { ofrep(c); c.Flags.Rules = `{"a.b":{"default":"on"}}` }, []string{"ENGRAM_FLAGS ", "ENGRAM_FLAGS_PROVIDER"}},
+		{"OFREP with null", func(c *Config) { ofrep(c); c.Flags.Rules = "null" }, []string{"ENGRAM_FLAGS ", "ENGRAM_FLAGS_PROVIDER"}},
 		{"OFREP with one flag entry", func(c *Config) { ofrep(c); c.Flags.Rules = `{"a.b":{}}` }, []string{"ENGRAM_FLAGS ", "ENGRAM_FLAGS_PROVIDER"}},
 		{"the configuration provider with rules", func(c *Config) { c.Flags.Provider = "config"; c.Flags.Rules = `{"a.b":{}}` }, nil},
 	}

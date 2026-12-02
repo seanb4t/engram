@@ -22,6 +22,7 @@ func TestValidateDecl(t *testing.T) {
 		{"a bad key", func(d *Decl) { d.Key = "Example" }, []string{`"Example"`, "key"}},
 		{"a zero issue", func(d *Decl) { d.Issue = 0 }, []string{"example.mode", "issue"}},
 		{"no variants", func(d *Decl) { d.Variants = nil }, []string{"example.mode", "no variants"}},
+		{"an empty variant name", func(d *Decl) { d.Variants = map[string]any{"a": "a", "": "b"} }, []string{"example.mode", "empty name"}},
 		{"a variant of the wrong type", func(d *Decl) { d.Variants = map[string]any{"a": "a", "b": true} }, []string{"example.mode", `"b"`}},
 	}
 	for _, tc := range cases {

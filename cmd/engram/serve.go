@@ -129,10 +129,11 @@ func runServe(cmd *cobra.Command) error {
 	// state so the layer Record* helpers emit (no-op until this runs).
 	telemetry.InitLayerMetrics(otel.Meter("github.com/seanb4t/engram"))
 
-	// The feature-flag client (#1108) registers after the global meter so the
+	// The feature-flag client registers after the global meter so the
 	// evaluation hooks export. Bucket 1: an invalid ENGRAM_FLAGS* value stops
-	// the start before any listener binds. The provider keys are checked
-	// first, so their error names them. New makes no network call.
+	// the start before any listener binds. FlagsConfig.Validate runs first,
+	// because only it checks the shape of the OFREP URL and it reports every
+	// provider-key error together. New makes no network call.
 	if err := cfg.Flags.Validate(); err != nil {
 		slog.Error("invalid feature flag configuration", "err", err)
 		return usageErrorf("%w", err)
@@ -147,11 +148,17 @@ func runServe(cmd *cobra.Command) error {
 		slog.Error("invalid feature flag configuration", "err", err)
 		return usageErrorf("%w", err)
 	}
-	defer func() { _ = flagClient.Shutdown(context.Background()) }()
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := flagClient.Shutdown(ctx); err != nil {
+			slog.Warn("feature flag provider shutdown failed", "err", err)
+		}
+	}()
 
 	// The MCP path and the protected-resource settings are serve-only, so they
 	// are shape-checked here in runServe rather than in Config.Validate (which
-	// is scoped to fields every command's store/embedder path consumes), and
+	// every command runs), and
 	// before any backend is dialled. Bucket 1: a malformed or colliding
 	// ENGRAM_MCP_PATH, a malformed ENGRAM_MCP_RESOURCE_URL or
 	// ENGRAM_MCP_RESOURCE_ORIGINS, or both of the last two set.

@@ -76,6 +76,23 @@ func TestConfigRules(t *testing.T) {
 // TestSplitWeights covers "A percentage split is stable per owner", one
 // subtest per scenario.
 func TestSplitWeights(t *testing.T) {
+	t.Run("the bucket of an owner is fixed across releases", func(t *testing.T) {
+		// A change of these values moves owners to other variants after an
+		// upgrade, so a rollout of 10% reaches another 10% of owners.
+		for _, tc := range []struct {
+			key, owner string
+			want       uint64
+		}{
+			{"example.behavior", "a@example.com", 29},
+			{"example.behavior", "b@example.com", 44},
+			{"example.behavior", "", 85},
+			{"example.mode", "a@example.com", 0},
+		} {
+			if got := bucket(tc.key, tc.owner); got != tc.want {
+				t.Errorf("bucket(%q, %q) = %d, want %d", tc.key, tc.owner, got, tc.want)
+			}
+		}
+	})
 	t.Run("Same owner, same variant", func(t *testing.T) {
 		rules := `{"example.behavior":{"rules":[{"clients":["claude-code"],"split":{"on":50,"off":50}}]}}`
 		ec := Context{Owner: "a@example.com", Client: "claude-code"}

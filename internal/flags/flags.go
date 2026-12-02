@@ -7,6 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"sync"
+	"time"
 
 	"github.com/open-feature/go-sdk/openfeature"
 	"github.com/open-feature/go-sdk/openfeature/isolated"
@@ -51,16 +54,21 @@ type Options struct {
 	OFREPURL   string // ENGRAM_FLAGS_OFREP_URL
 	OFREPToken string // ENGRAM_FLAGS_OFREP_TOKEN
 	// MeterProvider receives the evaluation metrics. Nil means the global
-	// provider, which telemetry.InitLayerMetrics sets up.
+	// provider, which telemetry.Setup installs.
 	MeterProvider metric.MeterProvider
+	// Logger receives a warning for a failed evaluation. Nil means
+	// slog.Default.
+	Logger *slog.Logger
 }
 
 // Client evaluates declared flags. Every evaluation returns a declared
 // variant value of its flag, so a flag can never fail a request.
 type Client struct {
-	api    *openfeature.EvaluationAPI
-	client *openfeature.Client
-	decls  map[string]Decl
+	api      *openfeature.EvaluationAPI
+	client   *openfeature.Client
+	decls    map[string]Decl
+	provider string
+	failures *failureLog
 }
 
 // New checks decls and opts, registers the provider on an isolated API with
@@ -81,7 +89,7 @@ func New(ctx context.Context, decls []Decl, opts Options) (*Client, error) {
 		}
 		provider = newConfigProvider(decls, cfg)
 	case ProviderOFREP:
-		if !rulesEmpty(opts.Rules) {
+		if !RulesEmpty(opts.Rules) {
 			return nil, fmt.Errorf("%s and ENGRAM_FLAGS_PROVIDER=ofrep cannot be set together", EnvKey)
 		}
 		if opts.OFREPURL == "" {
@@ -91,6 +99,12 @@ func New(ctx context.Context, decls []Decl, opts Options) (*Client, error) {
 	default:
 		return nil, fmt.Errorf("ENGRAM_FLAGS_PROVIDER: %q is not config or ofrep", opts.Provider)
 	}
+	byKey := make(map[string]Decl, len(decls))
+	for _, d := range decls {
+		byKey[d.Key] = d
+	}
+	name := provider.Metadata().Name
+	provider = declaredProvider{FeatureProvider: provider, decls: byKey}
 	api := isolated.NewAPI()
 	hooks, err := telemetryHooks(opts.MeterProvider)
 	if err != nil {
@@ -100,11 +114,14 @@ func New(ctx context.Context, decls []Decl, opts Options) (*Client, error) {
 	if err := api.SetProviderAndWait(ctx, provider); err != nil {
 		return nil, fmt.Errorf("flags: register provider: %w", err)
 	}
-	byKey := make(map[string]Decl, len(decls))
-	for _, d := range decls {
-		byKey[d.Key] = d
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.Default()
 	}
-	return &Client{api: api, client: api.NewClient(), decls: byKey}, nil
+	return &Client{
+		api: api, client: api.NewClient(), decls: byKey, provider: name,
+		failures: &failureLog{logger: logger, last: map[string]time.Time{}},
+	}, nil
 }
 
 // BoolFlag is the typed handle of a bool flag.
@@ -113,13 +130,15 @@ type BoolFlag struct{ Decl }
 // StringFlag is the typed handle of a string flag.
 type StringFlag struct{ Decl }
 
-// Bool declares d as a bool flag. Add d to Declared as well.
+// Bool declares d as a bool flag. Add the Decl of the returned handle to
+// Declared as well.
 func Bool(d Decl) BoolFlag {
 	d.Type = TypeBool
 	return BoolFlag{d}
 }
 
-// String declares d as a string flag. Add d to Declared as well.
+// String declares d as a string flag. Add the Decl of the returned handle to
+// Declared as well.
 func String(d Decl) StringFlag {
 	d.Type = TypeString
 	return StringFlag{d}
@@ -127,38 +146,75 @@ func String(d Decl) StringFlag {
 
 // Bool evaluates f. It returns the declared default on any provider error,
 // on a flag the client does not know, on a nil client, and on a value that no
-// variant of f holds.
+// variant of f holds. A known flag takes its default from the declaration
+// that New validated, not from the handle.
 func (c *Client) Bool(ctx context.Context, f BoolFlag, ec Context) bool {
-	def, _ := f.Variants[f.Default].(bool)
-	if !c.knows(f.Decl) {
+	d := c.decl(f.Decl)
+	def, _ := d.Variants[d.Default].(bool)
+	if d.Key == "" {
 		return def
 	}
-	v, _ := c.client.BooleanValue(ctx, f.Key, def, ec.evaluationContext())
-	if !declaredValue(f.Decl, v) {
+	r, err := c.client.BooleanValueDetails(ctx, f.Key, def, ec.evaluationContext())
+	if err != nil {
+		c.failures.warn(f.Key, c.provider, r.ErrorCode)
 		return def
 	}
-	return v
+	return r.Value
 }
 
 // String evaluates f, with the same fallbacks as Bool.
 func (c *Client) String(ctx context.Context, f StringFlag, ec Context) string {
-	def, _ := f.Variants[f.Default].(string)
-	if !c.knows(f.Decl) {
+	d := c.decl(f.Decl)
+	def, _ := d.Variants[d.Default].(string)
+	if d.Key == "" {
 		return def
 	}
-	v, _ := c.client.StringValue(ctx, f.Key, def, ec.evaluationContext())
-	if !declaredValue(f.Decl, v) {
+	r, err := c.client.StringValueDetails(ctx, f.Key, def, ec.evaluationContext())
+	if err != nil {
+		c.failures.warn(f.Key, c.provider, r.ErrorCode)
 		return def
 	}
-	return v
+	return r.Value
 }
 
-func (c *Client) knows(d Decl) bool {
-	if c == nil {
-		return false
+// decl returns the declaration that New validated for the key and type of h.
+// For a nil client or a handle the client does not know, it returns h with an
+// empty Key, so the caller returns the default of the handle.
+func (c *Client) decl(h Decl) Decl {
+	if c != nil {
+		if known, ok := c.decls[h.Key]; ok && known.Type == h.Type {
+			return known
+		}
 	}
-	known, ok := c.decls[d.Key]
-	return ok && known.Type == d.Type
+	h.Key = ""
+	return h
+}
+
+// failureInterval is the shortest time between two warnings for the same
+// flag and error code.
+const failureInterval = time.Minute
+
+// failureLog writes one warning per flag and error code in each
+// failureInterval. It logs the flag key, the provider and the error code
+// only: never the evaluation context and never a provider message.
+type failureLog struct {
+	logger *slog.Logger
+	mu     sync.Mutex
+	last   map[string]time.Time
+}
+
+func (l *failureLog) warn(key, provider string, code openfeature.ErrorCode) {
+	id := key + "\x00" + string(code)
+	now := time.Now()
+	l.mu.Lock()
+	if t, ok := l.last[id]; ok && now.Sub(t) < failureInterval {
+		l.mu.Unlock()
+		return
+	}
+	l.last[id] = now
+	l.mu.Unlock()
+	l.logger.Warn("feature flag evaluation failed, so the declared default is used",
+		"flag", key, "provider", provider, "error_code", string(code))
 }
 
 // Shutdown shuts the provider down. A nil client has nothing to shut down.

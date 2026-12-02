@@ -4,7 +4,6 @@
 package config
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -13,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/seanb4t/engram/internal/flags"
 )
 
 // Validate reports whether c's data-plane fields are well-formed. It is pure
@@ -616,15 +617,16 @@ func ParseNonNegativeIntCap(value string) (int, error) {
 	return n, nil
 }
 
-// Validate checks the provider keys of #1108. serve calls it before it builds
-// the flag client, so a provider error names the provider keys and stops the
-// start before any listener binds.
+// Validate checks ENGRAM_FLAGS_PROVIDER, ENGRAM_FLAGS_OFREP_URL and their
+// combination with ENGRAM_FLAGS. Only this check reads the shape of the URL,
+// and it reports every provider-key error together, so serve calls it before
+// it builds the flag client and before any listener binds.
 func (f FlagsConfig) Validate() error {
 	return errors.Join(f.validate()...)
 }
 
-// validate checks the provider keys of #1108. internal/flags checks the
-// content of ENGRAM_FLAGS against the declared flags at server start.
+// validate returns each provider-key error. internal/flags checks the content
+// of ENGRAM_FLAGS against the declared flags at server start.
 func (f FlagsConfig) validate() []error {
 	var errs []error
 	switch f.Provider {
@@ -640,22 +642,11 @@ func (f FlagsConfig) validate() []error {
 		case u.Host == "":
 			errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_OFREP_URL %q: missing host", f.OFREPURL))
 		}
-		if !flagRulesEmpty(f.Rules) {
+		if !flags.RulesEmpty(f.Rules) {
 			errs = append(errs, errors.New("ENGRAM_FLAGS and ENGRAM_FLAGS_PROVIDER=ofrep cannot be set together: the OFREP service holds the targeting"))
 		}
 	default:
 		errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_PROVIDER %q: must be \"config\" or \"ofrep\"", f.Provider))
 	}
 	return errs
-}
-
-// flagRulesEmpty reports whether ENGRAM_FLAGS holds no flag entry: an empty
-// string, only white space, or {}.
-func flagRulesEmpty(raw string) bool {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return true
-	}
-	var entries map[string]json.RawMessage
-	return json.Unmarshal([]byte(trimmed), &entries) == nil && len(entries) == 0
 }

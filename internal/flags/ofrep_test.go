@@ -22,6 +22,7 @@ type ofrepFake struct {
 	mu      sync.Mutex
 	answers map[string]any
 	meta    map[string]any // flag metadata of every answer
+	variant string         // variant name of every answer; "remote" when empty
 	details string         // when set, every answer is an error with these details
 	auth    string
 	context map[string]any
@@ -40,7 +41,7 @@ func newOFREPFake(t *testing.T, answers map[string]any) *ofrepFake {
 		f.mu.Lock()
 		f.auth, f.context = r.Header.Get("Authorization"), body.Context
 		value, known := f.answers[key]
-		meta, details := f.meta, f.details
+		meta, details, variant := f.meta, f.details, f.variant
 		f.mu.Unlock()
 		if details != "" {
 			w.Header().Set("Content-Type", "application/json")
@@ -53,8 +54,11 @@ func newOFREPFake(t *testing.T, answers map[string]any) *ofrepFake {
 			_ = json.NewEncoder(w).Encode(map[string]any{"key": key, "errorCode": "FLAG_NOT_FOUND"})
 			return
 		}
+		if variant == "" {
+			variant = "remote"
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"key": key, "value": value, "reason": "TARGETING_MATCH", "variant": "remote", "metadata": meta})
+		_ = json.NewEncoder(w).Encode(map[string]any{"key": key, "value": value, "reason": "TARGETING_MATCH", "variant": variant, "metadata": meta})
 	}))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -144,7 +148,7 @@ func TestOFREPProvider(t *testing.T) {
 	})
 }
 
-// TestNewDoesNotWaitForService holds invariant I6: New makes no call to the
+// TestNewDoesNotWaitForService checks that New makes no call to the
 // flag service, and a hanging service costs an evaluation about one second.
 func TestNewDoesNotWaitForService(t *testing.T) {
 	release := make(chan struct{})

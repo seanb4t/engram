@@ -79,7 +79,7 @@ func (r Rule) matches(c Context) bool {
 }
 
 // listHolds is true for an absent list. A present list must contain v, and
-// an empty v never matches because the parse rejects empty entries.
+// an empty v (the anonymous owner, or no scope) never matches a present list.
 func listHolds(list []string, v string) bool {
 	if list == nil {
 		return true

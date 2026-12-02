@@ -84,13 +84,16 @@ func ParseRules(raw string, decls []Decl) (map[string]FlagConfig, error) {
 	return out, nil
 }
 
-// rulesEmpty reports whether raw holds no flag entry: an empty string, only
-// white space, or a JSON object with no key. Any other value, valid or not,
-// is an entry.
-func rulesEmpty(raw string) bool {
+// RulesEmpty reports whether an ENGRAM_FLAGS value holds no flag entry: an
+// empty string, only white space, or a JSON object with no key. Any other
+// value, valid or not, null included, is an entry.
+func RulesEmpty(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return true
+	}
+	if !strings.HasPrefix(trimmed, "{") {
+		return false
 	}
 	var entries map[string]json.RawMessage
 	return decodeOne([]byte(trimmed), &entries, false) == nil && len(entries) == 0
@@ -127,9 +130,13 @@ func checkFlagConfig(d Decl, fc FlagConfig) error {
 }
 
 func checkRule(d Decl, r Rule) error {
-	lists := map[string][]string{"owners": r.Owners, "clients": r.Clients, "scopes": r.Scopes}
+	lists := []struct {
+		name string
+		l    []string
+	}{{"owners", r.Owners}, {"clients", r.Clients}, {"scopes", r.Scopes}}
 	held := 0
-	for name, l := range lists {
+	for _, list := range lists {
+		name, l := list.name, list.l
 		if l == nil {
 			continue
 		}

@@ -4,7 +4,10 @@
 package flags
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"go.opentelemetry.io/otel/metric/noop"
@@ -66,8 +69,7 @@ func TestEvaluateFailure(t *testing.T) {
 		}
 	})
 	t.Run("Ready without the service", func(t *testing.T) {
-		// New returns with the service down. The readiness gate has no flag
-		// input, so this is the whole of the start's flag dependency.
+		// New returns with the service down.
 		_ = newOFREPClient(t, refusingURL(t), "")
 	})
 	t.Run("a handle the client does not know", func(t *testing.T) {
@@ -86,4 +88,35 @@ func TestEvaluateFailure(t *testing.T) {
 			t.Fatalf("Shutdown = %v", err)
 		}
 	})
+}
+
+// TestEvaluationFailureLog covers the warning of a failed evaluation: one line
+// per flag and error code in each interval, with no owner, client or scope.
+func TestEvaluationFailureLog(t *testing.T) {
+	var buf bytes.Buffer
+	c, err := New(context.Background(), testDecls, Options{
+		Provider: ProviderOFREP, OFREPURL: refusingURL(t), MeterProvider: noop.NewMeterProvider(),
+		Logger: slog.New(slog.NewTextHandler(&buf, nil)),
+	})
+	if err != nil {
+		t.Fatalf("New = %v", err)
+	}
+	ec := Context{Owner: "a@example.com", Client: "codex", Scope: "repo:github.com/x/y"}
+	for range 3 {
+		c.Bool(t.Context(), exampleBehavior, ec)
+	}
+	out := buf.String()
+	if n := strings.Count(out, "level=WARN"); n != 1 {
+		t.Fatalf("got %d warnings, want 1:\n%s", n, out)
+	}
+	for _, want := range []string{"flag=example.behavior", "error_code=GENERAL"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("warning %q does not hold %q", out, want)
+		}
+	}
+	for _, secret := range []string{ec.Owner, ec.Client, ec.Scope} {
+		if strings.Contains(out, secret) {
+			t.Errorf("warning %q holds %q", out, secret)
+		}
+	}
 }
