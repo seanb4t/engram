@@ -148,6 +148,30 @@ describe('rules route — lists every readable rule grouped by scope (CUR-03 tra
   });
 });
 
+describe('rules route — visibility follows the tier (#1077)', () => {
+  it('A user-tier rule shows private', async () => {
+    listRulesSpy.mockResolvedValue({
+      rules: [
+        makeRule({ id: 'r-repo', shortId: 's0000000001', scope: 'rule:repo:alpha', summary: 'repo rule' }),
+        makeRule({ id: 'r-user', shortId: 's0000000002', scope: 'rule:user', summary: 'user rule', visibility: '' })
+      ],
+      advisory: '',
+      searchedScopes: ['rule:repo:alpha', 'rule:user'],
+      scopesTruncated: false,
+      scopesUnknown: false
+    });
+
+    const screen = await renderRules();
+
+    await expect.element(screen.getByText('rule:user')).toBeInTheDocument();
+    const rows = Array.from(screen.container.querySelectorAll('[role="option"]')) as HTMLElement[];
+    const rowOf = (summary: string) => rows.find((r) => r.textContent?.includes(summary));
+    expect(rowOf('user rule')?.textContent).toContain('private');
+    expect(rowOf('user rule')?.textContent).not.toContain('shared');
+    expect(rowOf('repo rule')?.textContent).toContain('shared');
+  });
+});
+
 describe('rules route — honest header, coverage and advisory (D-12)', () => {
   it('reads the header from count/searchedScopes and renders the scopes_truncated clause verbatim', async () => {
     listRulesSpy.mockResolvedValue({

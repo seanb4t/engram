@@ -39,7 +39,7 @@
 
 ## 6. Console
 
-- [ ] 6.1 Render each rule's visibility on `/rules` from `Memory.visibility`, as design.md D7 describes. Add a case titled "A user-tier rule shows private" to `ui/src/routes/rules/rules.browser.test.ts`. Change `RULE_RE` in `ui/src/lib/curation/supersede-rejection.ts` to the text of design.md D2, and add the case "Supersede of a rule names the rule" to `ui/src/lib/curation/supersede-rejection.test.ts` with the server's new text. Verify with `cd ui && npx vitest run --project browser src/routes/rules`, `cd ui && npx vitest run src/lib/curation/supersede-rejection.test.ts` and `task ui:build`. Covers: The console shows each rule's visibility
+- [x] 6.1 Render each rule's visibility on `/rules` from `Memory.visibility`, as design.md D7 describes. Add a case titled "A user-tier rule shows private" to `ui/src/routes/rules/rules.browser.test.ts`. Change `RULE_RE` in `ui/src/lib/curation/supersede-rejection.ts` to the text of design.md D2, and add the case "Supersede of a rule names the rule" to `ui/src/lib/curation/supersede-rejection.test.ts` with the server's new text. Verify with `cd ui && npx vitest run --project browser src/routes/rules`, `cd ui && npx vitest run src/lib/curation/supersede-rejection.test.ts` and `task ui:build`. Covers: The console shows each rule's visibility
 
 ## 7. Guidance
 
