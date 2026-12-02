@@ -29,6 +29,6 @@ Three design choices are never a flag, and no configuration can turn them off:
 
 - Each flag names the issue that owns it and the condition that removes it. If that condition holds, remove the flag and its declaration.
 - The default variant is the safe one: the behavior before the flag existed, or off for a new behavior.
-- A flag is declared in `internal/flags/registry.go` and listed on the flags reference. Configuration cannot add a flag that the code does not declare, so a typo or an invariant key in `ENGRAM_FLAGS` stops the start.
+- Each flag has a declaration in `internal/flags/registry.go` and a row on the flags reference. Configuration cannot add a flag that the code does not declare, so a typo or an invariant key in `ENGRAM_FLAGS` stops the start.
 
 The code enforces the declaration rules. The plan review of each change that declares a flag checks the flag against the table above.
