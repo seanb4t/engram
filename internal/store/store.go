@@ -952,13 +952,11 @@ func (s *Store) Upsert(ctx context.Context, m Memory, vec []float32) (err error)
 }
 
 // ownerOrSharedCondition matches records the subject may READ. The own/shared
-// bucket decisions are policy-derived (s.authz.DecideBucket), but the emitted
-// filter shape is numerically identical to the pre-Cedar hardcoded switch
-// (D-11):
+// bucket decisions are policy-derived (s.authz.DecideBucket):
 //
 // Authenticated: owner==sub OR (visibility=="shared" AND scope is not one of
-// the user-tier scopes) (both buckets normally
-// allowed — a Should composition, so an own+shared record still matches once).
+// the user-tier scopes). Both buckets are normally allowed, in a Should
+// composition, so an own+shared record still matches once.
 // Anonymous: owner=="" ONLY — shared records require an authenticated subject
 // (DecideBucket(BucketShared) denies the anonymous principal); the anonymous
 // bucket is not a back-door to all shared records.
@@ -983,7 +981,7 @@ func (s *Store) ownerOrSharedCondition(ctx context.Context, subj Subject) *qdran
 		// in the Cedar corpus is the id-addressed half of this rule).
 		should = append(should, qdrant.NewFilterAsCondition(&qdrant.Filter{
 			Must:    []*qdrant.Condition{qdrant.NewMatch("visibility", visibilityShared)},
-			MustNot: []*qdrant.Condition{qdrant.NewMatchKeywords("scope", scope.UserTierScopes...)},
+			MustNot: []*qdrant.Condition{qdrant.NewMatchKeywords("scope", scope.UserTierScopes()...)},
 		}))
 	}
 	if len(should) == 0 {
