@@ -27,6 +27,7 @@ func TestServeFlagsExit(t *testing.T) {
 		{"A URL that is not http", map[string]string{
 			"ENGRAM_FLAGS_PROVIDER": "ofrep", "ENGRAM_FLAGS_OFREP_URL": "ftp://flags.example.com",
 		}, []string{"ENGRAM_FLAGS_OFREP_URL"}},
+		{"Lead above the ceiling", map[string]string{"ENGRAM_DUE_EXPIRY_LEAD": "721h"}, []string{"ENGRAM_DUE_EXPIRY_LEAD"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
