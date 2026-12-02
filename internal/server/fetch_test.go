@@ -429,6 +429,20 @@ func TestFetchAudit(t *testing.T) {
 			}
 		}
 	})
+	t.Run("A URL with user information", func(t *testing.T) {
+		buf.Reset()
+		r := newFetchRig(t, htmlPage("text"), "answer", 2000, 60000)
+		_, err := r.d.fetchSource(context.Background(), alice, fetchSourceArgs{URL: "https://user:secret@pkg.go.dev/", Question: "q"})
+		if f, h := argHint(t, err); f != "url" || h != HintFormat {
+			t.Fatalf("got field=%s hint=%s, want url format", f, h)
+		}
+		if r.prov.calls.Load() != 0 {
+			t.Fatal("a URL with user information sent a request")
+		}
+		if strings.Contains(err.Error(), "secret") || strings.Contains(buf.String(), "secret") {
+			t.Fatalf("the error or the log holds the user information:\nerr = %v\nlog = %s", err, buf.String())
+		}
+	})
 	t.Run("a failure logs its class", func(t *testing.T) {
 		buf.Reset()
 		r := newFetchRig(t, fetch.Page{}, "answer", 2000, 60000)
