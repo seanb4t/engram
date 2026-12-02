@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +31,13 @@ import (
 // per scope, the same bound the session-start hook's instruction text asks
 // the agent to use.
 const primeDigestLimit = 10
+
+// primeDueLimit is the page size of the primer's one due read (design D10).
+// A full page makes the due line say "at least".
+const primeDueLimit = 1000
+
+// primeDueScopesShown is how many scopes the due line names.
+const primeDueScopesShown = 3
 
 // The values of a scope's "source" in the JSON primer.
 const (
@@ -97,6 +106,15 @@ type primeRecall struct {
 	overlay     []*engramv1.Memory
 	spineFull   bool
 	overlayFull bool
+	due         primeDue
+}
+
+// primeDue counts the caller's due records outside the spine and overlay
+// scopes. scopes holds each such scope once, most records first.
+type primeDue struct {
+	Count   int      `json:"count"`
+	Scopes  []string `json:"scopes"`
+	AtLeast bool     `json:"at_least"`
 }
 
 func runPrime(cmd *cobra.Command, _ []string) error {
@@ -241,6 +259,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 		wg                             sync.WaitGroup
 		r                              primeRecall
 		rulesErr, spineErr, overlayErr error
+		dueErr                         error
 	)
 	listRecent := func(memoryScope string) ([]*engramv1.Memory, error) {
 		resp, err := client.ListMemories(ctx, connect.NewRequest(&engramv1.ListMemoriesRequest{
@@ -266,8 +285,9 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	if s.overlay != nil {
 		wg.Go(func() { r.overlay, overlayErr = listRecent(s.overlay.Scope) })
 	}
+	wg.Go(func() { r.due, dueErr = fetchPrimeDue(ctx, client, s) })
 	wg.Wait()
-	if err := cmp.Or(rulesErr, spineErr, overlayErr); err != nil {
+	if err := cmp.Or(rulesErr, spineErr, overlayErr, dueErr); err != nil {
 		return primeRecall{}, err
 	}
 	r.spineFull = len(r.spine) >= primeDigestLimit
@@ -285,6 +305,55 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	}
 	r.overlay = overlay
 	return r, nil
+}
+
+// fetchPrimeDue reads one page of the caller's due records across every
+// scope they own, leaving out acknowledged ones, and counts those outside
+// the spine and overlay scopes. An older server that does not implement
+// the due read gives no due line and no error.
+func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeDue, error) {
+	resp, err := client.ListDue(ctx, connect.NewRequest(&engramv1.ListDueRequest{Limit: primeDueLimit}))
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		return primeDue{}, nil
+	}
+	if err != nil {
+		return primeDue{}, err
+	}
+	perScope := map[string]int{}
+	d := primeDue{AtLeast: len(resp.Msg.GetRecords()) >= primeDueLimit}
+	for _, rec := range resp.Msg.GetRecords() {
+		sc := rec.GetMemory().GetScope()
+		if sc == s.spine.Scope || (s.overlay != nil && sc == s.overlay.Scope) {
+			continue
+		}
+		if perScope[sc] == 0 {
+			d.Scopes = append(d.Scopes, sc)
+		}
+		perScope[sc]++
+		d.Count++
+	}
+	slices.SortStableFunc(d.Scopes, func(a, b string) int {
+		return cmp.Or(cmp.Compare(perScope[b], perScope[a]), cmp.Compare(a, b))
+	})
+	return d, nil
+}
+
+// writePrimeDue writes the due line, or nothing when no record is due in
+// another scope.
+func writePrimeDue(b *strings.Builder, d primeDue) {
+	if d.Count == 0 {
+		return
+	}
+	count := strconv.Itoa(d.Count)
+	if d.AtLeast {
+		count = "at least " + count
+	}
+	shown := d.Scopes[:min(len(d.Scopes), primeDueScopesShown)]
+	where := consoleText(strings.Join(shown, ", "), false)
+	if rest := len(d.Scopes) - len(shown); rest > 0 {
+		where += fmt.Sprintf(", and %d more scopes", rest)
+	}
+	fmt.Fprintf(b, "\nDue in other scopes: %s due records in %s. List them with: %s\n", count, where, dueCmd.CommandPath())
 }
 
 // primeCatalogCommand is the command that prints the machine-readable
@@ -332,6 +401,7 @@ func renderPrimeText(w io.Writer, s primeScopes, r primeRecall) error {
 		}
 		writePrimeGroup(&b, "Repo-wide memories", r.spine, r.spineFull)
 		writePrimeGroup(&b, "This workspace's memories", r.overlay, r.overlayFull)
+		writePrimeDue(&b, r.due)
 	}
 	fmt.Fprintf(&b, "\nMachine-readable command catalog: %s\n", primeCatalogCommand())
 	_, err := io.WriteString(w, b.String())
@@ -361,6 +431,7 @@ type primeDoc struct {
 	RuleScopes     []string          `json:"rule_scopes"`
 	Rules          []json.RawMessage `json:"rules"`
 	Memories       primeMemoriesDoc  `json:"memories"`
+	Due            primeDue          `json:"due"`
 	CatalogCommand string            `json:"catalog_command"`
 }
 
@@ -374,8 +445,10 @@ func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall) error {
 		Spine:          s.spine,
 		Overlay:        s.overlay,
 		RuleScopes:     append([]string{}, s.ruleScopes...),
+		Due:            r.due,
 		CatalogCommand: primeCatalogCommand(),
 	}
+	doc.Due.Scopes = append([]string{}, doc.Due.Scopes...)
 	var err error
 	if doc.Rules, err = primeJSONRecords(r.rules); err != nil {
 		return err
