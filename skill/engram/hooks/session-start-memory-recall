@@ -67,8 +67,9 @@ CAPTURE = (
 PRIMER_GUIDANCE = (
     "The rules index and recent memories above were already recalled at session "
     "start by `engram prime`, so there is nothing to recall again before you "
-    "answer. The rules are always-shared, user-blessed constraints — treat them "
-    "as MUST-follow. The index holds summaries only: when you are about to act "
+    "answer. The rules are user-blessed constraints — treat them as MUST-follow. "
+    "Repository and project rules are shared; rule:user rules are yours alone "
+    "and follow you into every repository. The index holds summaries only: when you are about to act "
     "in a rule's concern area, fetch that rule's full text on demand via "
     "mcp__engram__get_memory(<short_id>). The digest is the most recent ~10 "
     "records per scope, not the whole store; search_memory reaches the rest, "
@@ -80,7 +81,7 @@ PRIMER_GUIDANCE = (
 def _rule_scopes(spine: str) -> list[str]:
     """Rule scopes to fetch: rule:<repo-tail> from the spine, plus the optional
     project scope from ENGRAM_PROJECT (client-side hook env var, not the Go
-    internal/config registry)."""
+    internal/config registry), plus the caller's own rule:user scope."""
     scopes: list[str] = []
     # spine is "repo:<repo-id>"; the rule scope mirrors it under the rule: prefix.
     if spine.startswith("repo:"):
@@ -88,6 +89,7 @@ def _rule_scopes(spine: str) -> list[str]:
     project = os.environ.get("ENGRAM_PROJECT", "").strip()
     if project:
         scopes.append(f"rule:project:{project}")
+    scopes.append("rule:user")
     return scopes
 
 
@@ -95,7 +97,12 @@ def _fallback_context(spine: str, overlay: str | None) -> str:
     lines = [f"Memory spine scope: {spine}"]
     if overlay:
         lines.append(f"Memory workspace scope: {overlay}")
-    which = "the spine, and the workspace overlay if present" if overlay else "the spine"
+    lines.append("Memory user scope: user")
+    which = (
+        "the spine, the workspace overlay if present, and user"
+        if overlay
+        else "the spine and user"
+    )
     lines.append("")
     lines.append(
         "REQUIRED FIRST ACTION — recall durable memory before your first "
@@ -113,7 +120,8 @@ def _fallback_context(spine: str, overlay: str | None) -> str:
         "Render the results as a visible, bounded digest — one terse bullet per "
         "record (its compact summary as returned, not expanded to full content), "
         "preferring the spine record on duplicate ids, grouped as \"Repo-wide "
-        "memories\" and \"This workspace's memories\", and silently omitting any "
+        "memories\", \"This workspace's memories\" and \"User-wide memories\" "
+        "(the user scope holds your own cross-repository preferences), and silently omitting any "
         "group that returns nothing. If a bullet cites a record's id, it MUST use "
         "the full short_id (or full UUID) verbatim — a truncated prefix is not a "
         "valid get_memory key; prefer the record's short_id as the compact handle. "
@@ -143,8 +151,11 @@ def _fallback_context(spine: str, overlay: str | None) -> str:
             "This is an INDEX only, not the full rules: do NOT fetch or inline rule "
             "content at startup. When you are about to act in a rule's concern area, "
             "fetch that one rule's full text on demand via get_memory(<short_id>). "
-            "If list_rules returns nothing, omit the Rules section entirely. Rules "
-            "are always-shared, user-blessed constraints — treat them as MUST-follow."
+            "If list_rules returns nothing, omit the Rules section entirely. If "
+            "list_rules rejects rule:user with field=scopes, the server predates "
+            "the user tier: call it again without rule:user. Rules are user-blessed "
+            "constraints — treat them as MUST-follow. Repository and project rules "
+            "are shared; rule:user rules are yours alone."
         )
     return "\n".join(lines)
 

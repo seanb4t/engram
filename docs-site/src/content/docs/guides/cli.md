@@ -52,7 +52,7 @@ full UUID or a `short_id`.
 | `engram archive <id>...` / `engram restore <id>...` | `archive_memory` / `restore_memory` | Retire or un-retire records you own; one outcome per id, in order; a record you do not own reads `not_found` |
 | `engram set-visibility <id> --shared \| --private` | `set_visibility` | Share or unshare a record you own; rejected for a rule |
 | `engram store-discovery --content <text> --kind map \| fact --citation kind:ref --scope discovery:...` | `store_discovery` | Store a citation-backed discovery; `--id` replaces in place |
-| `engram store-rule --content <text> --scope rule:... --summary <line>` | `store_rule` | Store a user-blessed, always-shared rule; `--id` replaces in place. Run it only when a person asks for it: nothing promotes a rule on its own |
+| `engram store-rule --content <text> --scope rule:... --summary <line>` | `store_rule` | Store a user-blessed rule. A repository or project rule is shared, and a `rule:user` rule is private. `--id` replaces in place. Run it only when a person asks for it: nothing promotes a rule on its own |
 
 **Destructive writes** — preview by default, write under `--apply` (see
 [Destructive commands](#destructive-commands))
@@ -910,8 +910,10 @@ The primer has four parts, in this order:
 3. **The recall digest.** It lists up to 10 recent records in each scope that
    you can recall. Each record has one line: its full `short_id` and its
    summary. The
-   groups are "Repo-wide memories" and "This workspace's memories". A record in
-   both groups shows only in the first group. A group of 10 ends with a note
+   groups are "Repo-wide memories", "This workspace's memories" and "User-wide
+   memories", in that order. The user-wide group reads the `user` scope, which
+   holds your own records for every repository. A record in more than one
+   group shows only in the first of them. A group of 10 ends with a note
    that older records exist. An empty group is not shown. Archived,
    superseded, expired and not-yet-active records are never shown, and another
    user's record shows only when it is `shared`.
@@ -940,7 +942,15 @@ scope. In a linked git worktree it also reads the workspace overlay,
 The rule scopes come from the memory scope. When the memory scope starts with
 `repo:<repo-id>`, prime reads `rule:repo:<repo-id>`. When `ENGRAM_PROJECT` is
 set, prime also reads `rule:project:<ENGRAM_PROJECT>`. This is the same
-variable that the session-start hook reads.
+variable that the session-start hook reads. prime always reads `rule:user`
+too, the private rules that you keep for every repository. If the server is
+older than the user tier and rejects `rule:user`, prime leaves it out of the
+rules index and the header, and goes on.
+
+When the memory scope is `user`, as with `engram prime --scope user`, the
+records of `user` show once, in the repo-wide group, and prime reads no
+user-wide group. In `--output json`, the user-wide group is the
+`memories.user` key, beside `memories.spine` and `memories.overlay`.
 
 prime rejects these values with exit `2` before it calls the server, and the
 error names the flag or the variable:
