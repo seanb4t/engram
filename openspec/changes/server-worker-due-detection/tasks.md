@@ -62,7 +62,7 @@
 - [x] 8.6 The due job decides a used-up budget on its own context, a stopped health listener fails `engram worker`, and a `--once` run logs at Info each job that its flag turned off. Add `TestDueJobBudget` with the subtest "The run uses its budget", and the subtests "The health listener stops" and "A --once run with the flag off" to `TestWorkerCommand`. Verify with `go test -v ./internal/worker -run TestDueJobBudget && go test -v ./cmd/engram -run TestWorkerCommand` and its `--- PASS: TestWorkerCommand` line. Covers: A failed run does not stop the worker; The worker answers health probes
 - [x] 8.7 Rebuild the console bundle for the new descriptor. Verify with `task ui:build && git diff --exit-code internal/webauth/static/`. Covers: none
 - [x] 8.8 Make `due_noticed_kind` and `due_ack_kind` optional in the proto and regenerate. Fix the comments that the review named, and tell the agent to mark a record done only on the user's word in the skill and the `mark_due` description. Verify with `task proto:gen && task skills:vendor && task lint`. Covers: none
-- [ ] 8.9 Run the full gates. Verify with `task && task chart:validate`. Covers: none
+- [x] 8.9 Run the full gates. Verify with `task && task chart:validate`. Covers: none
 
 ## Workflow follow-up
 
