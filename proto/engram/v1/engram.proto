@@ -60,6 +60,14 @@ message Memory {
   // for this search. Unset otherwise — distinct from a genuine near-zero
   // value.
   optional double relevance = 31;
+  // The due marks (server-worker-due-detection). The worker's due job sets
+  // the noticed pair, and the owner's mark_due sets the ack pair and
+  // due_done_at. Empty or unset means not set.
+  string due_noticed_kind = 32;
+  google.protobuf.Timestamp due_noticed_at = 33;
+  string due_ack_kind = 34;
+  google.protobuf.Timestamp due_ack_at = 35;
+  google.protobuf.Timestamp due_done_at = 36;
 }
 
 message ScopeCount {

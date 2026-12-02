@@ -356,9 +356,17 @@ type Memory struct {
 	// the query; set only when the server's Jev reranker ran and succeeded
 	// for this search. Unset otherwise — distinct from a genuine near-zero
 	// value.
-	Relevance     *float64 `protobuf:"fixed64,31,opt,name=relevance,proto3,oneof" json:"relevance,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Relevance *float64 `protobuf:"fixed64,31,opt,name=relevance,proto3,oneof" json:"relevance,omitempty"`
+	// The due marks (server-worker-due-detection). The worker's due job sets
+	// the noticed pair, and the owner's mark_due sets the ack pair and
+	// due_done_at. Empty or unset means not set.
+	DueNoticedKind string                 `protobuf:"bytes,32,opt,name=due_noticed_kind,json=dueNoticedKind,proto3" json:"due_noticed_kind,omitempty"`
+	DueNoticedAt   *timestamppb.Timestamp `protobuf:"bytes,33,opt,name=due_noticed_at,json=dueNoticedAt,proto3" json:"due_noticed_at,omitempty"`
+	DueAckKind     string                 `protobuf:"bytes,34,opt,name=due_ack_kind,json=dueAckKind,proto3" json:"due_ack_kind,omitempty"`
+	DueAckAt       *timestamppb.Timestamp `protobuf:"bytes,35,opt,name=due_ack_at,json=dueAckAt,proto3" json:"due_ack_at,omitempty"`
+	DueDoneAt      *timestamppb.Timestamp `protobuf:"bytes,36,opt,name=due_done_at,json=dueDoneAt,proto3" json:"due_done_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Memory) Reset() {
@@ -606,6 +614,41 @@ func (x *Memory) GetRelevance() float64 {
 		return *x.Relevance
 	}
 	return 0
+}
+
+func (x *Memory) GetDueNoticedKind() string {
+	if x != nil {
+		return x.DueNoticedKind
+	}
+	return ""
+}
+
+func (x *Memory) GetDueNoticedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DueNoticedAt
+	}
+	return nil
+}
+
+func (x *Memory) GetDueAckKind() string {
+	if x != nil {
+		return x.DueAckKind
+	}
+	return ""
+}
+
+func (x *Memory) GetDueAckAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DueAckAt
+	}
+	return nil
+}
+
+func (x *Memory) GetDueDoneAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DueDoneAt
+	}
+	return nil
 }
 
 type ScopeCount struct {
@@ -5475,7 +5518,7 @@ var File_engram_v1_engram_proto protoreflect.FileDescriptor
 
 const file_engram_v1_engram_proto_rawDesc = "" +
 	"\n" +
-	"\x16engram/v1/engram.proto\x12\tengram.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\"\xa3\t\n" +
+	"\x16engram/v1/engram.proto\x12\tengram.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\"\xa7\v\n" +
 	"\x06Memory\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x14\n" +
@@ -5515,7 +5558,14 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"\x0eschema_version\x18\x1c \x01(\rH\x01R\rschemaVersion\x88\x01\x01\x12(\n" +
 	"\rsummary_model\x18\x1d \x01(\tH\x02R\fsummaryModel\x88\x01\x01\x12F\n" +
 	"\x11summary_egress_at\x18\x1e \x01(\v2\x1a.google.protobuf.TimestampR\x0fsummaryEgressAt\x12!\n" +
-	"\trelevance\x18\x1f \x01(\x01H\x03R\trelevance\x88\x01\x01B\x10\n" +
+	"\trelevance\x18\x1f \x01(\x01H\x03R\trelevance\x88\x01\x01\x12(\n" +
+	"\x10due_noticed_kind\x18  \x01(\tR\x0edueNoticedKind\x12@\n" +
+	"\x0edue_noticed_at\x18! \x01(\v2\x1a.google.protobuf.TimestampR\fdueNoticedAt\x12 \n" +
+	"\fdue_ack_kind\x18\" \x01(\tR\n" +
+	"dueAckKind\x128\n" +
+	"\n" +
+	"due_ack_at\x18# \x01(\v2\x1a.google.protobuf.TimestampR\bdueAckAt\x12:\n" +
+	"\vdue_done_at\x18$ \x01(\v2\x1a.google.protobuf.TimestampR\tdueDoneAtB\x10\n" +
 	"\x0e_superseded_byB\x11\n" +
 	"\x0f_schema_versionB\x10\n" +
 	"\x0e_summary_modelB\f\n" +
@@ -6047,100 +6097,103 @@ var file_engram_v1_engram_proto_depIdxs = []int32{
 	73, // 4: engram.v1.Memory.not_after:type_name -> google.protobuf.Timestamp
 	73, // 5: engram.v1.Memory.archived_at:type_name -> google.protobuf.Timestamp
 	73, // 6: engram.v1.Memory.summary_egress_at:type_name -> google.protobuf.Timestamp
-	6,  // 7: engram.v1.ListScopesResponse.scopes:type_name -> engram.v1.ScopeCount
-	5,  // 8: engram.v1.ListMemoriesResponse.memories:type_name -> engram.v1.Memory
-	11, // 9: engram.v1.ListMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
-	5,  // 10: engram.v1.SearchMemoriesResponse.memories:type_name -> engram.v1.Memory
-	11, // 11: engram.v1.SearchMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
-	5,  // 12: engram.v1.GetMemoryResponse.memory:type_name -> engram.v1.Memory
-	5,  // 13: engram.v1.SearchDiscoveriesResponse.discoveries:type_name -> engram.v1.Memory
-	18, // 14: engram.v1.MigrateStatusResponse.buckets:type_name -> engram.v1.SchemaVersionBucket
-	18, // 15: engram.v1.MigrateStatusResponse.future:type_name -> engram.v1.SchemaVersionBucket
-	23, // 16: engram.v1.StoreDiscoveryRequest.citations:type_name -> engram.v1.Citation
-	74, // 17: engram.v1.UpdateMemoryRequest.update_mask:type_name -> google.protobuf.FieldMask
-	0,  // 18: engram.v1.SetVisibilityRequest.visibility:type_name -> engram.v1.Visibility
-	73, // 19: engram.v1.ScheduleMemoryRequest.not_before:type_name -> google.protobuf.Timestamp
-	73, // 20: engram.v1.ScheduleMemoryRequest.not_after:type_name -> google.protobuf.Timestamp
-	1,  // 21: engram.v1.ArchiveResult.outcome:type_name -> engram.v1.ArchiveOutcome
-	36, // 22: engram.v1.ArchiveMemoryResponse.results:type_name -> engram.v1.ArchiveResult
-	36, // 23: engram.v1.RestoreMemoryResponse.results:type_name -> engram.v1.ArchiveResult
-	23, // 24: engram.v1.SupersedeMemoryRequest.citations:type_name -> engram.v1.Citation
-	5,  // 25: engram.v1.SupersedeMemoryResponse.targets:type_name -> engram.v1.Memory
-	5,  // 26: engram.v1.ListScheduledResponse.memories:type_name -> engram.v1.Memory
-	5,  // 27: engram.v1.ListRulesResponse.rules:type_name -> engram.v1.Memory
-	47, // 28: engram.v1.TagEvidence.shared_tags:type_name -> engram.v1.WeightedTag
-	48, // 29: engram.v1.CitationEvidence.shared_citations:type_name -> engram.v1.CitationRef
-	3,  // 30: engram.v1.SupersessionEvidence.direction:type_name -> engram.v1.SupersessionDirection
-	2,  // 31: engram.v1.RelatedEdge.type:type_name -> engram.v1.EdgeType
-	49, // 32: engram.v1.RelatedEdge.vector:type_name -> engram.v1.VectorEvidence
-	50, // 33: engram.v1.RelatedEdge.tag:type_name -> engram.v1.TagEvidence
-	51, // 34: engram.v1.RelatedEdge.citation:type_name -> engram.v1.CitationEvidence
-	52, // 35: engram.v1.RelatedEdge.supersession:type_name -> engram.v1.SupersessionEvidence
-	5,  // 36: engram.v1.RelatedMemory.memory:type_name -> engram.v1.Memory
-	53, // 37: engram.v1.RelatedMemory.edges:type_name -> engram.v1.RelatedEdge
-	5,  // 38: engram.v1.RelatedMemoriesResponse.anchor:type_name -> engram.v1.Memory
-	54, // 39: engram.v1.RelatedMemoriesResponse.related:type_name -> engram.v1.RelatedMemory
-	57, // 40: engram.v1.ListTagsResponse.tags:type_name -> engram.v1.TagCount
-	60, // 41: engram.v1.FilterSuggestion.time_window:type_name -> engram.v1.TimeWindowSuggestion
-	4,  // 42: engram.v1.FilterSuggestion.source:type_name -> engram.v1.SuggestionSource
-	61, // 43: engram.v1.UnderstandQueryResponse.suggestions:type_name -> engram.v1.FilterSuggestion
-	65, // 44: engram.v1.FetchSourceResponse.source:type_name -> engram.v1.FetchedSource
-	5,  // 45: engram.v1.DueRecord.memory:type_name -> engram.v1.Memory
-	67, // 46: engram.v1.ListDueResponse.records:type_name -> engram.v1.DueRecord
-	71, // 47: engram.v1.MarkDueResponse.results:type_name -> engram.v1.MarkDueResult
-	7,  // 48: engram.v1.EngramService.ListScopes:input_type -> engram.v1.ListScopesRequest
-	9,  // 49: engram.v1.EngramService.ListMemories:input_type -> engram.v1.ListMemoriesRequest
-	12, // 50: engram.v1.EngramService.SearchMemories:input_type -> engram.v1.SearchMemoriesRequest
-	14, // 51: engram.v1.EngramService.GetMemory:input_type -> engram.v1.GetMemoryRequest
-	16, // 52: engram.v1.EngramService.SearchDiscoveries:input_type -> engram.v1.SearchDiscoveriesRequest
-	19, // 53: engram.v1.EngramService.MigrateStatus:input_type -> engram.v1.MigrateStatusRequest
-	21, // 54: engram.v1.EngramService.StoreMemory:input_type -> engram.v1.StoreMemoryRequest
-	24, // 55: engram.v1.EngramService.StoreDiscovery:input_type -> engram.v1.StoreDiscoveryRequest
-	26, // 56: engram.v1.EngramService.StoreRule:input_type -> engram.v1.StoreRuleRequest
-	28, // 57: engram.v1.EngramService.UpdateMemory:input_type -> engram.v1.UpdateMemoryRequest
-	30, // 58: engram.v1.EngramService.DeleteMemory:input_type -> engram.v1.DeleteMemoryRequest
-	32, // 59: engram.v1.EngramService.SetVisibility:input_type -> engram.v1.SetVisibilityRequest
-	34, // 60: engram.v1.EngramService.ScheduleMemory:input_type -> engram.v1.ScheduleMemoryRequest
-	37, // 61: engram.v1.EngramService.ArchiveMemory:input_type -> engram.v1.ArchiveMemoryRequest
-	39, // 62: engram.v1.EngramService.RestoreMemory:input_type -> engram.v1.RestoreMemoryRequest
-	41, // 63: engram.v1.EngramService.SupersedeMemory:input_type -> engram.v1.SupersedeMemoryRequest
-	43, // 64: engram.v1.EngramService.ListScheduled:input_type -> engram.v1.ListScheduledRequest
-	45, // 65: engram.v1.EngramService.ListRules:input_type -> engram.v1.ListRulesRequest
-	55, // 66: engram.v1.EngramService.RelatedMemories:input_type -> engram.v1.RelatedMemoriesRequest
-	58, // 67: engram.v1.EngramService.ListTags:input_type -> engram.v1.ListTagsRequest
-	62, // 68: engram.v1.EngramService.UnderstandQuery:input_type -> engram.v1.UnderstandQueryRequest
-	64, // 69: engram.v1.EngramService.FetchSource:input_type -> engram.v1.FetchSourceRequest
-	68, // 70: engram.v1.EngramService.ListDue:input_type -> engram.v1.ListDueRequest
-	70, // 71: engram.v1.EngramService.MarkDue:input_type -> engram.v1.MarkDueRequest
-	8,  // 72: engram.v1.EngramService.ListScopes:output_type -> engram.v1.ListScopesResponse
-	10, // 73: engram.v1.EngramService.ListMemories:output_type -> engram.v1.ListMemoriesResponse
-	13, // 74: engram.v1.EngramService.SearchMemories:output_type -> engram.v1.SearchMemoriesResponse
-	15, // 75: engram.v1.EngramService.GetMemory:output_type -> engram.v1.GetMemoryResponse
-	17, // 76: engram.v1.EngramService.SearchDiscoveries:output_type -> engram.v1.SearchDiscoveriesResponse
-	20, // 77: engram.v1.EngramService.MigrateStatus:output_type -> engram.v1.MigrateStatusResponse
-	22, // 78: engram.v1.EngramService.StoreMemory:output_type -> engram.v1.StoreMemoryResponse
-	25, // 79: engram.v1.EngramService.StoreDiscovery:output_type -> engram.v1.StoreDiscoveryResponse
-	27, // 80: engram.v1.EngramService.StoreRule:output_type -> engram.v1.StoreRuleResponse
-	29, // 81: engram.v1.EngramService.UpdateMemory:output_type -> engram.v1.UpdateMemoryResponse
-	31, // 82: engram.v1.EngramService.DeleteMemory:output_type -> engram.v1.DeleteMemoryResponse
-	33, // 83: engram.v1.EngramService.SetVisibility:output_type -> engram.v1.SetVisibilityResponse
-	35, // 84: engram.v1.EngramService.ScheduleMemory:output_type -> engram.v1.ScheduleMemoryResponse
-	38, // 85: engram.v1.EngramService.ArchiveMemory:output_type -> engram.v1.ArchiveMemoryResponse
-	40, // 86: engram.v1.EngramService.RestoreMemory:output_type -> engram.v1.RestoreMemoryResponse
-	42, // 87: engram.v1.EngramService.SupersedeMemory:output_type -> engram.v1.SupersedeMemoryResponse
-	44, // 88: engram.v1.EngramService.ListScheduled:output_type -> engram.v1.ListScheduledResponse
-	46, // 89: engram.v1.EngramService.ListRules:output_type -> engram.v1.ListRulesResponse
-	56, // 90: engram.v1.EngramService.RelatedMemories:output_type -> engram.v1.RelatedMemoriesResponse
-	59, // 91: engram.v1.EngramService.ListTags:output_type -> engram.v1.ListTagsResponse
-	63, // 92: engram.v1.EngramService.UnderstandQuery:output_type -> engram.v1.UnderstandQueryResponse
-	66, // 93: engram.v1.EngramService.FetchSource:output_type -> engram.v1.FetchSourceResponse
-	69, // 94: engram.v1.EngramService.ListDue:output_type -> engram.v1.ListDueResponse
-	72, // 95: engram.v1.EngramService.MarkDue:output_type -> engram.v1.MarkDueResponse
-	72, // [72:96] is the sub-list for method output_type
-	48, // [48:72] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	73, // 7: engram.v1.Memory.due_noticed_at:type_name -> google.protobuf.Timestamp
+	73, // 8: engram.v1.Memory.due_ack_at:type_name -> google.protobuf.Timestamp
+	73, // 9: engram.v1.Memory.due_done_at:type_name -> google.protobuf.Timestamp
+	6,  // 10: engram.v1.ListScopesResponse.scopes:type_name -> engram.v1.ScopeCount
+	5,  // 11: engram.v1.ListMemoriesResponse.memories:type_name -> engram.v1.Memory
+	11, // 12: engram.v1.ListMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
+	5,  // 13: engram.v1.SearchMemoriesResponse.memories:type_name -> engram.v1.Memory
+	11, // 14: engram.v1.SearchMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
+	5,  // 15: engram.v1.GetMemoryResponse.memory:type_name -> engram.v1.Memory
+	5,  // 16: engram.v1.SearchDiscoveriesResponse.discoveries:type_name -> engram.v1.Memory
+	18, // 17: engram.v1.MigrateStatusResponse.buckets:type_name -> engram.v1.SchemaVersionBucket
+	18, // 18: engram.v1.MigrateStatusResponse.future:type_name -> engram.v1.SchemaVersionBucket
+	23, // 19: engram.v1.StoreDiscoveryRequest.citations:type_name -> engram.v1.Citation
+	74, // 20: engram.v1.UpdateMemoryRequest.update_mask:type_name -> google.protobuf.FieldMask
+	0,  // 21: engram.v1.SetVisibilityRequest.visibility:type_name -> engram.v1.Visibility
+	73, // 22: engram.v1.ScheduleMemoryRequest.not_before:type_name -> google.protobuf.Timestamp
+	73, // 23: engram.v1.ScheduleMemoryRequest.not_after:type_name -> google.protobuf.Timestamp
+	1,  // 24: engram.v1.ArchiveResult.outcome:type_name -> engram.v1.ArchiveOutcome
+	36, // 25: engram.v1.ArchiveMemoryResponse.results:type_name -> engram.v1.ArchiveResult
+	36, // 26: engram.v1.RestoreMemoryResponse.results:type_name -> engram.v1.ArchiveResult
+	23, // 27: engram.v1.SupersedeMemoryRequest.citations:type_name -> engram.v1.Citation
+	5,  // 28: engram.v1.SupersedeMemoryResponse.targets:type_name -> engram.v1.Memory
+	5,  // 29: engram.v1.ListScheduledResponse.memories:type_name -> engram.v1.Memory
+	5,  // 30: engram.v1.ListRulesResponse.rules:type_name -> engram.v1.Memory
+	47, // 31: engram.v1.TagEvidence.shared_tags:type_name -> engram.v1.WeightedTag
+	48, // 32: engram.v1.CitationEvidence.shared_citations:type_name -> engram.v1.CitationRef
+	3,  // 33: engram.v1.SupersessionEvidence.direction:type_name -> engram.v1.SupersessionDirection
+	2,  // 34: engram.v1.RelatedEdge.type:type_name -> engram.v1.EdgeType
+	49, // 35: engram.v1.RelatedEdge.vector:type_name -> engram.v1.VectorEvidence
+	50, // 36: engram.v1.RelatedEdge.tag:type_name -> engram.v1.TagEvidence
+	51, // 37: engram.v1.RelatedEdge.citation:type_name -> engram.v1.CitationEvidence
+	52, // 38: engram.v1.RelatedEdge.supersession:type_name -> engram.v1.SupersessionEvidence
+	5,  // 39: engram.v1.RelatedMemory.memory:type_name -> engram.v1.Memory
+	53, // 40: engram.v1.RelatedMemory.edges:type_name -> engram.v1.RelatedEdge
+	5,  // 41: engram.v1.RelatedMemoriesResponse.anchor:type_name -> engram.v1.Memory
+	54, // 42: engram.v1.RelatedMemoriesResponse.related:type_name -> engram.v1.RelatedMemory
+	57, // 43: engram.v1.ListTagsResponse.tags:type_name -> engram.v1.TagCount
+	60, // 44: engram.v1.FilterSuggestion.time_window:type_name -> engram.v1.TimeWindowSuggestion
+	4,  // 45: engram.v1.FilterSuggestion.source:type_name -> engram.v1.SuggestionSource
+	61, // 46: engram.v1.UnderstandQueryResponse.suggestions:type_name -> engram.v1.FilterSuggestion
+	65, // 47: engram.v1.FetchSourceResponse.source:type_name -> engram.v1.FetchedSource
+	5,  // 48: engram.v1.DueRecord.memory:type_name -> engram.v1.Memory
+	67, // 49: engram.v1.ListDueResponse.records:type_name -> engram.v1.DueRecord
+	71, // 50: engram.v1.MarkDueResponse.results:type_name -> engram.v1.MarkDueResult
+	7,  // 51: engram.v1.EngramService.ListScopes:input_type -> engram.v1.ListScopesRequest
+	9,  // 52: engram.v1.EngramService.ListMemories:input_type -> engram.v1.ListMemoriesRequest
+	12, // 53: engram.v1.EngramService.SearchMemories:input_type -> engram.v1.SearchMemoriesRequest
+	14, // 54: engram.v1.EngramService.GetMemory:input_type -> engram.v1.GetMemoryRequest
+	16, // 55: engram.v1.EngramService.SearchDiscoveries:input_type -> engram.v1.SearchDiscoveriesRequest
+	19, // 56: engram.v1.EngramService.MigrateStatus:input_type -> engram.v1.MigrateStatusRequest
+	21, // 57: engram.v1.EngramService.StoreMemory:input_type -> engram.v1.StoreMemoryRequest
+	24, // 58: engram.v1.EngramService.StoreDiscovery:input_type -> engram.v1.StoreDiscoveryRequest
+	26, // 59: engram.v1.EngramService.StoreRule:input_type -> engram.v1.StoreRuleRequest
+	28, // 60: engram.v1.EngramService.UpdateMemory:input_type -> engram.v1.UpdateMemoryRequest
+	30, // 61: engram.v1.EngramService.DeleteMemory:input_type -> engram.v1.DeleteMemoryRequest
+	32, // 62: engram.v1.EngramService.SetVisibility:input_type -> engram.v1.SetVisibilityRequest
+	34, // 63: engram.v1.EngramService.ScheduleMemory:input_type -> engram.v1.ScheduleMemoryRequest
+	37, // 64: engram.v1.EngramService.ArchiveMemory:input_type -> engram.v1.ArchiveMemoryRequest
+	39, // 65: engram.v1.EngramService.RestoreMemory:input_type -> engram.v1.RestoreMemoryRequest
+	41, // 66: engram.v1.EngramService.SupersedeMemory:input_type -> engram.v1.SupersedeMemoryRequest
+	43, // 67: engram.v1.EngramService.ListScheduled:input_type -> engram.v1.ListScheduledRequest
+	45, // 68: engram.v1.EngramService.ListRules:input_type -> engram.v1.ListRulesRequest
+	55, // 69: engram.v1.EngramService.RelatedMemories:input_type -> engram.v1.RelatedMemoriesRequest
+	58, // 70: engram.v1.EngramService.ListTags:input_type -> engram.v1.ListTagsRequest
+	62, // 71: engram.v1.EngramService.UnderstandQuery:input_type -> engram.v1.UnderstandQueryRequest
+	64, // 72: engram.v1.EngramService.FetchSource:input_type -> engram.v1.FetchSourceRequest
+	68, // 73: engram.v1.EngramService.ListDue:input_type -> engram.v1.ListDueRequest
+	70, // 74: engram.v1.EngramService.MarkDue:input_type -> engram.v1.MarkDueRequest
+	8,  // 75: engram.v1.EngramService.ListScopes:output_type -> engram.v1.ListScopesResponse
+	10, // 76: engram.v1.EngramService.ListMemories:output_type -> engram.v1.ListMemoriesResponse
+	13, // 77: engram.v1.EngramService.SearchMemories:output_type -> engram.v1.SearchMemoriesResponse
+	15, // 78: engram.v1.EngramService.GetMemory:output_type -> engram.v1.GetMemoryResponse
+	17, // 79: engram.v1.EngramService.SearchDiscoveries:output_type -> engram.v1.SearchDiscoveriesResponse
+	20, // 80: engram.v1.EngramService.MigrateStatus:output_type -> engram.v1.MigrateStatusResponse
+	22, // 81: engram.v1.EngramService.StoreMemory:output_type -> engram.v1.StoreMemoryResponse
+	25, // 82: engram.v1.EngramService.StoreDiscovery:output_type -> engram.v1.StoreDiscoveryResponse
+	27, // 83: engram.v1.EngramService.StoreRule:output_type -> engram.v1.StoreRuleResponse
+	29, // 84: engram.v1.EngramService.UpdateMemory:output_type -> engram.v1.UpdateMemoryResponse
+	31, // 85: engram.v1.EngramService.DeleteMemory:output_type -> engram.v1.DeleteMemoryResponse
+	33, // 86: engram.v1.EngramService.SetVisibility:output_type -> engram.v1.SetVisibilityResponse
+	35, // 87: engram.v1.EngramService.ScheduleMemory:output_type -> engram.v1.ScheduleMemoryResponse
+	38, // 88: engram.v1.EngramService.ArchiveMemory:output_type -> engram.v1.ArchiveMemoryResponse
+	40, // 89: engram.v1.EngramService.RestoreMemory:output_type -> engram.v1.RestoreMemoryResponse
+	42, // 90: engram.v1.EngramService.SupersedeMemory:output_type -> engram.v1.SupersedeMemoryResponse
+	44, // 91: engram.v1.EngramService.ListScheduled:output_type -> engram.v1.ListScheduledResponse
+	46, // 92: engram.v1.EngramService.ListRules:output_type -> engram.v1.ListRulesResponse
+	56, // 93: engram.v1.EngramService.RelatedMemories:output_type -> engram.v1.RelatedMemoriesResponse
+	59, // 94: engram.v1.EngramService.ListTags:output_type -> engram.v1.ListTagsResponse
+	63, // 95: engram.v1.EngramService.UnderstandQuery:output_type -> engram.v1.UnderstandQueryResponse
+	66, // 96: engram.v1.EngramService.FetchSource:output_type -> engram.v1.FetchSourceResponse
+	69, // 97: engram.v1.EngramService.ListDue:output_type -> engram.v1.ListDueResponse
+	72, // 98: engram.v1.EngramService.MarkDue:output_type -> engram.v1.MarkDueResponse
+	75, // [75:99] is the sub-list for method output_type
+	51, // [51:75] is the sub-list for method input_type
+	51, // [51:51] is the sub-list for extension type_name
+	51, // [51:51] is the sub-list for extension extendee
+	0,  // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_engram_v1_engram_proto_init() }

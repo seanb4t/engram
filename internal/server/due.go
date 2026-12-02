@@ -78,7 +78,7 @@ func (d *deps) listDue(ctx context.Context, c caller, a listDueArgs) (coreDueRes
 type markDueArgs struct {
 	IDs    []string `json:"ids,omitempty" jsonschema:"1 to 1000 ids to act on, each the memory's full UUID or its short_id"`
 	Action string   `json:"action,omitempty" jsonschema:"acknowledge | snooze | done"`
-	Until string `json:"until,omitempty" jsonschema:"RFC3339 time after now; required for snooze, rejected for other actions"`
+	Until  string   `json:"until,omitempty" jsonschema:"RFC3339 time after now; required for snooze, rejected for other actions"`
 }
 
 // parseMarkDueArgs checks a mark_due call before any store read, in this

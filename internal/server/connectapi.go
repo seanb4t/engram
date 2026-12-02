@@ -111,7 +111,20 @@ func memoryToProto(m store.Memory) *engramv1.Memory {
 		SummaryModel:    proto.String(m.SummaryModel),
 		SummaryEgressAt: summaryEgressAt,
 		Relevance:       relevance,
+		DueNoticedKind:  m.DueNoticedKind,
+		DueNoticedAt:    optionalTimestamp(m.DueNoticedAt),
+		DueAckKind:      m.DueAckKind,
+		DueAckAt:        optionalTimestamp(m.DueAckAt),
+		DueDoneAt:       optionalTimestamp(m.DueDoneAt),
 	}
+}
+
+// optionalTimestamp leaves the proto field unset for a nil time.
+func optionalTimestamp(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return timestamppb.New(*t)
 }
 
 func memoriesToProto(ms []store.Memory) []*engramv1.Memory {
