@@ -39,18 +39,18 @@ type fakeWorkerStore struct {
 	ignoreCtx bool
 
 	scans   atomic.Int32
-	scanned chan struct{}
+	scanned chan time.Time // the clock time of each scan
 	mu      sync.Mutex
 	stamps  map[string]map[string]any
 }
 
 func newFakeWorkerStore() *fakeWorkerStore {
-	return &fakeWorkerStore{scanned: make(chan struct{}, 100), stamps: map[string]map[string]any{}}
+	return &fakeWorkerStore{scanned: make(chan time.Time, 100), stamps: map[string]map[string]any{}}
 }
 
-func (f *fakeWorkerStore) ScanDueUnnoticed(ctx context.Context, _ time.Time, _ time.Duration, fn func(store.DueCandidate) error) error {
+func (f *fakeWorkerStore) ScanDueUnnoticed(ctx context.Context, now time.Time, _ time.Duration, fn func(store.DueCandidate) error) error {
 	f.scans.Add(1)
-	f.scanned <- struct{}{}
+	f.scanned <- now
 	if f.block != nil {
 		if f.ignoreCtx {
 			<-f.block
@@ -214,19 +214,28 @@ func wantUsage(t *testing.T, err error, names ...string) {
 
 func TestWorkerCommand(t *testing.T) {
 	t.Run("The due job is enabled", func(t *testing.T) {
-		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": workerFlagsOn, "ENGRAM_DUE_INTERVAL": "1m"})
+		const interval = 7 * time.Minute
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": workerFlagsOn, "ENGRAM_DUE_INTERVAL": interval.String()})
 		fc := clockwork.NewFakeClock()
 		workerClock = fc
 		h.start()
-		<-h.fake.scanned
+		first := <-h.fake.scanned
+		// The clock moves one minute at a time until the second run starts.
+		// A run reads the clock after its tick, and the singleton slot of the
+		// first run can hold a tick, so the gap can pass the interval. It
+		// can never be shorter. The default interval of 1m and the 1h
+		// ceiling both fall outside the range of 7m to 56m.
 		for i := 0; ; i++ {
 			select {
-			case <-h.fake.scanned:
+			case next := <-h.fake.scanned:
+				if gap := next.Sub(first); gap < interval || gap >= 8*interval {
+					t.Fatalf("second run %s after the first, want at least %s and under %s", gap, interval, 8*interval)
+				}
 				return
 			default:
 			}
 			if i == 1000 {
-				t.Fatal("no second run after 1000 intervals")
+				t.Fatal("no second run after 1000 minutes")
 			}
 			if err := fc.BlockUntilContext(t.Context(), 1); err != nil {
 				t.Fatal(err)
