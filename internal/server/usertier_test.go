@@ -230,6 +230,14 @@ func TestUserTierScopeTail(t *testing.T) {
 			t.Fatalf("a rejected write stored %d records", len(ids))
 		}
 	})
+	t.Run("Schedule and supersede with a tail", func(t *testing.T) {
+		tailed := storeArgs{Content: "x", Scope: "user:dotfiles", Source: "user-said", Category: "preference"}
+		_, _, err := d.scheduleMemory(a.ctx, a.c, scheduleArgs{storeArgs: tailed, NotAfter: time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
+		wantArgErr(t, err, "scope", HintFormat)
+		target, _ := storeUserMemory(t, d, a, "user")
+		_, _, err = d.supersedeMemory(a.ctx, a.c, supersedeArgs{storeArgs: tailed, Supersedes: []string{target}})
+		wantArgErr(t, err, "scope", HintFormat)
+	})
 	t.Run("Same rejection on Connect", func(t *testing.T) {
 		_, err := api.StoreMemory(a.conn, connect.NewRequest(&engramv1.StoreMemoryRequest{
 			Content: "x", Scope: "user:dotfiles", Source: "user-said", Category: "preference",
@@ -272,6 +280,7 @@ func TestUserTierOwnerOnlyRead(t *testing.T) {
 
 	t.Run("Another caller searches the user scope", func(t *testing.T) {
 		id, _ := storeUserMemory(t, d, a, "user")
+		shared := seedRecord(t, d, a, "user", "preference", "shared")
 		res, err := d.searchMemory(b.ctx, b.c, coreSearchRequest{Scope: "user", Query: "a preference", K: 50})
 		if err != nil {
 			t.Fatalf("searchMemory: %v", err)
@@ -286,7 +295,7 @@ func TestUserTierOwnerOnlyRead(t *testing.T) {
 			t.Fatalf("Connect SearchMemories: %v", err)
 		}
 		for _, m := range resp.Msg.GetMemories() {
-			if m.GetId() == id {
+			if m.GetId() == id || m.GetId() == shared.ID {
 				t.Fatal("Connect SearchMemories returned caller A's user-tier record to caller B")
 			}
 		}
@@ -412,6 +421,7 @@ func TestUserTierCrossSpineCoverage(t *testing.T) {
 	api := &engramAPI{d: d}
 	repo := "repo:a/b-" + uuid.NewString()
 	storeUserMemory(t, d, a, "user")
+	seedRecord(t, d, a, "user", "preference", "shared")
 	storeUserMemory(t, d, a, repo)
 
 	search := func(o userTierOwner) []string {
@@ -656,6 +666,7 @@ func TestListRulesUserTier(t *testing.T) {
 	api := &engramAPI{d: d}
 	repo := "rule:repo:a/b-" + uuid.NewString()
 	userRule, _ := storeUserRule(t, d, a, "rule:user")
+	sharedRule := seedRecord(t, d, a, "rule:user", "rule", "shared").ID
 	repoRule, _ := storeUserRule(t, d, b, repo)
 
 	listAll := func(o userTierOwner) ([]string, []string) {
@@ -693,7 +704,7 @@ func TestListRulesUserTier(t *testing.T) {
 	})
 	t.Run("Another caller lists every rule", func(t *testing.T) {
 		ids, scopes := listAll(b)
-		if slices.Contains(ids, userRule) {
+		if slices.Contains(ids, userRule) || slices.Contains(ids, sharedRule) {
 			t.Fatal("caller B's list holds caller A's rule:user rule")
 		}
 		if slices.Contains(scopes, "rule:user") {

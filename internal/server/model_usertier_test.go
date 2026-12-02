@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -50,6 +51,9 @@ func (m *userTierModel) ids() []string {
 func readable(r store.Memory, owner string) bool {
 	return r.Owner == owner || (r.Visibility == "shared" && !scope.IsUserTier(r.Scope))
 }
+
+// seedTag is the tag on the seeded user-tier records of owner i.
+func seedTag(i int) string { return "user-tier-seed-" + strconv.Itoa(i) }
 
 func (m *userTierModel) add(who int, id, sc string, err error) {
 	if err == nil {
@@ -108,9 +112,30 @@ func (m *userTierModel) check(t *rapid.T) {
 			t.Fatalf("searchDiscovery: %v", err)
 		}
 		got = append(got, disc...)
+		for _, id := range m.ids() {
+			if rec := m.recs[id]; rec.owner == owner && !rec.deleted {
+				rel, err := m.d.relatedMemories(ctx, c, relatedArgs{ID: id, K: 100})
+				if err != nil {
+					t.Fatalf("relatedMemories %s: %v", id, err)
+				}
+				for _, r := range rel.Related {
+					got = append(got, r.Memory)
+				}
+				break
+			}
+		}
 		for _, r := range got {
 			if !readable(r, owner) {
 				t.Fatalf("%s recalled %s of %s in %s (%q)", owner, r.ID, r.Owner, r.Scope, r.Visibility)
+			}
+		}
+		tags, _, err := m.d.listTags(ctx, c, listTagsArgs{Limit: 1000})
+		if err != nil {
+			t.Fatalf("listTags: %v", err)
+		}
+		for _, tc := range tags {
+			if tc.Tag == seedTag(1-who) {
+				t.Fatalf("%s list_tags shows %s, a tag only the other owner's user tier holds", owner, tc.Tag)
 			}
 		}
 		if cov := m.d.searchedScopes(ctx, c, true); !cov.Unknown {
@@ -165,7 +190,7 @@ func TestModelUserTier(t *testing.T) {
 				}
 			}
 		}()
-		for _, o := range m.owners {
+		for i, o := range m.owners {
 			for _, s := range []struct{ sc, cat string }{{scope.User, "preference"}, {scope.RuleUser, "rule"}, {scope.DiscoveryUser, "discovery"}} {
 				sid, err := d.st.MintShortID(ctx, nil)
 				if err != nil {
@@ -174,6 +199,7 @@ func TestModelUserTier(t *testing.T) {
 				rec := store.Memory{
 					ID: uuid.NewString(), ShortID: sid, Content: "model seeded", Scope: s.sc, Source: "user-said",
 					Category: s.cat, Visibility: "shared", Summary: "model seeded", Actor: o, Owner: o, CreatedAt: time.Now().UTC(),
+					Tags: []string{seedTag(i)},
 				}
 				if err := d.st.Upsert(ctx, rec, []float32{0.1, 0.2, 0.3}); err != nil {
 					t.Fatalf("Upsert seed: %v", err)
