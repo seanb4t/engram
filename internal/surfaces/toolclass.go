@@ -128,6 +128,23 @@ var operations = []Operation{
 		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
 	},
 	{
+		// list_due (server-worker-due-detection): a plain read of the
+		// caller's own due records, same stance as list_scheduled.
+		MCPTool: "list_due", CLICommand: "due",
+		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+	},
+	{
+		// mark_due: acknowledge, snooze or done. It writes only server-owned
+		// due keys and, for snooze, not_before. It never reads, writes or
+		// erases content, tags or the vector, so it is not destructive.
+		// Idempotent: a repeat of acknowledge or done reports already_* and
+		// writes nothing, and a repeat of the same snooze ends in the same
+		// state. The CLI splits it into three verbs; the "due snooze" and
+		// "due done" rows below are its CLI-only siblings.
+		MCPTool: "mark_due", CLICommand: "due ack",
+		Class: Class{ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false},
+	},
+	{
 		MCPTool: "fetch_source", CLICommand: "fetch",
 		// The one open-world row: the call reads a page outside engram. It
 		// writes nothing, so it is read-only, and a repeat changes nothing.
@@ -203,6 +220,16 @@ var operations = []Operation{
 	// CLI-only operations: no MCP tool exists for any of these, so
 	// MCPTool is deliberately empty. Classified by the same conservative
 	// stance as the 17 MCP rows above.
+	{
+		// The CLI-only siblings of mark_due (its row above carries "due
+		// ack"): the same class, for the same reasons.
+		MCPTool: "", CLICommand: "due snooze",
+		Class: Class{ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false},
+	},
+	{
+		MCPTool: "", CLICommand: "due done",
+		Class: Class{ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false},
+	},
 	{
 		MCPTool: "", CLICommand: "reindex",
 		// Additive: re-embeds into a NEW (new-dimension) collection,

@@ -5075,6 +5075,402 @@ func (x *FetchSourceResponse) GetReceipt() string {
 	return ""
 }
 
+// DueRecord is one due record of the caller, with its due state. The state is
+// computed at read time from the window, the clock and ENGRAM_DUE_EXPIRY_LEAD,
+// so it does not depend on the worker.
+type DueRecord struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Memory        *Memory                `protobuf:"bytes,1,opt,name=memory,proto3" json:"memory,omitempty"`                        // the summary view, as ListMemories returns by default
+	DueKind       string                 `protobuf:"bytes,2,opt,name=due_kind,json=dueKind,proto3" json:"due_kind,omitempty"`       // revealed | expiring | expired
+	DueAt         string                 `protobuf:"bytes,3,opt,name=due_at,json=dueAt,proto3" json:"due_at,omitempty"`             // RFC3339: not_before for revealed, not_after otherwise
+	Acknowledged  bool                   `protobuf:"varint,4,opt,name=acknowledged,proto3" json:"acknowledged,omitempty"`           // the owner acknowledged the current kind
+	NoticedAt     string                 `protobuf:"bytes,5,opt,name=noticed_at,json=noticedAt,proto3" json:"noticed_at,omitempty"` // RFC3339; set once the due job noticed the current kind
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DueRecord) Reset() {
+	*x = DueRecord{}
+	mi := &file_engram_v1_engram_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DueRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DueRecord) ProtoMessage() {}
+
+func (x *DueRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_engram_v1_engram_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DueRecord.ProtoReflect.Descriptor instead.
+func (*DueRecord) Descriptor() ([]byte, []int) {
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *DueRecord) GetMemory() *Memory {
+	if x != nil {
+		return x.Memory
+	}
+	return nil
+}
+
+func (x *DueRecord) GetDueKind() string {
+	if x != nil {
+		return x.DueKind
+	}
+	return ""
+}
+
+func (x *DueRecord) GetDueAt() string {
+	if x != nil {
+		return x.DueAt
+	}
+	return ""
+}
+
+func (x *DueRecord) GetAcknowledged() bool {
+	if x != nil {
+		return x.Acknowledged
+	}
+	return false
+}
+
+func (x *DueRecord) GetNoticedAt() string {
+	if x != nil {
+		return x.NoticedAt
+	}
+	return ""
+}
+
+// ListDueRequest reads the caller's own due records. An empty scope spans
+// every scope of the caller. No buf.validate rule is attached: the shared
+// server-side core validates, so both lanes return the same field=/hint=
+// rejection envelope.
+type ListDueRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Scope               string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	Kind                string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"` // empty keeps all three kinds
+	Tags                []string               `protobuf:"bytes,3,rep,name=tags,proto3" json:"tags,omitempty"` // a record must carry every tag
+	IncludeAcknowledged bool                   `protobuf:"varint,4,opt,name=include_acknowledged,json=includeAcknowledged,proto3" json:"include_acknowledged,omitempty"`
+	Limit               uint64                 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`                         // 0 resolves to the page default 20; above 1000 is rejected
+	PageToken           string                 `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"` // opaque cursor from a prior next_page_token
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ListDueRequest) Reset() {
+	*x = ListDueRequest{}
+	mi := &file_engram_v1_engram_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDueRequest) ProtoMessage() {}
+
+func (x *ListDueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_engram_v1_engram_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDueRequest.ProtoReflect.Descriptor instead.
+func (*ListDueRequest) Descriptor() ([]byte, []int) {
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *ListDueRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ListDueRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ListDueRequest) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *ListDueRequest) GetIncludeAcknowledged() bool {
+	if x != nil {
+		return x.IncludeAcknowledged
+	}
+	return false
+}
+
+func (x *ListDueRequest) GetLimit() uint64 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListDueRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListDueResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Records       []*DueRecord           `protobuf:"bytes,1,rep,name=records,proto3" json:"records,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"` // empty when no further pages
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDueResponse) Reset() {
+	*x = ListDueResponse{}
+	mi := &file_engram_v1_engram_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDueResponse) ProtoMessage() {}
+
+func (x *ListDueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_engram_v1_engram_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDueResponse.ProtoReflect.Descriptor instead.
+func (*ListDueResponse) Descriptor() ([]byte, []int) {
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ListDueResponse) GetRecords() []*DueRecord {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+func (x *ListDueResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+// MarkDueRequest applies one owner verb to 1 to 1000 ids (full UUID or
+// short_id).
+type MarkDueRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Ids    []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Action string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"` // acknowledge | snooze | done
+	// until is an RFC3339 time after now and before not_after.
+	// engram:rule:start mark-due-snooze-requires-until
+	// until is required when action is snooze
+	// engram:rule:end mark-due-snooze-requires-until
+	// engram:rule:start mark-due-until-only-for-snooze
+	// until applies only when action is snooze
+	// engram:rule:end mark-due-until-only-for-snooze
+	Until         string `protobuf:"bytes,3,opt,name=until,proto3" json:"until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkDueRequest) Reset() {
+	*x = MarkDueRequest{}
+	mi := &file_engram_v1_engram_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkDueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkDueRequest) ProtoMessage() {}
+
+func (x *MarkDueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_engram_v1_engram_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkDueRequest.ProtoReflect.Descriptor instead.
+func (*MarkDueRequest) Descriptor() ([]byte, []int) {
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *MarkDueRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *MarkDueRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *MarkDueRequest) GetUntil() string {
+	if x != nil {
+		return x.Until
+	}
+	return ""
+}
+
+// MarkDueResult is the outcome of one requested id. id is always empty on
+// not_found, so a caller learns nothing about a record it cannot write.
+type MarkDueResult struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Requested string                 `protobuf:"bytes,1,opt,name=requested,proto3" json:"requested,omitempty"`
+	Id        string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// acknowledged | already_acknowledged | snoozed | done | already_done |
+	// not_due | after_expiry | not_found
+	Outcome       string `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkDueResult) Reset() {
+	*x = MarkDueResult{}
+	mi := &file_engram_v1_engram_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkDueResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkDueResult) ProtoMessage() {}
+
+func (x *MarkDueResult) ProtoReflect() protoreflect.Message {
+	mi := &file_engram_v1_engram_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkDueResult.ProtoReflect.Descriptor instead.
+func (*MarkDueResult) Descriptor() ([]byte, []int) {
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *MarkDueResult) GetRequested() string {
+	if x != nil {
+		return x.Requested
+	}
+	return ""
+}
+
+func (x *MarkDueResult) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *MarkDueResult) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+type MarkDueResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*MarkDueResult       `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkDueResponse) Reset() {
+	*x = MarkDueResponse{}
+	mi := &file_engram_v1_engram_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkDueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkDueResponse) ProtoMessage() {}
+
+func (x *MarkDueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_engram_v1_engram_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkDueResponse.ProtoReflect.Descriptor instead.
+func (*MarkDueResponse) Descriptor() ([]byte, []int) {
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *MarkDueResponse) GetResults() []*MarkDueResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
 var File_engram_v1_engram_proto protoreflect.FileDescriptor
 
 const file_engram_v1_engram_proto_rawDesc = "" +
@@ -5468,7 +5864,35 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"\ttruncated\x18\x05 \x01(\bR\ttruncated\x12\x18\n" +
 	"\afailure\x18\x06 \x01(\tR\afailure\x120\n" +
 	"\x06source\x18\a \x01(\v2\x18.engram.v1.FetchedSourceR\x06source\x12\x18\n" +
-	"\areceipt\x18\b \x01(\tR\areceipt*W\n" +
+	"\areceipt\x18\b \x01(\tR\areceipt\"\xab\x01\n" +
+	"\tDueRecord\x12)\n" +
+	"\x06memory\x18\x01 \x01(\v2\x11.engram.v1.MemoryR\x06memory\x12\x19\n" +
+	"\bdue_kind\x18\x02 \x01(\tR\adueKind\x12\x15\n" +
+	"\x06due_at\x18\x03 \x01(\tR\x05dueAt\x12\"\n" +
+	"\facknowledged\x18\x04 \x01(\bR\facknowledged\x12\x1d\n" +
+	"\n" +
+	"noticed_at\x18\x05 \x01(\tR\tnoticedAt\"\xb6\x01\n" +
+	"\x0eListDueRequest\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04tags\x18\x03 \x03(\tR\x04tags\x121\n" +
+	"\x14include_acknowledged\x18\x04 \x01(\bR\x13includeAcknowledged\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\x04R\x05limit\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x06 \x01(\tR\tpageToken\"i\n" +
+	"\x0fListDueResponse\x12.\n" +
+	"\arecords\x18\x01 \x03(\v2\x14.engram.v1.DueRecordR\arecords\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"P\n" +
+	"\x0eMarkDueRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x14\n" +
+	"\x05until\x18\x03 \x01(\tR\x05until\"W\n" +
+	"\rMarkDueResult\x12\x1c\n" +
+	"\trequested\x18\x01 \x01(\tR\trequested\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n" +
+	"\aoutcome\x18\x03 \x01(\tR\aoutcome\"E\n" +
+	"\x0fMarkDueResponse\x122\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.engram.v1.MarkDueResultR\aresults*W\n" +
 	"\n" +
 	"Visibility\x12\x1a\n" +
 	"\x16VISIBILITY_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -5494,7 +5918,7 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"\x10SuggestionSource\x12!\n" +
 	"\x1dSUGGESTION_SOURCE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SUGGESTION_SOURCE_DECIDED\x10\x01\x12\x1d\n" +
-	"\x19SUGGESTION_SOURCE_MATCHED\x10\x022\x9d\x0e\n" +
+	"\x19SUGGESTION_SOURCE_MATCHED\x10\x022\xa1\x0f\n" +
 	"\rEngramService\x12I\n" +
 	"\n" +
 	"ListScopes\x12\x1c.engram.v1.ListScopesRequest\x1a\x1d.engram.v1.ListScopesResponse\x12O\n" +
@@ -5518,7 +5942,9 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"\x0fRelatedMemories\x12!.engram.v1.RelatedMemoriesRequest\x1a\".engram.v1.RelatedMemoriesResponse\x12C\n" +
 	"\bListTags\x12\x1a.engram.v1.ListTagsRequest\x1a\x1b.engram.v1.ListTagsResponse\x12X\n" +
 	"\x0fUnderstandQuery\x12!.engram.v1.UnderstandQueryRequest\x1a\".engram.v1.UnderstandQueryResponse\x12L\n" +
-	"\vFetchSource\x12\x1d.engram.v1.FetchSourceRequest\x1a\x1e.engram.v1.FetchSourceResponseB\x96\x01\n" +
+	"\vFetchSource\x12\x1d.engram.v1.FetchSourceRequest\x1a\x1e.engram.v1.FetchSourceResponse\x12@\n" +
+	"\aListDue\x12\x19.engram.v1.ListDueRequest\x1a\x1a.engram.v1.ListDueResponse\x12@\n" +
+	"\aMarkDue\x12\x19.engram.v1.MarkDueRequest\x1a\x1a.engram.v1.MarkDueResponseB\x96\x01\n" +
 	"\rcom.engram.v1B\vEngramProtoP\x01Z3github.com/seanb4t/engram/gen/go/engram/v1;engramv1\xa2\x02\x03EXX\xaa\x02\tEngram.V1\xca\x02\tEngram\\V1\xe2\x02\x15Engram\\V1\\GPBMetadata\xea\x02\n" +
 	"Engram::V1b\x06proto3"
 
@@ -5535,7 +5961,7 @@ func file_engram_v1_engram_proto_rawDescGZIP() []byte {
 }
 
 var file_engram_v1_engram_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_engram_v1_engram_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
+var file_engram_v1_engram_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
 var file_engram_v1_engram_proto_goTypes = []any{
 	(Visibility)(0),                   // 0: engram.v1.Visibility
 	(ArchiveOutcome)(0),               // 1: engram.v1.ArchiveOutcome
@@ -5604,17 +6030,23 @@ var file_engram_v1_engram_proto_goTypes = []any{
 	(*FetchSourceRequest)(nil),        // 64: engram.v1.FetchSourceRequest
 	(*FetchedSource)(nil),             // 65: engram.v1.FetchedSource
 	(*FetchSourceResponse)(nil),       // 66: engram.v1.FetchSourceResponse
-	(*timestamppb.Timestamp)(nil),     // 67: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),     // 68: google.protobuf.FieldMask
+	(*DueRecord)(nil),                 // 67: engram.v1.DueRecord
+	(*ListDueRequest)(nil),            // 68: engram.v1.ListDueRequest
+	(*ListDueResponse)(nil),           // 69: engram.v1.ListDueResponse
+	(*MarkDueRequest)(nil),            // 70: engram.v1.MarkDueRequest
+	(*MarkDueResult)(nil),             // 71: engram.v1.MarkDueResult
+	(*MarkDueResponse)(nil),           // 72: engram.v1.MarkDueResponse
+	(*timestamppb.Timestamp)(nil),     // 73: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),     // 74: google.protobuf.FieldMask
 }
 var file_engram_v1_engram_proto_depIdxs = []int32{
-	67, // 0: engram.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
-	67, // 1: engram.v1.Memory.last_accessed_at:type_name -> google.protobuf.Timestamp
+	73, // 0: engram.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
+	73, // 1: engram.v1.Memory.last_accessed_at:type_name -> google.protobuf.Timestamp
 	23, // 2: engram.v1.Memory.citations:type_name -> engram.v1.Citation
-	67, // 3: engram.v1.Memory.not_before:type_name -> google.protobuf.Timestamp
-	67, // 4: engram.v1.Memory.not_after:type_name -> google.protobuf.Timestamp
-	67, // 5: engram.v1.Memory.archived_at:type_name -> google.protobuf.Timestamp
-	67, // 6: engram.v1.Memory.summary_egress_at:type_name -> google.protobuf.Timestamp
+	73, // 3: engram.v1.Memory.not_before:type_name -> google.protobuf.Timestamp
+	73, // 4: engram.v1.Memory.not_after:type_name -> google.protobuf.Timestamp
+	73, // 5: engram.v1.Memory.archived_at:type_name -> google.protobuf.Timestamp
+	73, // 6: engram.v1.Memory.summary_egress_at:type_name -> google.protobuf.Timestamp
 	6,  // 7: engram.v1.ListScopesResponse.scopes:type_name -> engram.v1.ScopeCount
 	5,  // 8: engram.v1.ListMemoriesResponse.memories:type_name -> engram.v1.Memory
 	11, // 9: engram.v1.ListMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
@@ -5625,10 +6057,10 @@ var file_engram_v1_engram_proto_depIdxs = []int32{
 	18, // 14: engram.v1.MigrateStatusResponse.buckets:type_name -> engram.v1.SchemaVersionBucket
 	18, // 15: engram.v1.MigrateStatusResponse.future:type_name -> engram.v1.SchemaVersionBucket
 	23, // 16: engram.v1.StoreDiscoveryRequest.citations:type_name -> engram.v1.Citation
-	68, // 17: engram.v1.UpdateMemoryRequest.update_mask:type_name -> google.protobuf.FieldMask
+	74, // 17: engram.v1.UpdateMemoryRequest.update_mask:type_name -> google.protobuf.FieldMask
 	0,  // 18: engram.v1.SetVisibilityRequest.visibility:type_name -> engram.v1.Visibility
-	67, // 19: engram.v1.ScheduleMemoryRequest.not_before:type_name -> google.protobuf.Timestamp
-	67, // 20: engram.v1.ScheduleMemoryRequest.not_after:type_name -> google.protobuf.Timestamp
+	73, // 19: engram.v1.ScheduleMemoryRequest.not_before:type_name -> google.protobuf.Timestamp
+	73, // 20: engram.v1.ScheduleMemoryRequest.not_after:type_name -> google.protobuf.Timestamp
 	1,  // 21: engram.v1.ArchiveResult.outcome:type_name -> engram.v1.ArchiveOutcome
 	36, // 22: engram.v1.ArchiveMemoryResponse.results:type_name -> engram.v1.ArchiveResult
 	36, // 23: engram.v1.RestoreMemoryResponse.results:type_name -> engram.v1.ArchiveResult
@@ -5653,55 +6085,62 @@ var file_engram_v1_engram_proto_depIdxs = []int32{
 	4,  // 42: engram.v1.FilterSuggestion.source:type_name -> engram.v1.SuggestionSource
 	61, // 43: engram.v1.UnderstandQueryResponse.suggestions:type_name -> engram.v1.FilterSuggestion
 	65, // 44: engram.v1.FetchSourceResponse.source:type_name -> engram.v1.FetchedSource
-	7,  // 45: engram.v1.EngramService.ListScopes:input_type -> engram.v1.ListScopesRequest
-	9,  // 46: engram.v1.EngramService.ListMemories:input_type -> engram.v1.ListMemoriesRequest
-	12, // 47: engram.v1.EngramService.SearchMemories:input_type -> engram.v1.SearchMemoriesRequest
-	14, // 48: engram.v1.EngramService.GetMemory:input_type -> engram.v1.GetMemoryRequest
-	16, // 49: engram.v1.EngramService.SearchDiscoveries:input_type -> engram.v1.SearchDiscoveriesRequest
-	19, // 50: engram.v1.EngramService.MigrateStatus:input_type -> engram.v1.MigrateStatusRequest
-	21, // 51: engram.v1.EngramService.StoreMemory:input_type -> engram.v1.StoreMemoryRequest
-	24, // 52: engram.v1.EngramService.StoreDiscovery:input_type -> engram.v1.StoreDiscoveryRequest
-	26, // 53: engram.v1.EngramService.StoreRule:input_type -> engram.v1.StoreRuleRequest
-	28, // 54: engram.v1.EngramService.UpdateMemory:input_type -> engram.v1.UpdateMemoryRequest
-	30, // 55: engram.v1.EngramService.DeleteMemory:input_type -> engram.v1.DeleteMemoryRequest
-	32, // 56: engram.v1.EngramService.SetVisibility:input_type -> engram.v1.SetVisibilityRequest
-	34, // 57: engram.v1.EngramService.ScheduleMemory:input_type -> engram.v1.ScheduleMemoryRequest
-	37, // 58: engram.v1.EngramService.ArchiveMemory:input_type -> engram.v1.ArchiveMemoryRequest
-	39, // 59: engram.v1.EngramService.RestoreMemory:input_type -> engram.v1.RestoreMemoryRequest
-	41, // 60: engram.v1.EngramService.SupersedeMemory:input_type -> engram.v1.SupersedeMemoryRequest
-	43, // 61: engram.v1.EngramService.ListScheduled:input_type -> engram.v1.ListScheduledRequest
-	45, // 62: engram.v1.EngramService.ListRules:input_type -> engram.v1.ListRulesRequest
-	55, // 63: engram.v1.EngramService.RelatedMemories:input_type -> engram.v1.RelatedMemoriesRequest
-	58, // 64: engram.v1.EngramService.ListTags:input_type -> engram.v1.ListTagsRequest
-	62, // 65: engram.v1.EngramService.UnderstandQuery:input_type -> engram.v1.UnderstandQueryRequest
-	64, // 66: engram.v1.EngramService.FetchSource:input_type -> engram.v1.FetchSourceRequest
-	8,  // 67: engram.v1.EngramService.ListScopes:output_type -> engram.v1.ListScopesResponse
-	10, // 68: engram.v1.EngramService.ListMemories:output_type -> engram.v1.ListMemoriesResponse
-	13, // 69: engram.v1.EngramService.SearchMemories:output_type -> engram.v1.SearchMemoriesResponse
-	15, // 70: engram.v1.EngramService.GetMemory:output_type -> engram.v1.GetMemoryResponse
-	17, // 71: engram.v1.EngramService.SearchDiscoveries:output_type -> engram.v1.SearchDiscoveriesResponse
-	20, // 72: engram.v1.EngramService.MigrateStatus:output_type -> engram.v1.MigrateStatusResponse
-	22, // 73: engram.v1.EngramService.StoreMemory:output_type -> engram.v1.StoreMemoryResponse
-	25, // 74: engram.v1.EngramService.StoreDiscovery:output_type -> engram.v1.StoreDiscoveryResponse
-	27, // 75: engram.v1.EngramService.StoreRule:output_type -> engram.v1.StoreRuleResponse
-	29, // 76: engram.v1.EngramService.UpdateMemory:output_type -> engram.v1.UpdateMemoryResponse
-	31, // 77: engram.v1.EngramService.DeleteMemory:output_type -> engram.v1.DeleteMemoryResponse
-	33, // 78: engram.v1.EngramService.SetVisibility:output_type -> engram.v1.SetVisibilityResponse
-	35, // 79: engram.v1.EngramService.ScheduleMemory:output_type -> engram.v1.ScheduleMemoryResponse
-	38, // 80: engram.v1.EngramService.ArchiveMemory:output_type -> engram.v1.ArchiveMemoryResponse
-	40, // 81: engram.v1.EngramService.RestoreMemory:output_type -> engram.v1.RestoreMemoryResponse
-	42, // 82: engram.v1.EngramService.SupersedeMemory:output_type -> engram.v1.SupersedeMemoryResponse
-	44, // 83: engram.v1.EngramService.ListScheduled:output_type -> engram.v1.ListScheduledResponse
-	46, // 84: engram.v1.EngramService.ListRules:output_type -> engram.v1.ListRulesResponse
-	56, // 85: engram.v1.EngramService.RelatedMemories:output_type -> engram.v1.RelatedMemoriesResponse
-	59, // 86: engram.v1.EngramService.ListTags:output_type -> engram.v1.ListTagsResponse
-	63, // 87: engram.v1.EngramService.UnderstandQuery:output_type -> engram.v1.UnderstandQueryResponse
-	66, // 88: engram.v1.EngramService.FetchSource:output_type -> engram.v1.FetchSourceResponse
-	67, // [67:89] is the sub-list for method output_type
-	45, // [45:67] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	5,  // 45: engram.v1.DueRecord.memory:type_name -> engram.v1.Memory
+	67, // 46: engram.v1.ListDueResponse.records:type_name -> engram.v1.DueRecord
+	71, // 47: engram.v1.MarkDueResponse.results:type_name -> engram.v1.MarkDueResult
+	7,  // 48: engram.v1.EngramService.ListScopes:input_type -> engram.v1.ListScopesRequest
+	9,  // 49: engram.v1.EngramService.ListMemories:input_type -> engram.v1.ListMemoriesRequest
+	12, // 50: engram.v1.EngramService.SearchMemories:input_type -> engram.v1.SearchMemoriesRequest
+	14, // 51: engram.v1.EngramService.GetMemory:input_type -> engram.v1.GetMemoryRequest
+	16, // 52: engram.v1.EngramService.SearchDiscoveries:input_type -> engram.v1.SearchDiscoveriesRequest
+	19, // 53: engram.v1.EngramService.MigrateStatus:input_type -> engram.v1.MigrateStatusRequest
+	21, // 54: engram.v1.EngramService.StoreMemory:input_type -> engram.v1.StoreMemoryRequest
+	24, // 55: engram.v1.EngramService.StoreDiscovery:input_type -> engram.v1.StoreDiscoveryRequest
+	26, // 56: engram.v1.EngramService.StoreRule:input_type -> engram.v1.StoreRuleRequest
+	28, // 57: engram.v1.EngramService.UpdateMemory:input_type -> engram.v1.UpdateMemoryRequest
+	30, // 58: engram.v1.EngramService.DeleteMemory:input_type -> engram.v1.DeleteMemoryRequest
+	32, // 59: engram.v1.EngramService.SetVisibility:input_type -> engram.v1.SetVisibilityRequest
+	34, // 60: engram.v1.EngramService.ScheduleMemory:input_type -> engram.v1.ScheduleMemoryRequest
+	37, // 61: engram.v1.EngramService.ArchiveMemory:input_type -> engram.v1.ArchiveMemoryRequest
+	39, // 62: engram.v1.EngramService.RestoreMemory:input_type -> engram.v1.RestoreMemoryRequest
+	41, // 63: engram.v1.EngramService.SupersedeMemory:input_type -> engram.v1.SupersedeMemoryRequest
+	43, // 64: engram.v1.EngramService.ListScheduled:input_type -> engram.v1.ListScheduledRequest
+	45, // 65: engram.v1.EngramService.ListRules:input_type -> engram.v1.ListRulesRequest
+	55, // 66: engram.v1.EngramService.RelatedMemories:input_type -> engram.v1.RelatedMemoriesRequest
+	58, // 67: engram.v1.EngramService.ListTags:input_type -> engram.v1.ListTagsRequest
+	62, // 68: engram.v1.EngramService.UnderstandQuery:input_type -> engram.v1.UnderstandQueryRequest
+	64, // 69: engram.v1.EngramService.FetchSource:input_type -> engram.v1.FetchSourceRequest
+	68, // 70: engram.v1.EngramService.ListDue:input_type -> engram.v1.ListDueRequest
+	70, // 71: engram.v1.EngramService.MarkDue:input_type -> engram.v1.MarkDueRequest
+	8,  // 72: engram.v1.EngramService.ListScopes:output_type -> engram.v1.ListScopesResponse
+	10, // 73: engram.v1.EngramService.ListMemories:output_type -> engram.v1.ListMemoriesResponse
+	13, // 74: engram.v1.EngramService.SearchMemories:output_type -> engram.v1.SearchMemoriesResponse
+	15, // 75: engram.v1.EngramService.GetMemory:output_type -> engram.v1.GetMemoryResponse
+	17, // 76: engram.v1.EngramService.SearchDiscoveries:output_type -> engram.v1.SearchDiscoveriesResponse
+	20, // 77: engram.v1.EngramService.MigrateStatus:output_type -> engram.v1.MigrateStatusResponse
+	22, // 78: engram.v1.EngramService.StoreMemory:output_type -> engram.v1.StoreMemoryResponse
+	25, // 79: engram.v1.EngramService.StoreDiscovery:output_type -> engram.v1.StoreDiscoveryResponse
+	27, // 80: engram.v1.EngramService.StoreRule:output_type -> engram.v1.StoreRuleResponse
+	29, // 81: engram.v1.EngramService.UpdateMemory:output_type -> engram.v1.UpdateMemoryResponse
+	31, // 82: engram.v1.EngramService.DeleteMemory:output_type -> engram.v1.DeleteMemoryResponse
+	33, // 83: engram.v1.EngramService.SetVisibility:output_type -> engram.v1.SetVisibilityResponse
+	35, // 84: engram.v1.EngramService.ScheduleMemory:output_type -> engram.v1.ScheduleMemoryResponse
+	38, // 85: engram.v1.EngramService.ArchiveMemory:output_type -> engram.v1.ArchiveMemoryResponse
+	40, // 86: engram.v1.EngramService.RestoreMemory:output_type -> engram.v1.RestoreMemoryResponse
+	42, // 87: engram.v1.EngramService.SupersedeMemory:output_type -> engram.v1.SupersedeMemoryResponse
+	44, // 88: engram.v1.EngramService.ListScheduled:output_type -> engram.v1.ListScheduledResponse
+	46, // 89: engram.v1.EngramService.ListRules:output_type -> engram.v1.ListRulesResponse
+	56, // 90: engram.v1.EngramService.RelatedMemories:output_type -> engram.v1.RelatedMemoriesResponse
+	59, // 91: engram.v1.EngramService.ListTags:output_type -> engram.v1.ListTagsResponse
+	63, // 92: engram.v1.EngramService.UnderstandQuery:output_type -> engram.v1.UnderstandQueryResponse
+	66, // 93: engram.v1.EngramService.FetchSource:output_type -> engram.v1.FetchSourceResponse
+	69, // 94: engram.v1.EngramService.ListDue:output_type -> engram.v1.ListDueResponse
+	72, // 95: engram.v1.EngramService.MarkDue:output_type -> engram.v1.MarkDueResponse
+	72, // [72:96] is the sub-list for method output_type
+	48, // [48:72] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_engram_v1_engram_proto_init() }
@@ -5728,7 +6167,7 @@ func file_engram_v1_engram_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_engram_v1_engram_proto_rawDesc), len(file_engram_v1_engram_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   62,
+			NumMessages:   68,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

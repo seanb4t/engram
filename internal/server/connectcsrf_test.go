@@ -176,6 +176,12 @@ func csrfWriteCases(futureNotBefore *timestamppb.Timestamp) []csrfWriteRPCCase {
 			},
 		},
 		{
+			name: "MarkDue",
+			call: func(ctx context.Context, c engramv1connect.EngramServiceClient, h csrfHeaders) error {
+				return doCSRFWrite(ctx, c.MarkDue, &engramv1.MarkDueRequest{Ids: []string{"some-id"}, Action: "done"}, h)
+			},
+		},
+		{
 			name: "FetchSource",
 			call: func(ctx context.Context, c engramv1connect.EngramServiceClient, h csrfHeaders) error {
 				return doCSRFWrite(ctx, c.FetchSource, &engramv1.FetchSourceRequest{Url: "https://pkg.go.dev/", Question: "q"}, h)
@@ -185,11 +191,11 @@ func csrfWriteCases(futureNotBefore *timestamppb.Timestamp) []csrfWriteRPCCase {
 }
 
 // TestCSRFWriteProcedureAllowlist pins csrfWriteProcedures at the data level
-// (SC3 / T-16-08): exactly the eleven generated Procedure constants
+// (SC3 / T-16-08): exactly the twelve generated Procedure constants
 // (the original six plus milestone 2026-09-25.01 Phase 3's
 // ArchiveMemory/RestoreMemory (D-15), plan 03-02's SupersedeMemory
 // (D-15), change cli-parity's StoreRule and change discovery-engram-fetch's
-// FetchSource), and none of the read
+// FetchSource and change server-worker-due-detection's MarkDue), and none of the read
 // Procedure constants — independent of,
 // and a faster backstop than, the full httptest matrices below.
 func TestCSRFWriteProcedureAllowlist(t *testing.T) {
@@ -209,9 +215,12 @@ func TestCSRFWriteProcedureAllowlist(t *testing.T) {
 		// FetchSource (change discovery-engram-fetch): it writes nothing,
 		// but it starts an outbound request.
 		engramv1connect.EngramServiceFetchSourceProcedure,
+		// MarkDue (change server-worker-due-detection): the mark_due MCP
+		// tool's Connect lane.
+		engramv1connect.EngramServiceMarkDueProcedure,
 	}
-	if got := len(csrfWriteProcedures); got != 11 {
-		t.Fatalf("csrfWriteProcedures has %d entries, want exactly 11", got)
+	if got := len(csrfWriteProcedures); got != 12 {
+		t.Fatalf("csrfWriteProcedures has %d entries, want exactly 12", got)
 	}
 	for _, p := range wantWrite {
 		if !csrfWriteProcedures[p] {
@@ -237,6 +246,8 @@ func TestCSRFWriteProcedureAllowlist(t *testing.T) {
 		// ListTags (plan 03-06, RPC-05): a read Procedure, absent from
 		// csrfWriteProcedures and reachable without a CSRF token.
 		engramv1connect.EngramServiceListTagsProcedure,
+		// ListDue (change server-worker-due-detection): a read Procedure.
+		engramv1connect.EngramServiceListDueProcedure,
 		// UnderstandQuery (milestone 2026-09-25.01 Phase 6, D-02): a read
 		// Procedure, absent from csrfWriteProcedures and reachable without
 		// a CSRF token.

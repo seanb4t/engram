@@ -96,6 +96,9 @@ var (
 	// is unioned only into SurfaceCobraUsage below, the same treatment
 	// cobraDestructiveFields/cobraVerifyFields/cobraPurgeFields get.
 	cobraSummarizeFields = []string{"scope", "all-scopes", "dry-run", "older-than", "limit", "timeout", "output"}
+	// protoMarkDueFields mirrors MarkDueRequest's declared fields
+	// (engram.proto): the two mark_due rules resolve on it.
+	protoMarkDueFields = []string{"ids", "action", "until"}
 )
 
 // exposedForTest builds a minimal but representative exposed map covering
@@ -111,7 +114,7 @@ func exposedForTest() map[Surface][]string {
 		// scan the WHOLE proto file (every message), not one message at a
 		// time, so a rule whose fields live only on ScheduleMemoryRequest
 		// still resolves here exactly as it does against the live tree.
-		SurfaceProtoComment: append(append([]string{}, protoListMemoriesFields...), protoScheduleMemoryFields...),
+		SurfaceProtoComment: append(append(append([]string{}, protoListMemoriesFields...), protoScheduleMemoryFields...), protoMarkDueFields...),
 	}
 }
 

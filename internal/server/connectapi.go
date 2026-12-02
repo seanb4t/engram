@@ -659,6 +659,37 @@ func (a *engramAPI) ListScheduled(ctx context.Context, req *connect.Request[engr
 	}), nil
 }
 
+// ListDue and MarkDue (server-worker-due-detection) call the SAME
+// d.listDue and d.markDue cores as the list_due and mark_due MCP tools, so
+// both lanes return the same records, outcomes and rejections.
+func (a *engramAPI) ListDue(ctx context.Context, req *connect.Request[engramv1.ListDueRequest]) (*connect.Response[engramv1.ListDueResponse], error) {
+	c, err := callerFromConnectContext(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	res, err := a.d.listDue(ctx, c, listDueRequestToArgs(req.Msg))
+	if err != nil {
+		return nil, connectError(ctx, err)
+	}
+	return connect.NewResponse(&engramv1.ListDueResponse{Records: dueRecordsToProto(res.Records), NextPageToken: res.NextCursor}), nil
+}
+
+func (a *engramAPI) MarkDue(ctx context.Context, req *connect.Request[engramv1.MarkDueRequest]) (*connect.Response[engramv1.MarkDueResponse], error) {
+	c, err := callerFromConnectContext(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	rs, err := a.d.markDue(ctx, c, markDueArgs{IDs: req.Msg.GetIds(), Action: req.Msg.GetAction(), Until: req.Msg.GetUntil()})
+	if err != nil {
+		return nil, connectError(ctx, err)
+	}
+	out := make([]*engramv1.MarkDueResult, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, &engramv1.MarkDueResult{Requested: r.Requested, Id: r.ID, Outcome: r.Outcome})
+	}
+	return connect.NewResponse(&engramv1.MarkDueResponse{Results: out}), nil
+}
+
 // ListRules (plan 03-04, D-10) delegates to the SAME d.listRuleRecords core
 // the list_rules MCP tool calls, mapping the request via
 // listRulesRequestToArgs and any error via connectError — the same

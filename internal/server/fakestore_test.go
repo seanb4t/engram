@@ -843,3 +843,19 @@ func TestSpyStoreSupersedeGatesEverySetMember(t *testing.T) {
 		}
 	})
 }
+
+// ListDue and MarkDue are stubs: the due tests run on the real store,
+// because the due state is a Qdrant filter.
+func (s *spyStore) ListDue(_ context.Context, scope string, subj store.Subject, _ time.Duration, _ store.DueListOptions) ([]store.DueItem, string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.record("ListDue", ownerOfSubject(subj), scope)
+	return nil, "", nil
+}
+
+func (s *spyStore) MarkDue(_ context.Context, id string, subj store.Subject, _ store.DueAction, _ time.Time, _ time.Duration) (store.DueOutcome, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.record("MarkDue", ownerOfSubject(subj), id)
+	return store.DueOutcomeNotFound, fmt.Errorf("%w: %s", store.ErrNotFound, id)
+}

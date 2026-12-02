@@ -436,3 +436,29 @@ func tagCountsToProto(ts []store.TagCount) []*engramv1.TagCount {
 	}
 	return out
 }
+
+// listDueRequestToArgs maps ListDueRequest onto listDueArgs, the shape the
+// list_due MCP tool decodes.
+func listDueRequestToArgs(req *engramv1.ListDueRequest) listDueArgs {
+	return listDueArgs{
+		Scope: req.GetScope(), Kind: req.GetKind(), Tags: req.GetTags(),
+		IncludeAcknowledged: req.GetIncludeAcknowledged(), Limit: req.GetLimit(), Cursor: req.GetPageToken(),
+	}
+}
+
+// dueRecordsToProto renders the due records with RFC3339 times, the same
+// text the MCP lane's JSON carries.
+func dueRecordsToProto(rs []dueRecord) []*engramv1.DueRecord {
+	out := make([]*engramv1.DueRecord, 0, len(rs))
+	for _, r := range rs {
+		pr := &engramv1.DueRecord{
+			Memory: memoryToProto(r.Memory), DueKind: r.DueKind,
+			DueAt: r.DueAt.UTC().Format(time.RFC3339), Acknowledged: r.Acknowledged,
+		}
+		if r.NoticedAt != nil {
+			pr.NoticedAt = r.NoticedAt.UTC().Format(time.RFC3339)
+		}
+		out = append(out, pr)
+	}
+	return out
+}

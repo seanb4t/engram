@@ -853,6 +853,64 @@ message FetchSourceResponse {
   string receipt = 8;
 }
 
+// --- due records (server-worker-due-detection, #1078) ---
+
+// DueRecord is one due record of the caller, with its due state. The state is
+// computed at read time from the window, the clock and ENGRAM_DUE_EXPIRY_LEAD,
+// so it does not depend on the worker.
+message DueRecord {
+  Memory memory = 1; // the summary view, as ListMemories returns by default
+  string due_kind = 2; // revealed | expiring | expired
+  string due_at = 3; // RFC3339: not_before for revealed, not_after otherwise
+  bool acknowledged = 4; // the owner acknowledged the current kind
+  string noticed_at = 5; // RFC3339; set once the due job noticed the current kind
+}
+
+// ListDueRequest reads the caller's own due records. An empty scope spans
+// every scope of the caller. No buf.validate rule is attached: the shared
+// server-side core validates, so both lanes return the same field=/hint=
+// rejection envelope.
+message ListDueRequest {
+  string scope = 1;
+  string kind = 2; // empty keeps all three kinds
+  repeated string tags = 3; // a record must carry every tag
+  bool include_acknowledged = 4;
+  uint64 limit = 5; // 0 resolves to the page default 20; above 1000 is rejected
+  string page_token = 6; // opaque cursor from a prior next_page_token
+}
+message ListDueResponse {
+  repeated DueRecord records = 1;
+  string next_page_token = 2; // empty when no further pages
+}
+
+// MarkDueRequest applies one owner verb to 1 to 1000 ids (full UUID or
+// short_id).
+message MarkDueRequest {
+  repeated string ids = 1;
+  string action = 2; // acknowledge | snooze | done
+  // until is an RFC3339 time after now and before not_after.
+  // engram:rule:start mark-due-snooze-requires-until
+  // until is required when action is snooze
+  // engram:rule:end mark-due-snooze-requires-until
+  // engram:rule:start mark-due-until-only-for-snooze
+  // until applies only when action is snooze
+  // engram:rule:end mark-due-until-only-for-snooze
+  string until = 3;
+}
+
+// MarkDueResult is the outcome of one requested id. id is always empty on
+// not_found, so a caller learns nothing about a record it cannot write.
+message MarkDueResult {
+  string requested = 1;
+  string id = 2;
+  // acknowledged | already_acknowledged | snoozed | done | already_done |
+  // not_due | after_expiry | not_found
+  string outcome = 3;
+}
+message MarkDueResponse {
+  repeated MarkDueResult results = 1;
+}
+
 service EngramService {
   rpc ListScopes(ListScopesRequest) returns (ListScopesResponse);
   rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
@@ -885,4 +943,7 @@ service EngramService {
   rpc UnderstandQuery(UnderstandQueryRequest) returns (UnderstandQueryResponse);
   // --- source fetch: a CSRF-gated call, because it starts an outbound request ---
   rpc FetchSource(FetchSourceRequest) returns (FetchSourceResponse);
+  // --- due records (server-worker-due-detection): ListDue is a read, MarkDue a CSRF-gated write ---
+  rpc ListDue(ListDueRequest) returns (ListDueResponse);
+  rpc MarkDue(MarkDueRequest) returns (MarkDueResponse);
 }

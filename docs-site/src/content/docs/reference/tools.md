@@ -37,6 +37,8 @@ column. `delete_all` has none, deliberately.
 | `restore_memory` | Reverse an `archive_memory` call | `engram restore` |
 | `related_memories` | On-demand neighbourhood: supersession, shared tags, shared citations, vector similarity | `engram related` |
 | `list_tags` | Exact tag counts for a scope, for tag reuse before `store_memory` | `engram tags` |
+| `list_due` | List your own windowed memories that are due now | `engram due` |
+| `mark_due` | Acknowledge, snooze or mark done your due memories | `engram due ack`, `engram due snooze`, `engram due done` |
 
 **`actor` and `owner` are always server-set.** They come from the validated OIDC
 token and are never accepted as client input.
@@ -71,6 +73,8 @@ untrusted server.
 | `delete_all` | false | true | true | false |
 | `store_discovery` | false | false | false | false |
 | `search_discovery` | true | false | true | false |
+| `list_due` | true | false | true | false |
+| `mark_due` | false | false | true | false |
 | `fetch_source` | true | false | true | true |
 | `set_visibility` | false | false | true | false |
 | `supersede_memory` | false | false | true | false |
@@ -838,6 +842,81 @@ conditions and the malformed-batch envelope are identical to
 
 Operators reach the identical effect via `engram spine-review restore` on
 the CLI.
+
+---
+
+## list_due
+
+List your own windowed memories that are due now, newest `created_at` first.
+A record is due in at most one kind at a time:
+
+| Kind | When |
+|------|------|
+| `expired` | `not_after` is at or before now |
+| `expiring` | `not_after` is after now and at or before now plus `ENGRAM_DUE_EXPIRY_LEAD`, and `not_before` is absent or at or before now |
+| `revealed` | `not_before` is at or before now, and no other kind applies |
+
+The server computes the kind when it reads, so the result does not depend on
+the worker. Due is not a recall state: it hides nothing from `search_memory`
+or `list_memory`. Only the owner sees a due record. A `shared` record of
+another caller is never due for you. The due read omits an archived, a
+superseded and a done record. See [Due records](/reference/memory-record/#due-records).
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `scope` | string | no | One scope to read. Omit it to read every scope. |
+| `kind` | string | no | `revealed`, `expiring` or `expired`. Omit it for all three. Another value fails with `field=kind hint=enum`. |
+| `tags` | string[] | no | A record must carry every listed tag. |
+| `include_acknowledged` | bool | no | Also return the records that you acknowledged in their current kind. |
+| `limit` | uint64 | no | Maximum records to return. 0 resolves to 20. A value above 1000 fails with `field=limit hint=out_of_range`. |
+| `cursor` | string | no | Opaque cursor from a prior `next_cursor`. A malformed cursor fails with `field=cursor hint=format`. |
+
+Returns `{ "records": [...], "next_cursor": "..." }`. Each record is the
+summary view of the memory plus `due_kind`, `due_at`, `acknowledged` and,
+once the due job noticed the current kind, `noticed_at`. `due_at` is
+`not_before` for `revealed` and `not_after` for the other two kinds. An empty
+`next_cursor` marks the last page.
+
+---
+
+## mark_due
+
+Act on your own due memories by id, with one `action`:
+
+| Action | Precondition | Effect |
+|--------|--------------|--------|
+| `acknowledge` | The record is due now. | Writes `due_ack_kind` and `due_ack_at`. `list_due` omits the record until its kind changes. |
+| `snooze` | The record has a window and is not done, and `until` is before `not_after`. | Sets `not_before` to `until` and clears the acknowledged and noticed keys. Recall hides the record until then, and it is due again at that time. |
+| `done` | The record has a window. | Writes `due_done_at`. `list_due` never holds the record again. Recall, `get_memory` and `prune-expired` treat it as before. |
+
+`mark_due` never changes `content`, `summary`, `tags`, `scope`,
+`visibility`, `not_after`, `archived_at` or `superseded_by`. It asks for no
+consent form, because it erases nothing and each outcome is in the result.
+
+| Argument | Type | Required | Description |
+|----------|------|----------|-------------|
+| `ids` | string[] | yes | 1 to 1000 ids, each a full UUID or `short_id`. Each entry is bounded at 256 bytes. |
+| `action` | string | yes | `acknowledge`, `snooze` or `done`. |
+| `until` | string | conditional | RFC3339 time after now. <!-- engram:rule:start mark-due-snooze-requires-until -->until is required when action is snooze<!-- engram:rule:end mark-due-snooze-requires-until -->, and <!-- engram:rule:start mark-due-until-only-for-snooze -->until applies only when action is snooze<!-- engram:rule:end mark-due-until-only-for-snooze -->. |
+
+Returns one outcome per id, in the order you supplied them: `acknowledged`,
+`already_acknowledged`, `snoozed`, `done`, `already_done`, `not_due`,
+`after_expiry` (the snooze time is at or after `not_after`, and nothing
+changed) or `not_found`. A record you do not own reads `not_found`, the same
+as a record that does not exist, and the row carries no `id`.
+
+The whole call fails, and no record changes, on a bad argument:
+
+| Call | Envelope |
+|------|----------|
+| Empty `ids` | `field=ids hint=required` |
+| More than 1000 ids | `field=ids hint=out_of_range` |
+| Missing `action` | `field=action hint=required` |
+| Unknown `action` | `field=action hint=enum` |
+| `snooze` with no `until` | `field=until hint=conditional_required` |
+| `until` on another action | `field=until hint=not_applicable` |
+| `until` that is not RFC3339 | `field=until hint=format` |
+| `until` at or before now | `field=until hint=ordering` |
 
 ---
 

@@ -332,8 +332,10 @@ func (s *Store) MarkDue(ctx context.Context, id string, subj Subject, action Due
 	windowed := cur.NotBefore != nil || cur.NotAfter != nil
 	switch action {
 	case DueAcknowledge:
+		// Due as the due read sees it: in a kind, and not done, archived
+		// or superseded.
 		k, due := DueKindOf(cur.NotBefore, cur.NotAfter, now, lead)
-		if !due || cur.DueDoneAt != nil {
+		if !due || cur.DueDoneAt != nil || cur.ArchivedAt != nil || cur.SupersededBy != nil {
 			return DueOutcomeNotDue, nil
 		}
 		if cur.DueAckKind == string(k) {

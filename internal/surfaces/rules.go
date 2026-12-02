@@ -222,6 +222,15 @@ const RuleSweepScopeOrAllScopesRequired = "sweep-scope-or-all-scopes-required"
 // comment (D-08's worked example).
 const RulePagingMutuallyExclusive = "paging-trio-mutually-exclusive"
 
+// RuleMarkDueSnoozeRequiresUntil is the ID of the rule requiring mark_due's
+// until when action is snooze (server-worker-due-detection). SurfaceFields
+// adds ids so applicability resolves only onto the mark_due surfaces.
+const RuleMarkDueSnoozeRequiresUntil = "mark-due-snooze-requires-until"
+
+// RuleMarkDueUntilOnlyForSnooze is the ID of the rule rejecting mark_due's
+// until on any action other than snooze.
+const RuleMarkDueUntilOnlyForSnooze = "mark-due-until-only-for-snooze"
+
 // rules is the declared registry — the single source every bound surface
 // composes from. Declaration order is the order internal/surfacesgen emits
 // rules into generated regions, so regeneration is stable across runs.
@@ -322,6 +331,24 @@ var rules = []ConditionalRule{
 		// reasoning as RuleDestructiveRequiresApply/RuleVerifyFailOnValues/
 		// RulePurgeFilterRequiresScope.
 		declared: true,
+	},
+	{
+		ID:            RuleMarkDueSnoozeRequiresUntil,
+		Sentence:      "until is required when action is snooze",
+		Fields:        []string{"until"},
+		SurfaceFields: []string{"ids", "action", "until"},
+		Hint:          "conditional_required",
+		TagForm:       "required for snooze",
+		declared:      true,
+	},
+	{
+		ID:            RuleMarkDueUntilOnlyForSnooze,
+		Sentence:      "until applies only when action is snooze",
+		Fields:        []string{"until"},
+		SurfaceFields: []string{"ids", "action", "until"},
+		Hint:          "not_applicable",
+		TagForm:       "rejected for other actions",
+		declared:      true,
 	},
 }
 

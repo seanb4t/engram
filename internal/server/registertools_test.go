@@ -28,7 +28,7 @@ var wantRegisteredToolNames = []string{
 	"delete_all", "store_discovery", "search_discovery", "set_visibility",
 	"supersede_memory", "store_rule", "list_rules",
 	"archive_memory", "restore_memory", "related_memories", "list_tags",
-	"fetch_source",
+	"fetch_source", "list_due", "mark_due",
 }
 
 // registeredTools connects an in-memory MCP client to a server built by

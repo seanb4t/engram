@@ -43,6 +43,8 @@ var csrfWriteProcedures = map[string]bool{
 	engramv1connect.EngramServiceArchiveMemoryProcedure:   true,
 	engramv1connect.EngramServiceRestoreMemoryProcedure:   true,
 	engramv1connect.EngramServiceSupersedeMemoryProcedure: true,
+	// MarkDue writes the owner's due marks and, for snooze, not_before.
+	engramv1connect.EngramServiceMarkDueProcedure: true,
 	// FetchSource writes nothing, but it starts an outbound request, which a
 	// cross-site request must not do.
 	engramv1connect.EngramServiceFetchSourceProcedure: true,
