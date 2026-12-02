@@ -1,10 +1,10 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-02T02:21:01+00:00
-head: 029d05d21efc28a5acb48b89eccd76cb1e3a2049
-round: 6
-next_id: 34
+reviewed_at: 2026-12-02T02:34:58+00:00
+head: 78692893b648c9be0aaa24f62c28cda0c3298e64
+round: 7
+next_id: 37
 lenses:
   spec-lint: not-applicable
   plan-approach: not-applicable
@@ -19,13 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-27 | verify | blocker | in-change | The only test of the scenario 'A PDF answer' computes its expected hash with hashOf, the same helper that Extract uses. No test at head pins the hash as SHA-256 lower-case hex, the algorithm that the requirement and D5 name so that a receipt hash and a #1094 revalidation hash compare. A hashOf that used another digest, or returned a constant, passes every egress and server test. | internal/egress/content_test.go:50 — "if c.Media != MediaPDF \|\| c.Text != "" \|\| c.Hash != hashOf(body) {" | In the 'A PDF answer' subtest, compare c.Hash with an independent value: a literal lower-case hex SHA-256 of the fixed body, or hex.EncodeToString of sha256.Sum256(body) written in the test. Do the same at content_test.go:66 for the text answer. |  | severity? should-fix 0.68 | false-test |
-| R-32 | verify | blocker | in-change | the requirement 'The main text and its hash' is PARTIAL: The code produces both scenarios, and the white space scenario is proved by TestEgressContent and TestPropertyContentHash. The only test of 'A PDF answer' takes its expected hash from the production helper hashOf, so no test pins the SHA-256 that the requirement names (ver-1). | review > requirement — "The main text and its hash" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-33 | verify | blocker | in-change | the requirement 'A fetch returns a reduced answer and the source facts' is PARTIAL: The code produces each THEN: runFetch copies the source facts and Reduce cuts the answer to runes. But the tests of 'A long model answer' and its multi-byte case pass the bound to summarize.New and never set ENGRAM_FETCH_MAX_ANSWER_CHARS, so the key-to-reducer wiring is untested (ver-1). The test of 'A documentation page answers the question' uses a scripted provider where the GIVEN names the built-in one, and no test runs the field mapping of fetch.Builtin (ver-2). | review > requirement — "A fetch returns a reduced answer and the source facts" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-28 | verify | should-fix | in-change | The scenarios 'A long model answer' and 'A long model answer of multi-byte characters' start from ENGRAM_FETCH_MAX_ANSWER_CHARS=100, but their tests pass 100 straight to summarize.New in the rig. No test sets the key and checks the cut, so the path from the key to the reducer is never run. If buildFetcher passed another bound to summarize.New, such as the summary max chars, every test would still pass. The builder subtest checks only inputChars and the allowlist. | specs/source-fetch/spec.md > Scenario: A long model answer — "**GIVEN** `ENGRAM_FETCH_MAX_ANSWER_CHARS` is `100`" | Add a subtest that builds the fetcher with fetcherFromConfig or buildFetcher, with MaxAnswerChars "100" and cfg.OpenAI.ChatBaseURL set to a scripted model that answers 300 runes of €. Call f.reducer.Reduce and assert exactly 100 runes of valid UTF-8. |  |  | false-test |
-| R-29 | verify | should-fix | in-change | The scenario 'A documentation page answers the question' names the built-in provider. Its test uses scriptedProvider, which returns the expected status, ETag, media class and hash itself. No test runs the field mapping of fetch.Builtin. TestFetchWiring calls the built-in provider but asserts only the request headers and the second precision. So if builtin.go dropped or swapped ETag, Media, Hash or Status, or dropped the Failure status copy that the 404 and too_large results depend on, every test would still pass. | specs/source-fetch/spec.md > Scenario: A documentation page answers the question — "**GIVEN** the built-in provider is on and the source host is allowlisted" | In TestFetchWiring, make the loopback server answer text/html with an ETag and a Last-Modified, and assert page.Status 200, the ETag, the Last-Modified, Media html and a non-empty Hash. Add a subtest where the server answers 404 and assert an http_error Failure with page.Status 404 and the final URL. |  |  | false-test |
-| R-30 | verify | should-fix | in-change | covered row 'Read verb row' has no verification run | review > not-run — "Read verb row" | run the covering test and record it in verification-runs.txt |  |  | unmet-requirement |
-| R-31 | verify | should-fix | in-change | covered row 'Delete row' has no verification run | review > not-run — "Delete row" | run the covering test and record it in verification-runs.txt |  |  | unmet-requirement |
 
 ## Repeats
 
@@ -47,10 +40,11 @@ None.
 | 4 | implementation | retry | 104a265b474ff70383f5935262049bce158b0df8 | bbb3af545dcfad70bb1817b42e2a6b4a0fa5b42111b0d258a91c9d4e1589291e | 28588a646a17 | changes-requested | 1 | 0 | 1 | 6 |  |
 | 5 | implementation | retry | 2b0461a8069a00408f9fa4e5c76de53a58badf47 | bbb3af545dcfad70bb1817b42e2a6b4a0fa5b42111b0d258a91c9d4e1589291e | 28588a646a17 | approve | 0 | 0 | 0 | 2 |  |
 | 6 | implementation | pass | 029d05d21efc28a5acb48b89eccd76cb1e3a2049 | 56090ec49d015429936d0423499fe2b5e32e9f6b3887c8c1d1fb987500e485a9 | 28588a646a17 | changes-requested | 7 | 0 | 0 | 0 |  |
+| 7 | implementation | retry | 78692893b648c9be0aaa24f62c28cda0c3298e64 | 56090ec49d015429936d0423499fe2b5e32e9f6b3887c8c1d1fb987500e485a9 | 28588a646a17 | approve | 0 | 0 | 0 | 0 |  |
 
 ## Judge
 
-judge: 6 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -66,11 +60,11 @@ judge: 6 questions, 0.000 USD
 | Each response is bounded in time and size | MET | internal/egress/egress.go:166 — "body, err := io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))"; internal/egress/egress.go:209 — "if ne, ok := errors.AsType[net.Error](err); (ok && ne.Timeout()) \|\| errors.Is(err, context.DeadlineExceeded) {"; internal/egress/egress_test.go:162 — "if classOf(err) != ClassTooLarge \|\| resp.Body != nil {"; internal/egress/egress_test.go:172 — "if err != nil \|\| len(resp.Body) != 1024 {" |  | 6 |
 | A request carries no credentials | MET | internal/server/fetch.go:146 — "client := egress.New(allow, timeout, int64(maxBytes), fetchUserAgent, opts)"; internal/egress/egress.go:151 — "req.Header.Set("User-Agent", c.userAgent)"; internal/server/fetch_wiring_test.go:68 — "if h.Get("User-Agent") != "engram-fetch" \|\| h.Get("Cookie") != "" \|\| h.Get("Authorization") != "" {" |  | 6 |
 | A failed request names one failure class | MET | internal/egress/egress.go:164 — "return Response{}, &Failure{Class: ClassHTTPError, Status: resp.StatusCode, FinalURL: resp.Request.URL.String()}"; internal/egress/egress.go:212 — "return &Failure{Class: ClassNetwork, cause: err}"; internal/egress/egress_test.go:230 — "if f, ok := errors.AsType[*Failure](err); !ok \|\| f.Class != ClassHTTPError \|\| f.Status != 404 {"; internal/egress/egress_test.go:238 — "if classOf(err) != ClassNetwork {" |  | 6 |
-| The main text and its hash | PARTIAL | internal/egress/content.go:62 — "c.Hash = hashOf([]byte(c.Text))"; internal/egress/content.go:84 — "return strings.Join(strings.Fields(b.String()), " ")"; internal/egress/content_test.go:40 — "if a.Media != MediaHTML \|\| a.Text == "" \|\| a.Hash != b.Hash {"; internal/egress/content_test.go:50 — "if c.Media != MediaPDF \|\| c.Text != "" \|\| c.Hash != hashOf(body) {" | The code produces both scenarios, and the white space scenario is proved by TestEgressContent and TestPropertyContentHash. The only test of 'A PDF answer' takes its expected hash from the production helper hashOf, so no test pins the SHA-256 that the requirement names (ver-1). | 6 |
+| The main text and its hash | MET | internal/egress/content.go:37 — "case mt == "application/pdf":"; internal/egress/content.go:62 — "c.Hash = hashOf([]byte(c.Text))"; internal/egress/content.go:84 — "return strings.Join(strings.Fields(b.String()), " ")"; internal/egress/content.go:88 — "sum := sha256.Sum256(b)"; internal/egress/content_test.go:48 — "if a.Media != MediaHTML \|\| a.Text == "" \|\| a.Hash != b.Hash {"; internal/egress/content_test.go:58 — "if c.Media != MediaPDF \|\| c.Text != "" \|\| c.Hash != sha256Hex(body) {"; internal/egress/content_test.go:73 — "c := Extract([]byte("line one\\nline two"), "text/plain", "https://go.dev/x.txt")"; internal/egress/content_test.go:85 — "if got.Hash != base.Hash {" |  | 7 |
 | The fetch is off until the operator turns it on | MET | internal/config/registry.go:146 — "{Key: "fetch.provider", Env: "ENGRAM_FETCH_PROVIDER"},"; internal/server/fetch.go:112 — "if cfg.Fetch.Provider == "" {"; internal/server/fetch.go:208 — "if !d.fetchEnabled(ctx, c) {"; internal/server/fetch_test.go:154 — "if err != nil \|\| res.Enabled \|\| res.Answer != "" \|\| res.Source != nil \|\| res.Receipt != "" {"; internal/server/fetch_test.go:166 — "if f, h := argHint(t, err); f != "url" \|\| h != HintRequired {"; internal/server/connectfetch_test.go:53 — "if err != nil \|\| resp.GetEnabled() \|\| resp.GetAnswer() != "" \|\| resp.GetSource() != nil {" |  | 6 |
 | A bad fetch configuration stops the server start | MET | internal/config/fetch.go:83 — "return []error{fmt.Errorf("ENGRAM_FETCH_PROVIDER %q: must be empty (off) or %q", c.Fetch.Provider, FetchProviderBuiltin)"; internal/config/fetch.go:87 — "errs = append(errs, errors.New("ENGRAM_FETCH_PROVIDER=builtin requires ENGRAM_SUMMARY_MODEL to be set"))"; internal/config/fetch.go:90 — "errs = append(errs, errors.New("ENGRAM_FETCH_PROVIDER=builtin requires ENGRAM_EGRESS_ALLOWED_HOSTS to be set"))"; internal/config/validate.go:455 — "errs = append(errs, c.validateFetch()...)"; internal/config/fetch_test.go:99 — "wantRefused(t, c, "ENGRAM_FETCH_PROVIDER", "firecrawl")"; internal/config/fetch_test.go:114 — "wantRefused(t, c, "ENGRAM_FETCH_MAX_ANSWER_CHARS")" |  | 6 |
 | A fetch call takes a URL and a question | MET | internal/egress/target.go:65 — "case len(raw) > MaxURLBytes:"; internal/server/fetch.go:194 — "if len(a.Question) > maxFetchQuestionBytes {"; internal/server/fetch_test.go:193 — "{"A URL over the bound", urlOfBytes(2049), "q", "url", HintTooLong},"; internal/server/fetch_test.go:202 — "if r.prov.calls.Load() != 0 {"; internal/server/fetch_test.go:208 — "if res := r.call(t, urlOfBytes(2048), "q"); !res.Enabled \|\| res.Failure != "" {" |  | 6 |
-| A fetch returns a reduced answer and the source facts | PARTIAL | internal/server/fetch.go:245 — "res.Source.ContentHash = page.Hash"; internal/summarize/reduce.go:72 — "if r := []rune(s); len(r) > c.maxChars {"; internal/server/fetch_test.go:246 — "if utf8.RuneCountInString(res.Answer) != 100 \|\| !utf8.ValidString(res.Answer) {"; internal/server/fetch_test.go:238 — "r := newFetchRig(t, htmlPage("text"), strings.Repeat("a", 300), 100, 60000)" | The code produces each THEN: runFetch copies the source facts and Reduce cuts the answer to runes. But the tests of 'A long model answer' and its multi-byte case pass the bound to summarize.New and never set ENGRAM_FETCH_MAX_ANSWER_CHARS, so the key-to-reducer wiring is untested (ver-1). The test of 'A documentation page answers the question' uses a scripted provider where the GIVEN names the built-in one, and no test runs the field mapping of fetch.Builtin (ver-2). | 6 |
+| A fetch returns a reduced answer and the source facts | MET | internal/server/fetch.go:228 — "res := fetchSourceResult{Enabled: true, Source: &fetchedSource{"; internal/server/fetch.go:261 — "res.Answer, res.Origin, res.Notice = answer, fetchOriginExternal, fetchNotice"; internal/server/fetch.go:130 — "answerChars, err := config.ParseIntRange(cfg.Fetch.MaxAnswerChars, config.FetchMaxAnswerCharsMin, config.FetchMaxAnswerC"; internal/summarize/reduce.go:72 — "if r := []rune(s); len(r) > c.maxChars {"; internal/fetch/builtin.go:42 — "return Page{"; internal/server/fetch_test.go:224 — "if !res.Enabled \|\| res.Answer != "Client.Timeout bounds it." \|\| res.Failure != "" \|\| s.Status != 200 \|\|"; internal/server/fetch_test.go:246 — "if utf8.RuneCountInString(res.Answer) != 100 \|\| !utf8.ValidString(res.Answer) {"; internal/server/fetch_wiring_test.go:109 — "if page.URL != base+"/doc" \|\| page.FinalURL != base+"/doc" \|\| page.Status != 200 \|\| page.ETag != `"v1"` \|\|"; internal/server/fetch_wiring_test.go:142 — "if n := utf8.RuneCountInString(answer); n != 100 \|\| !utf8.ValidString(answer) {" |  | 7 |
 | The reduction treats the page as data | MET | internal/summarize/reduce.go:59 — "for i := 0; strings.Contains(text, token); i++ {"; internal/summarize/reduce.go:22 — "Answer the question from the fenced page text only. If the text holds no answer, say so in one sentence."; internal/server/fetch.go:251 — "if utf8.RuneCountInString(text) > d.fetch.inputChars {"; internal/summarize/reduce_test.go:71 — "if open != closing \|\| text != page \|\| strings.Contains(page, open) {"; internal/server/fetch_test.go:271 — "if !res.Truncated \|\| !strings.Contains(r.model.last(), ">\\n"+page[:1000]+"\\n</") {" |  | 6 |
 | The answer is marked as external content | MET | internal/server/fetch.go:261 — "res.Answer, res.Origin, res.Notice = answer, fetchOriginExternal, fetchNotice"; internal/server/connectapi.go:504 — "Enabled: r.Enabled, Answer: r.Answer, Origin: r.Origin, Notice: r.Notice,"; internal/server/fetch_test.go:233 — "if out["origin"] != "external" \|\| out["notice"] != fetchNotice \|\| out["answer"] != "the answer" {"; internal/server/connectfetch_test.go:60 — "if err != nil \|\| resp.GetOrigin() != "external" \|\| resp.GetNotice() != fetchNotice \|\| resp.GetAnswer() != "Client.Timeou" |  | 6 |
 | A failed fetch names its failure and gives no answer | MET | internal/server/fetch.go:236 — "res.Failure = string(class)"; internal/server/fetch.go:248 — "res.Failure = fetchNoText"; internal/server/fetch.go:258 — "res.Failure = fetchReduceFailed"; internal/server/fetch_test.go:345 — "if res.Failure != "http_error" \|\| res.Source.Status != 404 \|\| res.Answer != "" \|\| r.model.calls() != 0 {"; internal/server/fetch_test.go:370 — "if res.Failure != "reduce_failed" \|\| res.Answer != "" \|\| res.Origin != "" \|\| res.Source.ContentHash != "4f2c" \|\| res.Rec"; internal/egress/egress_test.go:258 — "if f, ok := errors.AsType[*Failure](err); !ok \|\| f.Class != ClassBlockedAddress \|\| f.Status != 0 {" |  | 6 |
@@ -88,8 +82,8 @@ judge: 6 questions, 0.000 USD
 | No question | cmd/engram/client_fetch_test.go: TestClientFetch/No question | covered | pass | 6 |
 | A host that is not on the allowlist | cmd/engram/client_fetch_test.go: TestClientFetch/A host that is not on the allowlist | covered | pass | 6 |
 | JSON output | cmd/engram/client_fetch_test.go: TestClientFetch/JSON output | covered | pass | 6 |
-| Read verb row | cmd/engram/golden_test.go: TestCatalogGolden (testdata/catalog.golden related entry), with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses | covered | not-run | 6 |
-| Delete row | cmd/engram/golden_test.go: TestCatalogGolden (testdata/catalog.golden delete entry with the apply flag), with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses | covered | not-run | 6 |
+| Read verb row | cmd/engram/golden_test.go: TestCatalogGolden (testdata/catalog.golden related entry), with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses | covered | pass | 6 |
+| Delete row | cmd/engram/golden_test.go: TestCatalogGolden (testdata/catalog.golden delete entry with the apply flag), with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses | covered | pass | 6 |
 | Fetch row | cmd/engram/catalog_test.go: TestCatalogFetchRow/Fetch row | covered | pass | 6 |
 | An allowlisted https URL is requested | internal/egress/target_test.go: TestEgressTarget/An allowlisted https URL is requested; internal/egress/egress_test.go: TestEgressBounds/A body at the bound | covered | pass | 6 |
 | A host that is not on the allowlist | internal/egress/target_test.go: TestEgressTarget/A host that is not on the allowlist; internal/server/fetch_test.go: TestFetchSourceArgs/a host that is not on the allowlist | covered | pass | 6 |
@@ -114,8 +108,8 @@ judge: 6 questions, 0.000 USD
 | The headers of a request | internal/server/fetch_wiring_test.go: TestFetchWiring/The headers of a request; internal/egress/egress_test.go: TestEgressHeaders/The headers of a request | covered | pass | 6 |
 | A 404 answer | internal/egress/egress_test.go: TestEgressFailureClass/A 404 answer | covered | pass | 6 |
 | A refused connection | internal/egress/egress_test.go: TestEgressFailureClass/A refused connection | covered | pass | 6 |
-| The hash ignores white space layout | internal/egress/content_test.go: TestEgressContent/The hash ignores white space layout; TestPropertyContentHash | covered | pass | 6 |
-| A PDF answer | internal/egress/content_test.go: TestEgressContent/A PDF answer | partial | pass | 6 |
+| The hash ignores white space layout | internal/egress/content_test.go: TestEgressContent/The hash ignores white space layout; TestPropertyContentHash | covered | pass | 7 |
+| A PDF answer | internal/egress/content_test.go: TestEgressContent/A PDF answer | covered | pass | 7 |
 | A fetch call on a server with the default configuration | internal/server/fetch_test.go: TestFetchDisabled/A fetch call on a server with the default configuration | covered | pass | 6 |
 | The Connect lane on a server with the default configuration | internal/server/connectfetch_test.go: TestFetchSourceConnect/The Connect lane on a server with the default configuration | covered | pass | 6 |
 | A host that the empty default allowlist does not hold | internal/server/fetch_test.go: TestFetchDisabled/A host that the empty default allowlist does not hold | covered | pass | 6 |
@@ -129,9 +123,9 @@ judge: 6 questions, 0.000 USD
 | A question over the bound | internal/server/fetch_test.go: TestFetchSourceArgs/A question over the bound | covered | pass | 6 |
 | An empty URL | internal/server/fetch_test.go: TestFetchSourceArgs/An empty URL | covered | pass | 6 |
 | A URL over the bound | internal/server/fetch_test.go: TestFetchSourceArgs/A URL over the bound | covered | pass | 6 |
-| A documentation page answers the question | internal/server/fetch_test.go: TestFetchSource/A documentation page answers the question | partial | pass | 6 |
-| A long model answer | internal/server/fetch_test.go: TestFetchSource/A long model answer | partial | pass | 6 |
-| A long model answer of multi-byte characters | internal/server/fetch_test.go: TestFetchSource/A long model answer of multi-byte characters | partial | pass | 6 |
+| A documentation page answers the question | internal/server/fetch_test.go: TestFetchSource/A documentation page answers the question; internal/server/fetch_wiring_test.go: TestFetchWiring/The facts of a documentation page | covered | pass | 7 |
+| A long model answer | internal/server/fetch_test.go: TestFetchSource/A long model answer; internal/server/fetch_wiring_test.go: TestFetchWiring/ENGRAM_FETCH_MAX_ANSWER_CHARS bounds the answer | covered | pass | 7 |
+| A long model answer of multi-byte characters | internal/server/fetch_test.go: TestFetchSource/A long model answer of multi-byte characters; internal/server/fetch_wiring_test.go: TestFetchWiring/ENGRAM_FETCH_MAX_ANSWER_CHARS bounds the answer | covered | pass | 7 |
 | A page that holds a fence close and an instruction | internal/summarize/reduce_test.go: TestReduceFence/A page that holds a fence close and an instruction | covered | pass | 6 |
 | A page over the input bound | internal/server/fetch_test.go: TestFetchSource/A page over the input bound | covered | pass | 6 |
 | The external mark on the MCP lane | internal/server/fetch_test.go: TestFetchSource/The external mark on the MCP lane | covered | pass | 6 |
@@ -151,108 +145,115 @@ judge: 6 questions, 0.000 USD
 
 ### Not run
 
-- Read verb row: no verification run names with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses
-- Delete row: no verification run names with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses
+None.
 
 ## Verification runs
 
-- exit 0: `go mod tidy && go build ./...`
-- exit 0: `go test -v ./internal/config -run 'TestEgressSettings|TestFetchSettings'`
-- exit 0: `task chart:validate && helm template charts/engram --set memory.fetch.provider=builtin --set 'memory.egress.allowedHosts={pkg.go.dev,go.dev}' | rg 'ENGRAM_FETCH_PROVIDER|ENGRAM_EGRESS_ALLOWED_HOSTS' -A1`
-- exit 0: `task lint:markdown`
-- exit 0: `go test -v ./internal/egress -run TestEgressTarget`
-- exit 0: `go test ./internal/egress -run '^$' -fuzz FuzzEgressTarget -fuzztime 60s`
-- exit 0: `go test -v ./internal/egress -run 'TestEgressRedirects|TestEgressBounds|TestEgressHeaders|TestEgressFailureClass'`
-- exit 0: `go test -v ./internal/egress -run TestEgressBlockedAddress`
-- exit 0: `go test -v ./internal/egress -run 'TestEgressContent|TestPropertyContentHash'`
-- exit 0: `go build ./... && go vet ./internal/fetch`
-- exit 0: `go test -v ./internal/summarize -run 'TestReduceFence|TestPropertyReduceFence'`
-- exit 0: `go test -v ./internal/server -run 'TestFetchReceipt|TestPropertyReceiptTamper|Consent'`
-- exit 0: `go build ./... && go test ./internal/surfaces ./internal/server -run 'TestToolAnnotations|OpenWorld'`
-- exit 0: `go test -v ./internal/server -run 'TestFetchDisabled|TestFetchSourceArgs|TestFetchSource$|TestFetchSourceFailures|TestFetchAudit'`
-- exit 0: `go test ./internal/server -run '^$' -fuzz FuzzFetchSourceArgs -fuzztime 60s`
-- exit 0: `go test -v ./internal/server -run TestPropertyFetchWritesNothing`
-- exit 0: `task lint:markdown && go test ./internal/server -run TestErrorsDocHintCodesMatchArgErrorConstants`
-- exit 0: `task proto:lint && task proto:gen && go build ./... && git diff --exit-code gen ui/src/lib/gen`
-- exit 0: `go test -v ./internal/server -run TestFetchSourceConnect`
-- exit 0: `task ui:build && test -z "$(git status --porcelain ui/ | rg -v 'ui/src/lib/gen/')"`
-- exit 0: `go test -v ./cmd/engram -run TestClientFetch`
-- exit 0: `task surfaces:gen && go test -v ./cmd/engram -run TestCatalogFetchRow && git diff --exit-code cmd/engram/testdata`
-- exit 0: `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`
-- exit 0: `gh issue view 1106 -R seanb4t/engram --comments`
 - exit 0: `gh issue list -R seanb4t/engram --search 'fetch in:title' --state open`
 - exit 0: `gh issue view 1094 -R seanb4t/engram --comments`
-- exit 0: `task && task chart:validate && task ui:build`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^A_fetch_with_an_answer$' # TestClientFetch/A fetch with an answer`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^A_server_with_the_fetch_off$' # TestClientFetch/A server with the fetch off`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^No_question$' # TestClientFetch/No question`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^A_host_that_is_not_on_the_allowlist$' # TestClientFetch/A host that is not on the allowlist`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^JSON_output$' # TestClientFetch/JSON output`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogGolden$' # TestCatalogGolden`
+- exit 0: `gh issue view 1106 -R seanb4t/engram --comments`
+- exit 0: `go build ./... && go test ./internal/surfaces ./internal/server -run 'TestToolAnnotations|OpenWorld'`
+- exit 0: `go build ./... && go vet ./internal/fetch`
+- exit 0: `go mod tidy && go build ./...`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogBlastRadiusMatchesToolClasses$' # cmd/engram: TestCatalogBlastRadiusMatchesToolClasses`
 - exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogFetchRow$/^Fetch_row$' # TestCatalogFetchRow/Fetch row`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^An_allowlisted_https_URL_is_requested$' # TestEgressTarget/An allowlisted https URL is requested`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_host_that_is_not_on_the_allowlist$' # TestEgressTarget/A host that is not on the allowlist`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^a_host_that_is_not_on_the_allowlist$' # TestFetchSourceArgs/a host that is not on the allowlist`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_plain_http_URL$' # TestEgressTarget/A plain http URL`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^plain_http$' # TestFetchSourceArgs/plain http`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_URL_with_user_information$' # TestEgressTarget/A URL with user information`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_port_other_than_443$' # TestEgressTarget/A port other than 443`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_URL_that_does_not_parse$' # TestEgressTarget/A URL that does not parse`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^Case_and_a_trailing_dot$' # TestEgressTarget/Case and a trailing dot`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_subdomain_is_a_different_host$' # TestEgressTarget/A subdomain is a different host`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogGolden$' # cmd/engram: TestCatalogGolden`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogGolden$' # TestCatalogGolden`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^A_fetch_with_an_answer$' # TestClientFetch/A fetch with an answer`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^A_host_that_is_not_on_the_allowlist$' # TestClientFetch/A host that is not on the allowlist`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^A_server_with_the_fetch_off$' # TestClientFetch/A server with the fetch off`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^JSON_output$' # TestClientFetch/JSON output`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestClientFetch$/^No_question$' # TestClientFetch/No question`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestFetchTimeout$' # cmd/engram/client_fetch_test.go: TestFetchTimeout`
 - exit 0: `go test -count=1 -v ./internal/config -run '^TestEgressSettings$/^A_wildcard_entry$' # TestEgressSettings/A wildcard entry`
 - exit 0: `go test -count=1 -v ./internal/config -run '^TestEgressSettings$/^An_entry_that_is_not_canonical$' # TestEgressSettings/An entry that is not canonical`
 - exit 0: `go test -count=1 -v ./internal/config -run '^TestEgressSettings$/^An_IP_literal_entry$' # TestEgressSettings/An IP literal entry`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^A_redirect_to_an_allowlisted_host$' # TestEgressRedirects/A redirect to an allowlisted host`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^A_redirect_to_a_host_that_is_not_on_the_allowlist$' # TestEgressRedirects/A redirect to a host that is not on the allowlist`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^A_redirect_to_plain_http$' # TestEgressRedirects/A redirect to plain http`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^Four_redirect_hops$' # TestEgressRedirects/Four redirect hops`
+- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^A_bound_out_of_its_range$' # TestFetchSettings/A bound out of its range`
+- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^An_unknown_provider$' # TestFetchSettings/An unknown provider`
+- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^The_built\-in_provider_with_no_allowlist$' # TestFetchSettings/The built-in provider with no allowlist`
+- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^The_built\-in_provider_with_no_summary_model$' # TestFetchSettings/The built-in provider with no summary model`
 - exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBlockedAddress$/^An_allowlisted_host_resolves_to_loopback$' # TestEgressBlockedAddress/An allowlisted host resolves to loopback`
 - exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBlockedAddress$/^An_allowlisted_host_resolves_to_the_cloud_metadata_address$' # TestEgressBlockedAddress/An allowlisted host resolves to the cloud metadata address`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$/^A_slow_answer$' # TestEgressBounds/A slow answer`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$/^A_body_over_the_bound$' # TestEgressBounds/A body over the bound`
 - exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$/^A_body_at_the_bound$' # TestEgressBounds/A body at the bound`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressHeaders$/^The_headers_of_a_request$' # TestEgressHeaders/The headers of a request`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$/^A_body_over_the_bound$' # TestEgressBounds/A body over the bound`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressBounds$/^A_slow_answer$' # TestEgressBounds/A slow answer`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressContent$/^A_PDF_answer$' # TestEgressContent/A PDF answer`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressContent$/^The_hash_ignores_white_space_layout$' # TestEgressContent/The hash ignores white space layout`
 - exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressFailureClass$/^A_404_answer$' # TestEgressFailureClass/A 404 answer`
 - exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressFailureClass$/^A_refused_connection$' # TestEgressFailureClass/A refused connection`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressContent$/^The_hash_ignores_white_space_layout$' # TestEgressContent/The hash ignores white space layout`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressContent$/^A_PDF_answer$' # TestEgressContent/A PDF answer`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressHeaders$/^The_headers_of_a_request$' # TestEgressHeaders/The headers of a request`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^A_redirect_to_a_host_that_is_not_on_the_allowlist$' # TestEgressRedirects/A redirect to a host that is not on the allowlist`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^A_redirect_to_an_allowlisted_host$' # TestEgressRedirects/A redirect to an allowlisted host`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^A_redirect_to_plain_http$' # TestEgressRedirects/A redirect to plain http`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressRedirects$/^Four_redirect_hops$' # TestEgressRedirects/Four redirect hops`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_host_that_is_not_on_the_allowlist$' # TestEgressTarget/A host that is not on the allowlist`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_plain_http_URL$' # TestEgressTarget/A plain http URL`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_port_other_than_443$' # TestEgressTarget/A port other than 443`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_subdomain_is_a_different_host$' # TestEgressTarget/A subdomain is a different host`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_URL_that_does_not_parse$' # TestEgressTarget/A URL that does not parse`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^A_URL_with_user_information$' # TestEgressTarget/A URL with user information`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^An_allowlisted_https_URL_is_requested$' # TestEgressTarget/An allowlisted https URL is requested`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressTarget$/^Case_and_a_trailing_dot$' # TestEgressTarget/Case and a trailing dot`
+- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressValidators$' # internal/egress/egress_test.go: TestEgressValidators`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchAudit$/^The_audit_line_of_a_successful_fetch$' # TestFetchAudit/The audit line of a successful fetch`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchDisabled$/^A_fetch_call_on_a_server_with_the_default_configuration$' # TestFetchDisabled/A fetch call on a server with the default configuration`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceConnect$/^The_Connect_lane_on_a_server_with_the_default_configuration$' # TestFetchSourceConnect/The Connect lane on a server with the default configuration`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchDisabled$/^A_host_that_the_empty_default_allowlist_does_not_hold$' # TestFetchDisabled/A host that the empty default allowlist does not hold`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchDisabled$/^A_rejected_input_on_a_server_with_the_default_configuration$' # TestFetchDisabled/A rejected input on a server with the default configuration`
-- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^An_unknown_provider$' # TestFetchSettings/An unknown provider`
-- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^The_built\-in_provider_with_no_summary_model$' # TestFetchSettings/The built-in provider with no summary model`
-- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^The_built\-in_provider_with_no_allowlist$' # TestFetchSettings/The built-in provider with no allowlist`
-- exit 0: `go test -count=1 -v ./internal/config -run '^TestFetchSettings$/^A_bound_out_of_its_range$' # TestFetchSettings/A bound out of its range`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^No_question$' # TestFetchSourceArgs/No question`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^A_blank_question$' # TestFetchSourceArgs/A blank question`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^A_question_over_the_bound$' # TestFetchSourceArgs/A question over the bound`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^An_empty_URL$' # TestFetchSourceArgs/An empty URL`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^A_URL_over_the_bound$' # TestFetchSourceArgs/A URL over the bound`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchReceipt$/^A_receipt_that_a_client_changed$' # TestFetchReceipt/A receipt that a client changed`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^A_documentation_page_answers_the_question$' # TestFetchSource/A documentation page answers the question`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^A_long_model_answer$' # TestFetchSource/A long model answer`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^A_long_model_answer_of_multi\-byte_characters$' # TestFetchSource/A long model answer of multi-byte characters`
-- exit 0: `go test -count=1 -v ./internal/summarize -run '^TestReduceFence$/^A_page_that_holds_a_fence_close_and_an_instruction$' # TestReduceFence/A page that holds a fence close and an instruction`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^A_long_model_answer$' # TestFetchSource/A long model answer`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^A_page_over_the_input_bound$' # TestFetchSource/A page over the input bound`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^A_receipt_for_a_successful_fetch$' # TestFetchSource/A receipt for a successful fetch`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^The_external_mark_on_the_MCP_lane$' # TestFetchSource/The external mark on the MCP lane`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^A_blank_question$' # TestFetchSourceArgs/A blank question`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^a_host_that_is_not_on_the_allowlist$' # TestFetchSourceArgs/a host that is not on the allowlist`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^A_question_over_the_bound$' # TestFetchSourceArgs/A question over the bound`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^a_URL_of_exactly_2048_bytes$' # TestFetchSourceArgs/a URL of exactly 2048 bytes`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^A_URL_over_the_bound$' # TestFetchSourceArgs/A URL over the bound`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^An_empty_URL$' # TestFetchSourceArgs/An empty URL`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^No_question$' # TestFetchSourceArgs/No question`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^plain_http$' # TestFetchSourceArgs/plain http`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceConnect$/^A_cookie_caller_with_no_CSRF_token$' # TestFetchSourceConnect/A cookie caller with no CSRF token`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceConnect$/^The_Connect_lane_on_a_server_with_the_default_configuration$' # TestFetchSourceConnect/The Connect lane on a server with the default configuration`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceConnect$/^The_external_mark_on_the_Connect_lane$' # TestFetchSourceConnect/The external mark on the Connect lane`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_blocked_address$' # TestFetchSourceFailures/A blocked address`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_body_over_the_bound$' # TestFetchSourceFailures/A body over the bound`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_failure_with_no_answer_from_the_source$' # TestFetchSourceFailures/A failure with no answer from the source`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_page_that_answers_404$' # TestFetchSourceFailures/A page that answers 404`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_PDF_answer$' # TestFetchSourceFailures/A PDF answer`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^The_summary_model_is_down$' # TestFetchSourceFailures/The summary model is down`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_blocked_address$' # TestFetchSourceFailures/A blocked address`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSource$/^A_receipt_for_a_successful_fetch$' # TestFetchSource/A receipt for a successful fetch`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchReceipt$/^A_receipt_that_a_client_changed$' # TestFetchReceipt/A receipt that a client changed`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_failure_with_no_answer_from_the_source$' # TestFetchSourceFailures/A failure with no answer from the source`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_body_over_the_bound$' # TestFetchSourceFailures/A body over the bound`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^A_receipt_for_a_404_answer$' # TestFetchSourceFailures/A receipt for a 404 answer`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestPropertyFetchWritesNothing$' # TestPropertyFetchWritesNothing`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchAudit$/^The_audit_line_of_a_successful_fetch$' # TestFetchAudit/The audit line of a successful fetch`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceConnect$/^A_cookie_caller_with_no_CSRF_token$' # TestFetchSourceConnect/A cookie caller with no CSRF token`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceFailures$/^The_summary_model_is_down$' # TestFetchSourceFailures/The summary model is down`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$' # internal/server/fetch_wiring_test.go: TestFetchWiring`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$/^The_headers_of_a_request$' # internal/server/fetch_wiring_test.go: TestFetchWiring/The headers of a request`
-- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchSourceArgs$/^a_URL_of_exactly_2048_bytes$' # TestFetchSourceArgs/a URL of exactly 2048 bytes`
-- exit 0: `go test -count=1 -v ./internal/egress -run '^TestEgressValidators$' # internal/egress/egress_test.go: TestEgressValidators`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestFetchTimeout$' # cmd/engram/client_fetch_test.go: TestFetchTimeout`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestPropertyFetchWritesNothing$' # TestPropertyFetchWritesNothing`
+- exit 0: `go test -count=1 -v ./internal/summarize -run '^TestReduceFence$/^A_page_that_holds_a_fence_close_and_an_instruction$' # TestReduceFence/A page that holds a fence close and an instruction`
+- exit 0: `go test -v ./cmd/engram -run TestClientFetch`
+- exit 0: `go test -v ./internal/config -run 'TestEgressSettings|TestFetchSettings'`
+- exit 0: `go test -v ./internal/egress -run 'TestEgressContent|TestPropertyContentHash'`
+- exit 0: `go test -v ./internal/egress -run 'TestEgressRedirects|TestEgressBounds|TestEgressHeaders|TestEgressFailureClass'`
+- exit 0: `go test -v ./internal/egress -run TestEgressBlockedAddress`
+- exit 0: `go test -v ./internal/egress -run TestEgressTarget`
+- exit 0: `go test -v ./internal/server -run 'TestFetchDisabled|TestFetchSourceArgs|TestFetchSource$|TestFetchSourceFailures|TestFetchAudit'`
+- exit 0: `go test -v ./internal/server -run 'TestFetchReceipt|TestPropertyReceiptTamper|Consent'`
+- exit 0: `go test -v ./internal/server -run TestFetchSourceConnect`
+- exit 0: `go test -v ./internal/server -run TestPropertyFetchWritesNothing`
+- exit 0: `go test -v ./internal/summarize -run 'TestReduceFence|TestPropertyReduceFence'`
+- exit 0: `go test ./internal/egress -run '^$' -fuzz FuzzEgressTarget -fuzztime 60s`
+- exit 0: `go test ./internal/server -run '^$' -fuzz FuzzFetchSourceArgs -fuzztime 60s`
+- exit 0: `task && task chart:validate && task ui:build`
+- exit 0: `task chart:validate && helm template charts/engram --set memory.fetch.provider=builtin --set 'memory.egress.allowedHosts={pkg.go.dev,go.dev}' | rg 'ENGRAM_FETCH_PROVIDER|ENGRAM_EGRESS_ALLOWED_HOSTS' -A1`
+- exit 0: `task lint:markdown`
+- exit 0: `task lint:markdown && go test ./internal/server -run TestErrorsDocHintCodesMatchArgErrorConstants`
+- exit 0: `task proto:lint && task proto:gen && go build ./... && git diff --exit-code gen ui/src/lib/gen`
+- exit 0: `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`
+- exit 0: `task surfaces:gen && go test -v ./cmd/engram -run TestCatalogFetchRow && git diff --exit-code cmd/engram/testdata`
+- exit 0: `task ui:build && test -z "$(git status --porcelain ui/ | rg -v 'ui/src/lib/gen/')"`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$/^The_facts_of_a_documentation_page$' # TestFetchWiring/The facts of a documentation page`
+- exit 0: `go test -count=1 -v ./internal/server -run '^TestFetchWiring$/^ENGRAM_FETCH_MAX_ANSWER_CHARS_bounds_the_answer$' # TestFetchWiring/ENGRAM_FETCH_MAX_ANSWER_CHARS bounds the answer`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogGolden$' # cmd/engram/golden_test.go: TestCatalogGolden`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogBlastRadiusMatchesToolClasses$' # cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCatalogBlastRadiusMatchesToolClasses$' # covered_by item: with cmd/engram/catalog_test.go: TestCatalogBlastRadiusMatchesToolClasses`
 
 ## Dropped
 
@@ -260,13 +261,11 @@ None.
 
 ## Lens notes
 
-- verify: The catalog entry of fetch lists the timeout flag with default 30s (cmd/engram/testdata/catalog.golden line 167), while fetchTimeout in cmd/engram/client_fetch.go makes the effective default 90s when neither --timeout nor ENGRAM_TIMEOUT is set. No scenario of this batch names the flag default, so this is a remark only.
-- verify: The stderr clauses of 'No question' and 'A host that is not on the allowlist' are asserted on the returned error, which Execute in cmd/engram/root.go prints to stderr as 'Error: <err>'; this is the established pattern of assertEnvelopePassthrough in cmd/engram/client_reads_test.go.
-- verify: Task 2.4 asks for a resolver stub that maps an allowlisted host to 127.0.0.1 and 169.254.169.254. TestEgressBlockedAddress uses IP-literal hosts through TestAllowlist instead. The refusal still comes from the safeurl dial Control hook (Shape and the allowlist accept the literal), so the scenarios hold. Only the DNS path is not exercised.
-- verify: egress.Client sets a zero http.Transport with no Proxy, so a proxy environment variable cannot route a request around the dial-time address guard.
-- verify: D16 says TestFetchDisabled runs with a counting provider and model. It runs with the nil fetcher that the default configuration builds, so any use of a provider or the model would panic and fail the test. No consequence while the switch is the provider key alone, but the test will not catch a #1108 flag that turns the switch off while d.fetch is set.
-- verify: The reduce_failed path logs a separate slog.Warn line with the reducer error. That error can hold up to maxErrorBodyBytes of the gateway's error body. No scenario covers a gateway whose error body echoes the request, and I7 binds only the audit line.
-- verify: TestPropertyFetchWritesNothing draws one call per rapid run with a fresh deps, not a sequence on one deps. The handler keeps no state between calls, so this is no gap at head.
+- verify: R-27 and R-32 are closed at head: the PDF subtest now compares against sha256Hex, a test-local crypto/sha256 plus hex helper that does not call the production hashOf, and the subtest 'a text answer is its own main text' compares against a literal lower-case hex digest. A hashOf that used another digest or returned a constant now fails both.
+- verify: R-28, R-29, R-30, R-31 and R-33 belong to requirements of other batches and were not read here.
+- verify: R-28 is closed at head: TestFetchWiring/ENGRAM_FETCH_MAX_ANSWER_CHARS bounds the answer builds the fetcher with buildFetcher from MaxAnswerChars "100" and asserts that the reducer cuts 300 runes of a multi-byte answer to 100 valid UTF-8 runes. A bound taken from another key (an empty summary key parses to 0) would fail it.
+- verify: R-29 is closed at head: TestFetchWiring/The facts of a documentation page runs fetch.Builtin through the real egress client and asserts URL, final URL, status 200, ETag, Last-Modified, media class, text and a SHA-256 computed in the test. TestFetchWiring/A 404 answer asserts the Failure status and final URL copy. The subtest serves text/plain, so the html class rests on the pass-through Media: c.Media of builtin.go and on the egress content tests of another batch.
+- verify: R-33 is closed at head by the two fixes above; the requirement is graded MET. Verification run 76 ran the whole of TestFetchWiring with exit 0.
 
 ## Ledger
 
@@ -298,13 +297,13 @@ None.
 | R-24 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A request carries no credentials"] | resolved | resolved in round 4 from fixed b6f2f34319537f366ef581657a766981aefaa701 | 3 |  |  | the requirement 'A request carries no credentials' is PARTIAL: Cookie and Authorization absence hold and are tested. The fetch tool's User-Agent engram-fetch is set by fetcherFromConfig, but TestEgressHeaders supplies that value itself and never runs the fetch tool's wiring, so the scenario's User-Agent clause is untested (ver-1). |
 | R-25 | 3 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fetch call takes a URL and a question"] | resolved | resolved in round 5 from fixed 9ea6e93e24e9dc04f47f0b1696f93ab48092a6f5 | 4 |  |  | the requirement 'A fetch call takes a URL and a question' is PARTIAL: The code applies each bound. But the only test of 'A URL over the bound' sends 2067 bytes, not the 2049 bytes the scenario names, so it does not pin the 2048-byte limit (ver-1). The other four scenarios are covered. |
 | R-26 | 4 | 5 | should-fix | in-change | false-test | ["path","internal/server/fetch_test.go",193] | resolved | resolved in round 5 from fixed 9ea6e93e24e9dc04f47f0b1696f93ab48092a6f5 | 4 |  | repeat? R-22 0.74 | The scenario 'A URL over the bound' names a URL of 2049 bytes. The test builds its input as egress.MaxURLBytes + 1, which is the same constant that Shape compares against. It sends 2049 bytes only while that constant is 2048. The 2048-byte accept subtest and the FuzzFetchSourceArgs oracle use the same constant, and no test holds the literal 2048 or 2049. If MaxURLBytes changes, for example to 4096, every test still passes. The requirement's 'at most 2048 bytes' would then break, and the MCP lane would drift from the Connect bound of max_bytes = 2048 in the proto. |
-| R-27 | 6 | 6 | blocker | in-change | false-test | ["path","internal/egress/content_test.go",50] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  | severity? should-fix 0.68 | The only test of the scenario 'A PDF answer' computes its expected hash with hashOf, the same helper that Extract uses. No test at head pins the hash as SHA-256 lower-case hex, the algorithm that the requirement and D5 name so that a receipt hash and a #1094 revalidation hash compare. A hashOf that used another digest, or returned a constant, passes every egress and server test. |
-| R-28 | 6 | 6 | should-fix | in-change | false-test | ["artifact",["specs/source-fetch/spec.md","Scenario: A long model answer"],"**GIVEN** `ENGRAM_FETCH_MAX_ANSWER_CHARS` is `100`"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | The scenarios 'A long model answer' and 'A long model answer of multi-byte characters' start from ENGRAM_FETCH_MAX_ANSWER_CHARS=100, but their tests pass 100 straight to summarize.New in the rig. No test sets the key and checks the cut, so the path from the key to the reducer is never run. If buildFetcher passed another bound to summarize.New, such as the summary max chars, every test would still pass. The builder subtest checks only inputChars and the allowlist. |
-| R-29 | 6 | 6 | should-fix | in-change | false-test | ["artifact",["specs/source-fetch/spec.md","Scenario: A documentation page answers the question"],"**GIVEN** the built-in provider is on and the source host is allowlisted"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | The scenario 'A documentation page answers the question' names the built-in provider. Its test uses scriptedProvider, which returns the expected status, ETag, media class and hash itself. No test runs the field mapping of fetch.Builtin. TestFetchWiring calls the built-in provider but asserts only the request headers and the second precision. So if builtin.go dropped or swapped ETag, Media, Hash or Status, or dropped the Failure status copy that the 404 and too_large results depend on, every test would still pass. |
-| R-30 | 6 | 6 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"Read verb row"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | covered row 'Read verb row' has no verification run |
-| R-31 | 6 | 6 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"Delete row"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | covered row 'Delete row' has no verification run |
-| R-32 | 6 | 6 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The main text and its hash"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | the requirement 'The main text and its hash' is PARTIAL: The code produces both scenarios, and the white space scenario is proved by TestEgressContent and TestPropertyContentHash. The only test of 'A PDF answer' takes its expected hash from the production helper hashOf, so no test pins the SHA-256 that the requirement names (ver-1). |
-| R-33 | 6 | 6 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fetch returns a reduced answer and the source facts"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | the requirement 'A fetch returns a reduced answer and the source facts' is PARTIAL: The code produces each THEN: runFetch copies the source facts and Reduce cuts the answer to runes. But the tests of 'A long model answer' and its multi-byte case pass the bound to summarize.New and never set ENGRAM_FETCH_MAX_ANSWER_CHARS, so the key-to-reducer wiring is untested (ver-1). The test of 'A documentation page answers the question' uses a scripted provider where the GIVEN names the built-in one, and no test runs the field mapping of fetch.Builtin (ver-2). |
+| R-27 | 6 | 7 | blocker | in-change | false-test | ["path","internal/egress/content_test.go",50] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  | severity? should-fix 0.68 | The only test of the scenario 'A PDF answer' computes its expected hash with hashOf, the same helper that Extract uses. No test at head pins the hash as SHA-256 lower-case hex, the algorithm that the requirement and D5 name so that a receipt hash and a #1094 revalidation hash compare. A hashOf that used another digest, or returned a constant, passes every egress and server test. |
+| R-28 | 6 | 7 | should-fix | in-change | false-test | ["artifact",["specs/source-fetch/spec.md","Scenario: A long model answer"],"**GIVEN** `ENGRAM_FETCH_MAX_ANSWER_CHARS` is `100`"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | The scenarios 'A long model answer' and 'A long model answer of multi-byte characters' start from ENGRAM_FETCH_MAX_ANSWER_CHARS=100, but their tests pass 100 straight to summarize.New in the rig. No test sets the key and checks the cut, so the path from the key to the reducer is never run. If buildFetcher passed another bound to summarize.New, such as the summary max chars, every test would still pass. The builder subtest checks only inputChars and the allowlist. |
+| R-29 | 6 | 7 | should-fix | in-change | false-test | ["artifact",["specs/source-fetch/spec.md","Scenario: A documentation page answers the question"],"**GIVEN** the built-in provider is on and the source host is allowlisted"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | The scenario 'A documentation page answers the question' names the built-in provider. Its test uses scriptedProvider, which returns the expected status, ETag, media class and hash itself. No test runs the field mapping of fetch.Builtin. TestFetchWiring calls the built-in provider but asserts only the request headers and the second precision. So if builtin.go dropped or swapped ETag, Media, Hash or Status, or dropped the Failure status copy that the 404 and too_large results depend on, every test would still pass. |
+| R-30 | 6 | 7 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"Read verb row"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | covered row 'Read verb row' has no verification run |
+| R-31 | 6 | 7 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"Delete row"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | covered row 'Delete row' has no verification run |
+| R-32 | 6 | 7 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The main text and its hash"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | the requirement 'The main text and its hash' is PARTIAL: The code produces both scenarios, and the white space scenario is proved by TestEgressContent and TestPropertyContentHash. The only test of 'A PDF answer' takes its expected hash from the production helper hashOf, so no test pins the SHA-256 that the requirement names (ver-1). |
+| R-33 | 6 | 7 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fetch returns a reduced answer and the source facts"] | fixed | 5474389720dea44e04509ad65a2f3fd9df792fc4 | 6 |  |  | the requirement 'A fetch returns a reduced answer and the source facts' is PARTIAL: The code produces each THEN: runFetch copies the source facts and Reduce cuts the answer to runes. But the tests of 'A long model answer' and its multi-byte case pass the bound to summarize.New and never set ENGRAM_FETCH_MAX_ANSWER_CHARS, so the key-to-reducer wiring is untested (ver-1). The test of 'A documentation page answers the question' uses a scripted provider where the GIVEN names the built-in one, and no test runs the field mapping of fetch.Builtin (ver-2). |
 
 ## Reviewed files
 
@@ -340,7 +339,7 @@ None.
 | internal/config/validate.go | 0591fa5cc7a25fddd24a3f9390f1197417efa9e7 |
 | internal/e2e/boot_test.go | 190dfef4f68f054a56b2ceacfa43951d8c63aab4 |
 | internal/egress/content.go | cfaf4d76273c49b8a8cdc7808949996072879e7c |
-| internal/egress/content_test.go | 639ae41b06a8fe6085ab70b4709ed39a74acdd72 |
+| internal/egress/content_test.go | 9953e0a280fd4eb4cf9246a9cbd277009213a1cc |
 | internal/egress/egress.go | 14800b5d3bd48c39b50d99634dd62a85dc2cebac |
 | internal/egress/egress_test.go | cd26dccc743d6c9ec7d16aa7d569a156f0dfb029 |
 | internal/egress/target.go | a94fee90606840944f1db6e773f68d8f3320413a |
@@ -356,7 +355,7 @@ None.
 | internal/server/fetch.go | 3c0a95e42b13f73014e9645f85a83ccd6ea32357 |
 | internal/server/fetch_property_test.go | ab3013633538bf057e06b0489482d4e18782374d |
 | internal/server/fetch_test.go | 336c62b9e2454d3b6f82ee899e5af5369d902791 |
-| internal/server/fetch_wiring_test.go | 990d4c6bcdcd9759db91e29516abb42fc92f0352 |
+| internal/server/fetch_wiring_test.go | 5d12c2cdfb2241a2f0d3ba51721d9165a9d54656 |
 | internal/server/fetchreceipt.go | e551a8a1082948b056f4849a7b58c53d5112c701 |
 | internal/server/fetchreceipt_test.go | 844fa1cf556c70e3bd90fb6ed2dff23d82f4786f |
 | internal/server/model_derived_test.go | 4283a53ed945844d868d683cd508c5b61a9eefb6 |
