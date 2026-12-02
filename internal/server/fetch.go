@@ -119,7 +119,7 @@ func buildFetcher(cfg *config.Config, seam *egressSeam) (*fetcher, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ENGRAM_EGRESS_ALLOWED_HOSTS: %w", err)
 	}
-	timeout, err := config.ParseDurationRange(cfg.Egress.Timeout, config.EgressTimeoutMin, config.EgressTimeoutMax)
+	timeout, err := config.ParseDurationRange(cfg.Egress.Timeout, config.EgressTimeoutFloor, config.EgressTimeoutCeiling)
 	if err != nil {
 		return nil, fmt.Errorf("ENGRAM_EGRESS_TIMEOUT: %w", err)
 	}
@@ -135,7 +135,7 @@ func buildFetcher(cfg *config.Config, seam *egressSeam) (*fetcher, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ENGRAM_FETCH_REDUCE_INPUT_CHARS: %w", err)
 	}
-	reduceTimeout, err := config.ParseDurationRange(cfg.Fetch.ReduceTimeout, config.FetchReduceTimeoutMin, config.FetchReduceTimeoutMax)
+	reduceTimeout, err := config.ParseDurationRange(cfg.Fetch.ReduceTimeout, config.FetchReduceTimeoutFloor, config.FetchReduceTimeoutCeiling)
 	if err != nil {
 		return nil, fmt.Errorf("ENGRAM_FETCH_REDUCE_TIMEOUT: %w", err)
 	}

@@ -14,16 +14,16 @@ import (
 
 // The ranges of the fetch and egress keys (design D10 of discovery-engram-fetch).
 const (
-	FetchMaxAnswerCharsMin   = 100
-	FetchMaxAnswerCharsMax   = 20000
-	FetchReduceInputCharsMin = 1000
-	FetchReduceInputCharsMax = 400000
-	FetchReduceTimeoutMin    = time.Second
-	FetchReduceTimeoutMax    = 10 * time.Minute
-	EgressTimeoutMin         = time.Second
-	EgressTimeoutMax         = time.Minute
-	EgressMaxBytesMin        = 1024
-	EgressMaxBytesMax        = 16 << 20
+	FetchMaxAnswerCharsMin    = 100
+	FetchMaxAnswerCharsMax    = 20000
+	FetchReduceInputCharsMin  = 1000
+	FetchReduceInputCharsMax  = 400000
+	FetchReduceTimeoutFloor   = time.Second
+	FetchReduceTimeoutCeiling = 10 * time.Minute
+	EgressTimeoutFloor        = time.Second
+	EgressTimeoutCeiling      = time.Minute
+	EgressMaxBytesMin         = 1024
+	EgressMaxBytesMax         = 16 << 20
 )
 
 // FetchProviderBuiltin is the only fetch provider of this release.
@@ -61,7 +61,7 @@ func (c *Config) validateEgress() []error {
 		errs = append(errs, fmt.Errorf("ENGRAM_EGRESS_ALLOWED_HOSTS: %w", err))
 	}
 	if v := c.Egress.Timeout; v != "" {
-		if _, err := ParseDurationRange(v, EgressTimeoutMin, EgressTimeoutMax); err != nil {
+		if _, err := ParseDurationRange(v, EgressTimeoutFloor, EgressTimeoutCeiling); err != nil {
 			errs = append(errs, fmt.Errorf("ENGRAM_EGRESS_TIMEOUT %q: %w", v, err))
 		}
 	}
@@ -95,7 +95,7 @@ func (c *Config) validateFetch() []error {
 	if _, err := ParseIntRange(c.Fetch.ReduceInputChars, FetchReduceInputCharsMin, FetchReduceInputCharsMax); err != nil {
 		errs = append(errs, fmt.Errorf("ENGRAM_FETCH_REDUCE_INPUT_CHARS %q: %w", c.Fetch.ReduceInputChars, err))
 	}
-	if _, err := ParseDurationRange(c.Fetch.ReduceTimeout, FetchReduceTimeoutMin, FetchReduceTimeoutMax); err != nil {
+	if _, err := ParseDurationRange(c.Fetch.ReduceTimeout, FetchReduceTimeoutFloor, FetchReduceTimeoutCeiling); err != nil {
 		errs = append(errs, fmt.Errorf("ENGRAM_FETCH_REDUCE_TIMEOUT %q: %w", c.Fetch.ReduceTimeout, err))
 	}
 	return errs
