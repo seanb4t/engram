@@ -1,9 +1,9 @@
 ---
 verdict: changes-requested
 phase: implementation
-reviewed_at: 2026-12-01T23:23:32+00:00
-head: 5495fe6ced71cc5dd1b122f620be74b37d507387
-round: 3
+reviewed_at: 2026-12-02T15:19:12+00:00
+head: 4547c1e9af4034141a4244530f585f3f4b1bcdc1
+round: 4
 next_id: 25
 lenses:
   spec-lint: not-applicable
@@ -19,20 +19,13 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-15 | verify | blocker | in-change | Under ENGRAM_FLAGS_PROVIDER=ofrep, flags.New parses ENGRAM_FLAGS before it checks the conflict, and Declared is empty, so every non-empty ENGRAM_FLAGS fails with 'ENGRAM_FLAGS: flag "x" is not declared' and serve exits 2 with no mention of ENGRAM_FLAGS_PROVIDER. Config.Validate, which names both keys, runs only in server.Register after flags.New has already failed. TestFlagsProviderSettings calls Config.Validate directly, so it passes while serve breaks the scenario. | specs/feature-flags/spec.md > Scenario: OFREP and configuration rules together — "**THEN** `engram serve` exits 2 and its stderr names `ENGRAM_FLAGS` and `ENGRAM_FLAGS_PROVIDER`" | In the ofrep branch of flags.New, test emptiness (white space or {}) and return the error naming ENGRAM_FLAGS and ENGRAM_FLAGS_PROVIDER before ParseRules, or run the FlagsConfig provider checks in runServe before flags.New. Add a TestServeFlagsExit subtest with ENGRAM_FLAGS_PROVIDER=ofrep, a URL and a non-empty ENGRAM_FLAGS that asserts exit 2 and both key names. |  |  | unmet-requirement |
-| R-16 | verify | blocker | in-change | Task 6.2 is not done; its step is the full gate run, not this review or the archive. | tasks.md > 6. Integration — "- [ ] 6.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none" | Run task && task chart:validate after the fixes and tick 6.2 when both exit 0. |  |  | unmet-requirement |
-| R-17 | verify | blocker | in-change | Task 6.2 is not done. It is a gate run, not this review or the archive, and no verification run recorded `task` on its own. | tasks.md > 6. Integration — "6.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none" | Run `task && task chart:validate` at head and tick 6.2 when it exits 0. |  |  | unmet-requirement |
-| R-22 | verify | blocker | in-change | the requirement 'Invalid provider configuration stops the start' is PARTIAL: Serve runs flags.New before Config.Validate. With ofrep and a non-empty ENGRAM_FLAGS, flags.New fails on the undeclared key first and its error never names ENGRAM_FLAGS_PROVIDER (ver-1). The URL scheme check runs only after the listeners bind (ver-2). TestFlagsProviderSettings tests Config.Validate alone, so it cannot see either. | review > requirement — "Invalid provider configuration stops the start" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-23 | verify | blocker | in-change | the requirement 'A flag evaluation never fails a request' is PARTIAL: Three scenarios hold, and tests assert them. For 'Ready without the service', the code reading supports the THEN: flags.New is the only flag step before listen, and the flag client reaches only server.WithFlags, not the startup gate. But no test starts serve with the OFREP service down and asserts GET /readyz 200. The subtest with that title asserts only that New returns (ver-2). | review > requirement — "A flag evaluation never fails a request" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-24 | verify | blocker | in-change | the requirement 'A design invariant is never a flag' is PARTIAL: 'Configuration cannot turn off consent' holds and is tested. 'The rule is written down' holds at head: the page has the table of #1108 and names the three invariants. No test asserts that, because design D14 makes it a review step. Under the grading rule, a scenario with no asserting test is below MET. The operator can accept the review step or ask for a docs-content test. | review > requirement — "A design invariant is never a flag" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
-| R-18 | verify | should-fix | in-change | The http/https scheme and host check of ENGRAM_FLAGS_OFREP_URL lives only in Config.Validate, which serve runs inside server.Register after listenAll. flags.New checks only that the URL is non-empty, so with ftp://flags.example.com the server binds its listeners first and exits 2 only during provisioning, against 'exit 2 before it listens'. | specs/feature-flags/spec.md > Requirement: Invalid provider configuration stops the start — "IF the provider configuration is not valid, THEN `engram serve` SHALL exit 2 before it listens," | Export the FlagsConfig provider check and call it in runServe before flags.New (or have flags.New run the same URL check), so one copy of the provider rule runs before listenAll. Add a TestServeFlagsExit subtest for ftp://flags.example.com. |  | severity? blocker 0.64 | unmet-requirement |
-| R-19 | verify | should-fix | in-change | On a failed evaluation the contrib hooks record the provider's error text as error.message, on the error counter and on the span event. redactingTracesHook strips only the evaluation context and contextId, and the metrics hook is not wrapped. Under OFREP that text is the service's errorDetails, so a service that echoes the targeting key, client or scope in an error puts the owner into telemetry, against the requirement and I5. The attribute is also outside the attribute set that the requirement and D9 name (key and provider, plus variant and reason on success). | specs/feature-flags/spec.md > Requirement: Flag evaluations appear in telemetry — "No metric attribute or span event SHALL carry the owner, the client or the scope value." | In internal/flags/telemetry.go, wrap the metrics hook so Error passes an error with a fixed message (or the error code only), and clear details.ErrorMessage in redactingTracesHook.Finally. Add a TestFlagTelemetry subtest with an OFREP fake that answers an error whose errorDetails hold the owner, client and scope, and assert assertNoSecret over metric and event values. |  | severity? blocker 0.82 | wrong-behaviour |
-| R-20 | verify | should-fix | in-change | The subtest titled 'Ready without the service' only builds an OFREP client against a refused URL and asserts that New returns no error. The scenario's THEN is that GET /readyz answers HTTP 200 when engram serve starts with the service down. No test reaches serve or /readyz with the OFREP provider. TestNewDoesNotWaitForService proves only that New does not block. | internal/flags/flags_test.go:71 — "_ = newOFREPClient(t, refusingURL(t), "")" | Add a cmd/engram test that runs serve with ENGRAM_FLAGS_PROVIDER=ofrep at a refused URL and a healthy store fake, and asserts GET /readyz is 200. Or amend the scenario's THEN to what the test asserts (New returns without a call to the service), and record the reason in design D14. |  |  | false-test |
-| R-21 | verify | should-fix | in-change | covered row 'A zero weight' has no verification run | review > not-run — "A zero weight" | run the covering test and record it in verification-runs.txt |  |  | unmet-requirement |
+| R-22 | verify | blocker | in-change | the requirement 'Invalid provider configuration stops the start' is PARTIAL: Four scenarios hold, and tests assert them. The prior defects R-15 and R-18 are fixed. For 'OFREP with an empty object' (THEN: serve starts with the OFREP provider), the code at head holds, but only Config.Validate is tested. Serve then runs a second, separate emptiness check in flags.New (rulesEmpty), and no test runs it with ofrep and {}. Fix: add ENGRAM_FLAGS=' {} ' to TestServeReadyWithoutFlagService, or add a flags.New ofrep subtest with {} and white space. Better, have flags.New and Config.Validate share one emptiness helper. | review > requirement — "Invalid provider configuration stops the start" | change the code or the test so that the requirement is met, or change the delta spec | regression |  | unmet-requirement |
 
 ## Repeats
 
-None.
+| id | lens | severity | claim | evidence |
+|---|---|---|---|---|
+| R-21 | verify | should-fix | covered row 'A zero weight' has no verification run | review > not-run — "A zero weight" |
 
 ## Accepted
 
@@ -47,10 +40,11 @@ None.
 | 1 | plan | pass | 070c081660929fbfb34cdc886a6b095fb473fae4 | baa26a7e56fb8fd0494eaf80aeb9138a4e4c79146dd97afe9f85503ca917c3a6 | 9c8f63b365ab | changes-requested | 14 | 0 | 0 | 0 |  |
 | 2 | plan | check | 13d80182b4982ad554fbb1fa476569c72303a60e | bb05fed992f39dac9e197fcad6d765b96a92df1f3261d8972c84d8ed1f3b1a68 | 257bc227dde7 | approve | 0 | 0 | 0 | 0 |  |
 | 3 | implementation | pass | 5495fe6ced71cc5dd1b122f620be74b37d507387 | e1d65183f5219f6bf4aaf666668039a0e85e61c52f7c3ee57c2f5ad96d6a353e | 257bc227dde7 | changes-requested | 10 | 0 | 0 | 13 |  |
+| 4 | implementation | retry | 4547c1e9af4034141a4244530f585f3f4b1bcdc1 | fef9620f7d728331fbefdc077b2b83d5a83068bcb5b87b14f43fabd82e632a55 | 257bc227dde7 | changes-requested | 0 | 1 | 1 | 8 |  |
 
 ## Judge
 
-judge: 12 questions, 0.001 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -65,10 +59,10 @@ judge: 12 questions, 0.001 USD
 | The evaluation context names the owner, the client and the scope | MET | internal/server/flagctx.go:23 — "if name := strings.ToLower(strings.TrimSpace(info.Name)); name != "" {"; internal/server/flagctx.go:41 — "client = flags.ClientConsole"; internal/flags/flags.go:43 — "return openfeature.NewEvaluationContext(c.Owner, map[string]any{attrClient: c.Client, attrScope: c.Scope})"; internal/server/flagctx_test.go:59 — "{"console", flagContextConnect(connectContext(auth.LaneCookie, "a@example.com"), ""), true},"; internal/server/flagctx_test.go:99 — "if fc.Bool(t.Context(), laneFlag, flagContextConnect(connectContext(auth.LaneCookie, "a@example.com"), "")) {" |  | 3 |
 | Invalid flag configuration stops the start | MET | internal/flags/config.go:97 — "if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {"; internal/flags/config.go:72 — "errs = append(errs, fmt.Errorf("%s: flag %q: %w", EnvKey, key, err))"; cmd/engram/serve.go:143 — "return usageErrorf("%w", err)"; internal/flags/config_test.go:53 — "assertErr(t, err, tc.want)"; cmd/engram/serve_flags_test.go:30 — "if got := exitCodeFromError(err); got != exitUsage {" |  | 3 |
 | The OFREP provider is opt-in | MET | internal/flags/ofrep.go:22 — "opts = append(opts, ofrep.WithBearerToken(token))"; internal/flags/flags.go:94 — "provider = newOFREPProvider(opts.OFREPURL, opts.OFREPToken)"; internal/flags/ofrep_test.go:100 — "if c.Bool(t.Context(), exampleBehavior, ec) {"; internal/flags/ofrep_test.go:112 — "want := map[string]any{"targetingKey": "a@example.com", "client": "console", "scope": "repo:github.com/x/y"}" |  | 3 |
-| Invalid provider configuration stops the start | PARTIAL | internal/flags/flags.go:84 — "cfg, err := ParseRules(opts.Rules, decls)"; internal/config/validate.go:634 — "errs = append(errs, errors.New("ENGRAM_FLAGS and ENGRAM_FLAGS_PROVIDER=ofrep cannot be set together: the OFREP service h"; internal/server/tools.go:248 — "if err := cfg.Validate(); err != nil {"; internal/config/flags_config_test.go:52 — "err := c.Validate()" | Serve runs flags.New before Config.Validate. With ofrep and a non-empty ENGRAM_FLAGS, flags.New fails on the undeclared key first and its error never names ENGRAM_FLAGS_PROVIDER (ver-1). The URL scheme check runs only after the listeners bind (ver-2). TestFlagsProviderSettings tests Config.Validate alone, so it cannot see either. | 3 |
-| A flag evaluation never fails a request | PARTIAL | internal/flags/flags.go:140 — "v, _ := c.client.BooleanValue(ctx, f.Key, def, ec.evaluationContext())"; internal/flags/flags.go:141 — "if !declaredValue(f.Decl, v) {"; internal/flags/flags_test.go:64 — "if got := newOFREPClient(t, fake.srv.URL, "").String(t.Context(), exampleMode, Context{}); got != "a" {"; internal/flags/ofrep_test.go:149 — "if d := time.Since(start); d > 100*time.Millisecond {"; cmd/engram/serve.go:351 — "registerOpts := []server.RegisterOption{server.WithFlags(in.flags)}" | Three scenarios hold, and tests assert them. For 'Ready without the service', the code reading supports the THEN: flags.New is the only flag step before listen, and the flag client reaches only server.WithFlags, not the startup gate. But no test starts serve with the OFREP service down and asserts GET /readyz 200. The subtest with that title asserts only that New returns (ver-2). | 3 |
+| Invalid provider configuration stops the start | PARTIAL | cmd/engram/serve.go:136 — "if err := cfg.Flags.Validate(); err != nil {"; internal/config/validate.go:643 — "if !flagRulesEmpty(f.Rules) {"; internal/flags/flags.go:84 — "if !rulesEmpty(opts.Rules) {"; cmd/engram/serve_flags_test.go:23 — "{"OFREP and configuration rules together", map[string]string{"; internal/config/flags_config_test.go:43 — "{"OFREP with an empty object", func(c *Config) { ofrep(c); c.Flags.Rules = " {} " }, nil}," | Four scenarios hold, and tests assert them. The prior defects R-15 and R-18 are fixed. For 'OFREP with an empty object' (THEN: serve starts with the OFREP provider), the code at head holds, but only Config.Validate is tested. Serve then runs a second, separate emptiness check in flags.New (rulesEmpty), and no test runs it with ofrep and {}. Fix: add ENGRAM_FLAGS=' {} ' to TestServeReadyWithoutFlagService, or add a flags.New ofrep subtest with {} and white space. Better, have flags.New and Config.Validate share one emptiness helper. | 4 |
+| A flag evaluation never fails a request | MET | internal/flags/flags.go:137 — "if !declaredValue(f.Decl, v) {"; internal/flags/flags.go:100 — "if err := api.SetProviderAndWait(ctx, provider); err != nil {"; internal/flags/flags_test.go:64 — "if got := newOFREPClient(t, fake.srv.URL, "").String(t.Context(), exampleMode, Context{}); got != "a" {"; internal/e2e/flags_test.go:23 — "if got := get(t, srv.baseURL()+"/readyz"); got != http.StatusOK {" |  | 4 |
 | Flag evaluations appear in telemetry | MET | internal/flags/telemetry.go:27 — "return []openfeature.Hook{metrics, redactingTracesHook{inner: otelhook.NewTracesHook()}}, nil"; internal/flags/telemetry.go:49 — "delete(details.FlagMetadata, flagMetaContextID)"; cmd/engram/serve.go:135 — "flagClient, err := flags.New(context.Background(), flags.Declared, flags.Options{"; internal/flags/telemetry_test.go:83 — "if totals[name] != 1 {"; internal/flags/telemetry_test.go:96 — "if totals["feature_flag.evaluation_error_total"] != 1 {"; internal/flags/telemetry_test.go:108 — "assertNoSecret(t, append(values, eventValues(r)...), ec)" |  | 3 |
-| A design invariant is never a flag | PARTIAL | internal/flags/registry.go:46 — "var Declared = []Decl{}"; internal/flags/config_test.go:36 — "{"Configuration cannot turn off consent", `{"consent.elicit":{"default":"off"}}`, []string{"ENGRAM_FLAGS", "consent.elic"; cmd/engram/serve_flags_test.go:30 — "if got := exitCodeFromError(err); got != exitUsage {"; docs-site/src/content/docs/contributing/feature-flags.md:18 — "\| Design invariants: no auto-extraction, consent, a worker job never changes content \| Code. Never a flag \|"; docs-site/src/content/docs/contributing/feature-flags.md:22 — "Three design choices are never a flag, and no configuration can turn them off:" | 'Configuration cannot turn off consent' holds and is tested. 'The rule is written down' holds at head: the page has the table of #1108 and names the three invariants. No test asserts that, because design D14 makes it a review step. Under the grading rule, a scenario with no asserting test is below MET. The operator can accept the review step or ask for a docs-content test. | 3 |
+| A design invariant is never a flag | MET | internal/flags/config.go:41 — "func ParseRules(raw string, decls []Decl) (map[string]FlagConfig, error) {"; docs-site/src/content/docs/contributing/feature-flags.md:22 — "Three design choices are never a flag, and no configuration can turn them off:"; internal/flags/config_test.go:36 — "{"Configuration cannot turn off consent", `{"consent.elicit":{"default":"off"}}`, []string{"ENGRAM_FLAGS", "consent.elic"; internal/flags/docs_test.go:183 — "_, section, ok := strings.Cut(page, "## The three invariants")" |  | 4 |
 
 ## Coverage matrix
 
@@ -108,25 +102,24 @@ judge: 12 questions, 0.001 USD
 | A negative weight | internal/flags/config_test.go: TestParseRules/A negative weight | covered | pass | 3 |
 | A run-time change through the service | internal/flags/ofrep_test.go: TestOFREPProvider/A run-time change through the service | covered | pass | 3 |
 | The context reaches the service | internal/flags/ofrep_test.go: TestOFREPProvider/The context reaches the service | covered | pass | 3 |
-| An unknown provider | internal/config/flags_config_test.go: TestFlagsProviderSettings/An unknown provider | covered | pass | 3 |
-| OFREP without a URL | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP without a URL | covered | pass | 3 |
-| A URL that is not http | internal/config/flags_config_test.go: TestFlagsProviderSettings/A URL that is not http | covered | pass | 3 |
-| OFREP with an empty object | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP with an empty object | covered | pass | 3 |
-| OFREP and configuration rules together | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP and configuration rules together | partial | pass | 3 |
-| The flag service is down | internal/flags/flags_test.go: TestEvaluateFailure/The flag service is down | covered | pass | 3 |
-| A wrong type from the service | internal/flags/flags_test.go: TestEvaluateFailure/A wrong type from the service; internal/flags/ofrep_test.go: TestOFREPProvider/A wrong type from the service | covered | pass | 3 |
-| An undeclared value from the service | internal/flags/flags_test.go: TestEvaluateFailure/An undeclared value from the service; internal/flags/ofrep_test.go: TestOFREPProvider/An undeclared value from the service | covered | pass | 3 |
-| Ready without the service | internal/flags/ofrep_test.go: TestNewDoesNotWaitForService; internal/flags/flags_test.go: TestEvaluateFailure/Ready without the service | partial | pass | 3 |
+| An unknown provider | internal/config/flags_config_test.go: TestFlagsProviderSettings/An unknown provider | covered | pass | 4 |
+| OFREP without a URL | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP without a URL | covered | pass | 4 |
+| A URL that is not http | cmd/engram/serve_flags_test.go: TestServeFlagsExit/A URL that is not http | covered | pass | 4 |
+| OFREP with an empty object | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP with an empty object | partial | pass | 4 |
+| OFREP and configuration rules together | cmd/engram/serve_flags_test.go: TestServeFlagsExit/OFREP and configuration rules together | covered | pass | 4 |
+| The flag service is down | internal/flags/flags_test.go: TestEvaluateFailure/The flag service is down | covered | pass | 4 |
+| A wrong type from the service | internal/flags/flags_test.go: TestEvaluateFailure/A wrong type from the service | covered | pass | 4 |
+| An undeclared value from the service | internal/flags/flags_test.go: TestEvaluateFailure/An undeclared value from the service | covered | pass | 4 |
+| Ready without the service | internal/e2e/flags_test.go: TestServeReadyWithoutFlagService | covered | pass | 4 |
 | A counted evaluation | internal/flags/telemetry_test.go: TestFlagTelemetry/A counted evaluation | covered | pass | 3 |
 | A failed evaluation is counted | internal/flags/telemetry_test.go: TestFlagTelemetry/A failed evaluation is counted | covered | pass | 3 |
 | No owner in telemetry | internal/flags/telemetry_test.go: TestFlagTelemetry/No owner in telemetry; TestFlagTelemetry/no owner from OFREP context metadata | covered | pass | 3 |
-| Configuration cannot turn off consent | internal/flags/config_test.go: TestParseRules/Configuration cannot turn off consent; cmd/engram/serve_flags_test.go: TestServeFlagsExit/An undeclared flag | covered | pass | 3 |
-| The rule is written down |  | missing | not-run | 3 |
+| Configuration cannot turn off consent | internal/flags/config_test.go: TestParseRules/Configuration cannot turn off consent | covered | pass | 4 |
+| The rule is written down | internal/flags/docs_test.go: TestFeatureFlagsPage | covered | pass | 4 |
 
 ### Not run
 
 - A zero weight: no verification run names this row
-- The rule is written down: Design D14 makes this a review step, with no test. At head, docs-site contributing/feature-flags.md holds the table (lines 12-18) and the three invariants (lines 20-26).
 
 ## Verification runs
 
@@ -203,6 +196,12 @@ judge: 12 questions, 0.001 USD
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestParseRules$/^Configuration_cannot_turn_off_consent$'  # TestParseRules/Configuration cannot turn off consent`
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestParseRules$/^A_zero_weight$'  # TestParseRules/A zero weight`
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestParseRules$/^A_zero_weight_gives_every_matching_caller_the_other_variant$'  # TestParseRules/A zero weight gives every matching caller the other variant`
+- exit 0: `go test -v ./internal/flags -run TestFeatureFlagsPage`
+- exit 0: `go test -v ./internal/e2e -run TestServeReadyWithoutFlagService`
+- exit 0: `task && task chart:validate`
+- exit 0: `go test -count=1 -v ./internal/flags -run '^TestFlagTelemetry$/^no_owner_from_an_OFREP_error_message$'  # TestFlagTelemetry/no owner from an OFREP error message`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestServeFlagsExit$/^OFREP_and_configuration_rules_together$'  # TestServeFlagsExit/OFREP and configuration rules together`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestServeFlagsExit$/^A_URL_that_is_not_http$'  # TestServeFlagsExit/A URL that is not http`
 
 ## Dropped
 
@@ -210,15 +209,13 @@ None.
 
 ## Lens notes
 
-- verify: TestPropertyFirstMatch computes the expected variant of a split rule with the production splitVariant (property_test.go:79), so for split rules it checks only which rule fired. The split result itself is pinned by TestSplitWeights, so no finding.
-- verify: unlisted-edge: two rows with one key in reference/flags.md pass TestFlagsReferenceDoc, because compareReference keys rows by a map and keeps the last row (docs_test.go:66-69).
-- verify: unlisted-edge: a key repeated in the ENGRAM_FLAGS object is decoded into a map, so the last entry silently wins with no error (config.go:49-50).
-- verify: Task 6.1 (this review) is open and exempt as the review task.
-- verify: TestEvaluateFailure and TestOFREPProvider 'A wrong type from the service' use example.enabled with default off (false, the Go zero value). A Bool that returned false on a type mismatch would pass. A declaration with default on would make the subtest able to fail for the reason it names.
-- verify: unlisted-edge: an OFREP service error whose errorDetails hold the targeting key, client or scope reaches error.message on the error counter and the span event. ver-1 raises it against the requirement and I5.
-- verify: Prior rows R-4 (undeclared value from the service) and R-9 (readiness test without a flag client) are checked at head. R-4 is fixed: flags.go compares the SDK value with the declared variants. R-9's original defect is gone because TestNewDoesNotWaitForService exercises flags.New. The readiness THEN is still not asserted by any test, which ver-2 raises as a new finding.
-- verify: Invariants I1, I5 and I6 have their Enforced paths and Test names at head. I5 has the gap in ver-1.
-- verify: Task 6.1 is this review, so it stays open by design.
+- verify: R-15 is gone: runServe calls cfg.Flags.Validate before flags.New (cmd/engram/serve.go:136), and TestServeFlagsExit/OFREP and configuration rules together asserts exit 2 and both key names.
+- verify: R-18 is gone: the URL scheme and host check runs in cfg.Flags.Validate before listenAll (serve.go:136 vs :194). TestServeFlagsExit asserts exit 2 and the key, but it cannot tell 'before it listens' from a failure during provisioning. That part rests on reading the code.
+- verify: R-19 is gone: redactingMetricsHook gives the contrib Error stage a fixed errEvaluation, and redactingTracesHook clears ErrorMessage. TestFlagTelemetry/no owner from an OFREP error message asserts it against a fake that echoes the owner, client and scope in errorDetails.
+- verify: R-20 and R-23 are gone: TestServeReadyWithoutFlagService in internal/e2e asserts GET /readyz 200 with the OFREP service refused. It skips without Qdrant unless ENGRAM_REQUIRE_QDRANT is set (storetest.SkipOrFailNoQdrant), and verification run 75 records only exit 0. That run does not by itself rule out a skip.
+- verify: R-16 and R-17 are gone: task 6.2 is ticked, and verification run 76 (task && task chart:validate) exited 0. Task 6.1 stays open as this review, which the open-task rule exempts.
+- verify: R-24 is gone: TestFeatureFlagsPage asserts the five concern rows and the three numbered invariants of contributing/feature-flags.md.
+- verify: The 'empty ENGRAM_FLAGS' rule has two copies: flagRulesEmpty in internal/config/validate.go and rulesEmpty in internal/flags/config.go. At head they agree on '', white space and {}.
 
 ## Ledger
 
@@ -238,62 +235,63 @@ None.
 | R-12 | 1 | 3 | should-fix | in-change | wrong-behaviour | ["artifact",["design.md","D7: The OFREP provider is opt-in"],"`ofrep` and a non-empty `ENGRAM_FLAGS` are not set together."] | resolved | resolved in round 3 from fixed 13d80182b4982ad554fbb1fa476569c72303a60e | 1 |  |  | D7 rejects ofrep with a non-empty ENGRAM_FLAGS, but nothing defines whether `{}` is empty; task 5.3 renders the chart with ofrep and `memory.flags={}`, and if the chart renders that map with toJson the pod gets ENGRAM_FLAGS=`{}` and exits 2. No TestFlagsProviderSettings subtest passes `{}`. |
 | R-13 | 1 | 3 | suggestion | in-change |  | ["artifact",["specs/feature-flags/spec.md","Requirement: A configuration rule targets owner, client and scope"],"A rule in `ENGRAM_FLAGS` SHALL hold one or more of an owner list, a client list and a scope list."] | resolved | resolved in round 3 from fixed 13d80182b4982ad554fbb1fa476569c72303a60e | 1 |  | severity? should-fix 0.68 | A rule list that is present and empty, `"owners": []`, decodes to an empty slice (probe); no scenario says whether it is 'no list' (exit 2), a list that never matches, or no restriction, and Not covered does not list it. |
 | R-14 | 1 | 1 | should-fix | in-change | unmet-requirement | ["artifact",["review","lens-status"],"plan-approach partial"] | accepted | ticket: none; reason: The lens could not read the module source. The controller read go-sdk v1.20.0 memprovider and the v0.3.8 traces hook at their tags for R-2 and R-3. |  |  |  | lens plan-approach reported partial, gaps: 1 |
-| R-15 | 3 | 3 | blocker | in-change | unmet-requirement | ["artifact",["specs/feature-flags/spec.md","Scenario: OFREP and configuration rules together"],"**THEN** `engram serve` exits 2 and its stderr names `ENGRAM_FLAGS` and `ENGRAM_FLAGS_PROVIDER`"] | fixed | 6fb00234774f46364f01fb448967fb5278bae832 | 3 |  |  | Under ENGRAM_FLAGS_PROVIDER=ofrep, flags.New parses ENGRAM_FLAGS before it checks the conflict, and Declared is empty, so every non-empty ENGRAM_FLAGS fails with 'ENGRAM_FLAGS: flag "x" is not declared' and serve exits 2 with no mention of ENGRAM_FLAGS_PROVIDER. Config.Validate, which names both keys, runs only in server.Register after flags.New has already failed. TestFlagsProviderSettings calls Config.Validate directly, so it passes while serve breaks the scenario. |
-| R-16 | 3 | 3 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","6. Integration"],"- [ ] 6.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none"] | fixed | 6168b2d47f906b048d8c33628894e16707d89dcb | 3 |  |  | Task 6.2 is not done; its step is the full gate run, not this review or the archive. |
-| R-17 | 3 | 3 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","6. Integration"],"6.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none"] | fixed | 6168b2d47f906b048d8c33628894e16707d89dcb | 3 |  |  | Task 6.2 is not done. It is a gate run, not this review or the archive, and no verification run recorded `task` on its own. |
-| R-18 | 3 | 3 | should-fix | in-change | unmet-requirement | ["artifact",["specs/feature-flags/spec.md","Requirement: Invalid provider configuration stops the start"],"IF the provider configuration is not valid, THEN `engram serve` SHALL exit 2 before it listens,"] | fixed | 6fb00234774f46364f01fb448967fb5278bae832 | 3 |  | severity? blocker 0.64 | The http/https scheme and host check of ENGRAM_FLAGS_OFREP_URL lives only in Config.Validate, which serve runs inside server.Register after listenAll. flags.New checks only that the URL is non-empty, so with ftp://flags.example.com the server binds its listeners first and exits 2 only during provisioning, against 'exit 2 before it listens'. |
-| R-19 | 3 | 3 | should-fix | in-change | wrong-behaviour | ["artifact",["specs/feature-flags/spec.md","Requirement: Flag evaluations appear in telemetry"],"No metric attribute or span event SHALL carry the owner, the client or the scope value."] | fixed | 14b43a5c6e01f79ff4f7de8eb1111e6e561da58c | 3 |  | severity? blocker 0.82 | On a failed evaluation the contrib hooks record the provider's error text as error.message, on the error counter and on the span event. redactingTracesHook strips only the evaluation context and contextId, and the metrics hook is not wrapped. Under OFREP that text is the service's errorDetails, so a service that echoes the targeting key, client or scope in an error puts the owner into telemetry, against the requirement and I5. The attribute is also outside the attribute set that the requirement and D9 name (key and provider, plus variant and reason on success). |
-| R-20 | 3 | 3 | should-fix | in-change | false-test | ["path","internal/flags/flags_test.go",71] | fixed | bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | The subtest titled 'Ready without the service' only builds an OFREP client against a refused URL and asserts that New returns no error. The scenario's THEN is that GET /readyz answers HTTP 200 when engram serve starts with the service down. No test reaches serve or /readyz with the OFREP provider. TestNewDoesNotWaitForService proves only that New does not block. |
-| R-21 | 3 | 3 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"A zero weight"] | refuted | The matrix cell joins two subtest ids with 'and', so no single run can match it. TestParseRules/A zero weight and TestParseRules/A zero weight gives every matching caller the other variant each ran alone at head and passed (verification-runs.txt). |  |  |  | covered row 'A zero weight' has no verification run |
-| R-22 | 3 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Invalid provider configuration stops the start"] | fixed | 6fb00234774f46364f01fb448967fb5278bae832 | 3 |  |  | the requirement 'Invalid provider configuration stops the start' is PARTIAL: Serve runs flags.New before Config.Validate. With ofrep and a non-empty ENGRAM_FLAGS, flags.New fails on the undeclared key first and its error never names ENGRAM_FLAGS_PROVIDER (ver-1). The URL scheme check runs only after the listeners bind (ver-2). TestFlagsProviderSettings tests Config.Validate alone, so it cannot see either. |
-| R-23 | 3 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A flag evaluation never fails a request"] | fixed | bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A flag evaluation never fails a request' is PARTIAL: Three scenarios hold, and tests assert them. For 'Ready without the service', the code reading supports the THEN: flags.New is the only flag step before listen, and the flag client reaches only server.WithFlags, not the startup gate. But no test starts serve with the OFREP service down and asserts GET /readyz 200. The subtest with that title asserts only that New returns (ver-2). |
-| R-24 | 3 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A design invariant is never a flag"] | fixed | bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A design invariant is never a flag' is PARTIAL: 'Configuration cannot turn off consent' holds and is tested. 'The rule is written down' holds at head: the page has the table of #1108 and names the three invariants. No test asserts that, because design D14 makes it a review step. Under the grading rule, a scenario with no asserting test is below MET. The operator can accept the review step or ask for a docs-content test. |
+| R-15 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["specs/feature-flags/spec.md","Scenario: OFREP and configuration rules together"],"**THEN** `engram serve` exits 2 and its stderr names `ENGRAM_FLAGS` and `ENGRAM_FLAGS_PROVIDER`"] | resolved | resolved in round 4 from fixed 6fb00234774f46364f01fb448967fb5278bae832 | 3 |  |  | Under ENGRAM_FLAGS_PROVIDER=ofrep, flags.New parses ENGRAM_FLAGS before it checks the conflict, and Declared is empty, so every non-empty ENGRAM_FLAGS fails with 'ENGRAM_FLAGS: flag "x" is not declared' and serve exits 2 with no mention of ENGRAM_FLAGS_PROVIDER. Config.Validate, which names both keys, runs only in server.Register after flags.New has already failed. TestFlagsProviderSettings calls Config.Validate directly, so it passes while serve breaks the scenario. |
+| R-16 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","6. Integration"],"- [ ] 6.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none"] | resolved | resolved in round 4 from fixed 6168b2d47f906b048d8c33628894e16707d89dcb | 3 |  |  | Task 6.2 is not done; its step is the full gate run, not this review or the archive. |
+| R-17 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","6. Integration"],"6.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none"] | resolved | resolved in round 4 from fixed 6168b2d47f906b048d8c33628894e16707d89dcb | 3 |  |  | Task 6.2 is not done. It is a gate run, not this review or the archive, and no verification run recorded `task` on its own. |
+| R-18 | 3 | 4 | should-fix | in-change | unmet-requirement | ["artifact",["specs/feature-flags/spec.md","Requirement: Invalid provider configuration stops the start"],"IF the provider configuration is not valid, THEN `engram serve` SHALL exit 2 before it listens,"] | resolved | resolved in round 4 from fixed 6fb00234774f46364f01fb448967fb5278bae832 | 3 |  | severity? blocker 0.64 | The http/https scheme and host check of ENGRAM_FLAGS_OFREP_URL lives only in Config.Validate, which serve runs inside server.Register after listenAll. flags.New checks only that the URL is non-empty, so with ftp://flags.example.com the server binds its listeners first and exits 2 only during provisioning, against 'exit 2 before it listens'. |
+| R-19 | 3 | 4 | should-fix | in-change | wrong-behaviour | ["artifact",["specs/feature-flags/spec.md","Requirement: Flag evaluations appear in telemetry"],"No metric attribute or span event SHALL carry the owner, the client or the scope value."] | resolved | resolved in round 4 from fixed 14b43a5c6e01f79ff4f7de8eb1111e6e561da58c | 3 |  | severity? blocker 0.82 | On a failed evaluation the contrib hooks record the provider's error text as error.message, on the error counter and on the span event. redactingTracesHook strips only the evaluation context and contextId, and the metrics hook is not wrapped. Under OFREP that text is the service's errorDetails, so a service that echoes the targeting key, client or scope in an error puts the owner into telemetry, against the requirement and I5. The attribute is also outside the attribute set that the requirement and D9 name (key and provider, plus variant and reason on success). |
+| R-20 | 3 | 4 | should-fix | in-change | false-test | ["path","internal/flags/flags_test.go",71] | resolved | resolved in round 4 from fixed bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | The subtest titled 'Ready without the service' only builds an OFREP client against a refused URL and asserts that New returns no error. The scenario's THEN is that GET /readyz answers HTTP 200 when engram serve starts with the service down. No test reaches serve or /readyz with the OFREP provider. TestNewDoesNotWaitForService proves only that New does not block. |
+| R-21 | 3 | 4 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"A zero weight"] | refuted | The matrix cell joins two subtest ids with 'and', so no single run can match it. TestParseRules/A zero weight and TestParseRules/A zero weight gives every matching caller the other variant each ran alone at head and passed (verification-runs.txt). |  |  |  | covered row 'A zero weight' has no verification run |
+| R-22 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Invalid provider configuration stops the start"] |  | regressed from fixed 6fb00234774f46364f01fb448967fb5278bae832 | 3 |  |  | the requirement 'Invalid provider configuration stops the start' is PARTIAL: Serve runs flags.New before Config.Validate. With ofrep and a non-empty ENGRAM_FLAGS, flags.New fails on the undeclared key first and its error never names ENGRAM_FLAGS_PROVIDER (ver-1). The URL scheme check runs only after the listeners bind (ver-2). TestFlagsProviderSettings tests Config.Validate alone, so it cannot see either. |
+| R-23 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A flag evaluation never fails a request"] | resolved | resolved in round 4 from fixed bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A flag evaluation never fails a request' is PARTIAL: Three scenarios hold, and tests assert them. For 'Ready without the service', the code reading supports the THEN: flags.New is the only flag step before listen, and the flag client reaches only server.WithFlags, not the startup gate. But no test starts serve with the OFREP service down and asserts GET /readyz 200. The subtest with that title asserts only that New returns (ver-2). |
+| R-24 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A design invariant is never a flag"] | resolved | resolved in round 4 from fixed bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A design invariant is never a flag' is PARTIAL: 'Configuration cannot turn off consent' holds and is tested. 'The rule is written down' holds at head: the page has the table of #1108 and names the three invariants. No test asserts that, because design D14 makes it a review step. Under the grading rule, a scenario with no asserting test is below MET. The operator can accept the review step or ask for a docs-content test. |
 
 ## Reviewed files
 
 | path | content |
 |---|---|
-| CLAUDE.md | 62505108ee993816d50379b853676fb5b0793941 |
-| Taskfile.yaml | a99b4b1cd72f0aa8fb4df469d2b4988474c5e678 |
-| charts/engram/templates/_helpers.tpl | ef2d94483125666485b44a30d283a669f7bcaa73 |
-| charts/engram/values.yaml | c01aa3b84029fdc0c67b09ac4d92a1fd179eb5c4 |
-| cmd/engram/serve.go | f2641902649ffdeb23de8c924cbc0a19b69a6425 |
-| cmd/engram/serve_flags_test.go | 6495692f8284c159de8ba3d14cdde04366aa2606 |
+| CLAUDE.md | e9c1cf4ac338c37e161a98ab94a67ecbd1ff7719 |
+| Taskfile.yaml | 5572af809a9cfb5b88354611e6efa58cce0e54f7 |
+| charts/engram/templates/_helpers.tpl | 4877f63bac4822dac17b482c9987447db956287e |
+| charts/engram/values.yaml | 435fc4eb3718173e20282f5ca68587b76340dd60 |
+| cmd/engram/serve.go | 71d3c2ab2e57c27d0c1c5d505434c13bd2cdccff |
+| cmd/engram/serve_flags_test.go | 66bcc64d9675e4043ef85071a59271c48d05bdaa |
 | docs-site/src/content/docs/contributing/feature-flags.md | 91ee0c66548856658e3da504a204bd4c3b71f23e |
-| docs-site/src/content/docs/guides/configure.md | 21009e608c66df5c4994e5734d0c390aafb11a11 |
-| docs-site/src/content/docs/guides/deploy.md | dd3183289183ba075fce44adfab18d1338d7401b |
+| docs-site/src/content/docs/guides/configure.md | b6afcc4b28bb85366d35795c47504613f60d4392 |
+| docs-site/src/content/docs/guides/deploy.md | ebbdee4bedadf8375eafceda546c264906373bb2 |
 | docs-site/src/content/docs/reference/flags.md | 14b850055358e320384c3cdfdc061d8f9b0a1ff6 |
-| go.mod | ee02e5fa053ffa3bed4628b9c5f1d5f81f7600bf |
-| go.sum | 2886cfc4a7ebd63b73a4a709fd0a5c23ec308682 |
-| internal/config/config.go | 62ff3c53faebb5a7575c70c32a01da1f6ff7e52d |
+| go.mod | d5b1b7a04113bb4f50d2ae8fa8cd33c3e201114b |
+| go.sum | caac9b53ab135f45b05eb26500621b74920ec251 |
+| internal/config/config.go | d75dd5a0e1eb46502e497aee7925b2b3224984ba |
 | internal/config/flags_config_test.go | e34539bc888fe2137c847bd8f2cc1e96a99816c0 |
-| internal/config/registry.go | dc661e472df4500d0f76d3f85d12459bff814a9c |
-| internal/config/validate.go | 955c50e94a7e41da976db2ecbbcf7a81e0f9ade2 |
-| internal/flags/config.go | a006297319f94eae6aadb199c8cdf59192aad19e |
+| internal/config/registry.go | 1516c60cba104a79a370fbcff5ac9681c3902c59 |
+| internal/config/validate.go | cf6fc621413afa8bd65508c1d1e92cf241676bb4 |
+| internal/e2e/flags_test.go | d560af4689a8a9449d0270f3a2dfaf7edabf86e5 |
+| internal/flags/config.go | 917c69c76c72a39d36931dc53d8cafca6d3a83b1 |
 | internal/flags/config_test.go | 2683d8836e21e4e235be5b1e12c722c7c115df7f |
 | internal/flags/configprovider.go | 1b23e29fb35f5b8ccb05e2e160c2aa04491db74f |
 | internal/flags/configprovider_test.go | 49a7f10266bca5b86e0419e3373c34d0db00a9a1 |
-| internal/flags/docs_test.go | 33bf34d39eb9289f36bbf2cdd68568e48b14ccc8 |
-| internal/flags/flags.go | 5df4bbbaada15395b3c069a4a93775dd66b15994 |
+| internal/flags/docs_test.go | 2e1ec5e3ca222561f8213962988c7118d17e8c79 |
+| internal/flags/flags.go | 3d069e3cdadfb7caf546ad08cc3fd794c550472d |
 | internal/flags/flags_test.go | 3dcf00e0315eea5a5a0bdc935b12b3cdb8a59c78 |
 | internal/flags/fuzz_test.go | 25ab01d50c92f88471eaaf4c66cdd1d6e614ff2c |
 | internal/flags/helpers_test.go | 8ceceb99380daef8a6d60e292516b6e2be471b3d |
 | internal/flags/ofrep.go | 0004c37a8c615a8533da2d4a86647c2ff5f147e8 |
-| internal/flags/ofrep_test.go | b13298268b02776f29d1bd27d60d427c227635fb |
+| internal/flags/ofrep_test.go | ac5db238568dfcaab6a9a325903ee29c5c4148b4 |
 | internal/flags/property_test.go | 597808165970ddad6dec63a9cb4cdf1d2ac02bfb |
 | internal/flags/registry.go | 396547244e3e3ac29227c336e9fd1034378ffe56 |
 | internal/flags/registry_test.go | e450e5575c952fbcd7392cd6bba89c3f38c85d8d |
-| internal/flags/telemetry.go | 5cdb4919702879f9dfc74c602ad467de708fe220 |
-| internal/flags/telemetry_test.go | 25b3aec26572dc93a459b38e8530f8dd860ff53d |
+| internal/flags/telemetry.go | f1fddbb74e630cf160b6568424d87182a8df708b |
+| internal/flags/telemetry_test.go | 88b1bdab79f5866883ffbf89469502b140691790 |
 | internal/server/flagctx.go | 9e762effdf4884dc9edaefdd8c81fd11bb179ac6 |
 | internal/server/flagctx_test.go | d6b34f34aae852cedd634ed8f15349f757394348 |
-| internal/server/tools.go | b62a437da85e0040dcc4611194f0df4ae69f1331 |
+| internal/server/tools.go | fc780d0e8c539bd28e70d4388b5dbae340f3d8f6 |
 | openspec/changes/openfeature-flags/.openspec.yaml | cd23f1115d1f5453050854107939d5500aab047c |
 | openspec/changes/openfeature-flags/clarify.md | d0f1f6e8880dd2ee934b6a539099759f58ffadfb |
-| openspec/changes/openfeature-flags/design.md | eb0f3be0432ff36ceaab7800f4c53e1d1fe8534f |
+| openspec/changes/openfeature-flags/design.md | 75af377c2ac3c6e3e528bd526fc76a7de45ce57c |
 | openspec/changes/openfeature-flags/proposal.md | 897d9d5fd136829cbe03fe7f5abcedbcd809e580 |
 | openspec/changes/openfeature-flags/specs/feature-flags/spec.md | c3b873e6f6af1fe739765a98147af28e9fd110d0 |
-| openspec/changes/openfeature-flags/tasks.md | sha256:4d1c488d8bd0c60e1b38425ad03daee03df4bb7dc4a45d107fa86a576b709fd6 |
+| openspec/changes/openfeature-flags/tasks.md | sha256:55023612afedc160eb6fea96a9c8bce7376217f9842106ec5476096012726f24 |
 | openspec/review.json | absent |
 
 ## Plan review (2026-12-01)
