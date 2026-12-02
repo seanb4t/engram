@@ -40,6 +40,20 @@ THEN the line SHALL say that the count is unknown and SHALL name `engram due`.
 - **WHEN** `engram prime` runs
 - **THEN** the due line names three scopes and states that 2 more scopes hold due records
 
+### Requirement: A failed due read keeps the primer
+
+IF the server answers the due read with Connect code `unimplemented`, THEN the primer SHALL omit
+the due line. IF the due read fails in any other way, THEN the primer SHALL still hold its other
+parts, and the due line SHALL say that the count is unknown, SHALL name the failure and SHALL
+name `engram due`.
+
+#### Scenario: The due read fails
+
+- **GIVEN** the server answers the rules and recall reads, and fails `ListDue` with Connect code `unavailable`
+- **WHEN** `engram prime` runs
+- **THEN** the primer holds the rules index and the digest, and one due line that says the count is unknown, names `unavailable` and names `engram due`
+- **AND** the command exits 0
+
 ## MODIFIED Requirements
 
 ### Requirement: Prime emits a session primer
@@ -65,7 +79,7 @@ THEN the line SHALL say that the count is unknown and SHALL name `engram due`.
 
 ### Requirement: Primer output format
 
-`engram prime` SHALL write the text primer by default, whether or not stdout is a terminal. With `--output json` it SHALL write one JSON document that holds the same facts: each scope with its source, the rule scopes, the rules, the digest records and the due count for other scopes with those scopes. Any other `--output` value SHALL be rejected with exit code 2.
+`engram prime` SHALL write the text primer by default, whether or not stdout is a terminal. With `--output json` it SHALL write one JSON document that holds the same facts: each scope with its source, the rule scopes, the rules, the digest records and the due count for other scopes with those scopes, or the failure of the due read. Any other `--output` value SHALL be rejected with exit code 2.
 
 #### Scenario: Piped output stays text
 
@@ -92,7 +106,7 @@ THEN the line SHALL say that the count is unknown and SHALL name `engram due`.
 
 ### Requirement: Prime failures
 
-IF a server call fails, THEN `engram prime` SHALL write nothing to stdout. It SHALL write the error to stderr and exit with the CLI's exit code for that failure class. It SHALL resolve its server and credential the same way as every other client command, and SHALL NOT start a login. One exception applies: IF the server answers the due read with Connect code `unimplemented`, THEN prime SHALL omit the due line and SHALL succeed.
+IF a server call fails, THEN `engram prime` SHALL write nothing to stdout. It SHALL write the error to stderr and exit with the CLI's exit code for that failure class. It SHALL resolve its server and credential the same way as every other client command, and SHALL NOT start a login. The due read is the exception: IF it fails, THEN prime SHALL still succeed, as the requirement "A failed due read keeps the primer" states.
 
 #### Scenario: No credential for a server that requires one
 

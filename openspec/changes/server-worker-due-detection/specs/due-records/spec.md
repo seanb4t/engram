@@ -232,6 +232,34 @@ time. At that time, the record SHALL be due again in the kind that its window th
 - **WHEN** the caller snoozes it until one hour from now
 - **THEN** the outcome for the record is `after_expiry`
 
+### Requirement: Snooze acts only on a due, live record
+
+IF the owner snoozes a record that is not due now, or that is archived or superseded, THEN the
+outcome SHALL be `not_due` and the record SHALL NOT change.
+
+#### Scenario: Snooze a record that is not due yet
+
+- **GIVEN** the caller owns a record with `not_before` in seven days and no `not_after`
+- **WHEN** the caller snoozes it until one hour from now
+- **THEN** the outcome for the record is `not_due`, and its `not_before` does not change
+
+#### Scenario: Snooze an archived record
+
+- **GIVEN** the caller owns an archived record that its window makes `revealed`
+- **WHEN** the caller snoozes it until one hour from now
+- **THEN** the outcome for the record is `not_due`, and its `not_before` does not change
+
+### Requirement: A failed snooze keeps no old mark
+
+IF a snooze fails part way, THEN the record SHALL NOT keep an acknowledged kind or a noticed kind
+from before the snooze.
+
+#### Scenario: The move of the reveal time fails
+
+- **GIVEN** the caller acknowledged a revealed record
+- **WHEN** the caller snoozes it, and the write of `not_before` fails
+- **THEN** the call fails, and the record holds no acknowledged kind and no noticed kind
+
 ### Requirement: Done ends the due state
 
 WHEN the owner marks a windowed record done, the server SHALL stamp `due_done_at`. The due read

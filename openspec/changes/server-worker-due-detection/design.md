@@ -106,14 +106,22 @@ Kubernetes, or one who prefers a CronJob or a systemd timer, can run it on any s
 
 ### D3: A narrow store interface enforces the job limit
 
-`internal/worker/jobstore.go` (new) defines the only store surface that a job gets:
+`internal/worker/jobstore.go` (new) defines `JobStore`, the only write surface that a job gets.
+It has one method, `SetServerFields(ctx, id, match, fields)`. Each job also gets the read
+interface of its own scan: the due job takes a `DueScanner` with `ScanDueUnnoticed`. So a second
+job (#1094) adds its own read interface, and `JobStore` does not change.
 
-- read methods for the scan that the job needs, and
-- `SetServerFields(ctx, id, match, fields)`. If a key is outside the allowlist of the job, it
-  rejects the whole call before any write. It writes with a partial `SetPayload` whose points
-  selector is a filter: the id, plus the `match` clause that made the record a candidate. The
-  write lands only while the record still matches. So a stamp that races a snooze, a done or an
-  archive writes nothing, and the next run decides again.
+`SetServerFields` has two key checks, and each rejects the whole call before any write:
+
+- The store rejects every key outside its set of server-owned keys. Today the set is
+  `due_noticed_kind` and `due_noticed_at`. So the store itself cannot write `content`, `owner`
+  or any other key through this method, whoever calls it.
+- The job wrapper rejects every key outside the allowlist of the job.
+
+It writes with a partial `SetPayload` whose points selector is a filter: the id, plus the
+`match` clause that made the record a candidate. The write lands only while the record still
+matches. So a stamp that races a snooze, a done or an archive writes nothing, and the next run
+decides again.
 
 The interface has no method that creates, upserts, supersedes, archives, restores or deletes a
 record, so a job cannot call one. The allowlist is a constant per job. The due job allows
@@ -123,8 +131,8 @@ proposals gets a proposal method on this interface. The due job files none.
 The allowlist is a Go constant. No setting and no flag reads into it, so no configuration can
 widen it. Two tests fail if the limit goes:
 
-- `TestJobStoreMethodSet` reads the method set of the job store interface by reflection and
-  compares it with the allowed set. A new create, upsert, supersede, archive, restore or delete
+- `TestJobStoreMethodSet` reads the method set of `JobStore` by reflection and compares it with
+  `SetServerFields` alone. A new create, upsert, supersede, archive, restore or delete
   method fails the test.
 - `TestJobStoreAllowlist` calls `SetServerFields` of the due job with `content`, `summary`,
   `tags`, `owner`, `scope`, `visibility`, `not_before`, `not_after`, `archived_at`,
@@ -133,6 +141,8 @@ widen it. Two tests fail if the limit goes:
   record must keep every key byte for byte. The `due_*` keys are the nearest neighbours of the
   allowlist, so a prefix rule fails the test. `archived_at` stands for an archive and
   `superseded_by` for a supersession.
+- `TestStoreServerFieldKeys` calls `Store.SetServerFields` directly with the same keys. Each
+  call must fail with the record unchanged, so the store check holds without the job wrapper.
 
 The alternative considered:
 
@@ -205,19 +215,24 @@ Each action writes only its own keys:
 | Action | Precondition | Writes |
 |---|---|---|
 | acknowledge | due now | `due_ack_kind`, `due_ack_at` |
-| snooze | has a window, not done, `until` before `not_after` | `not_before`, and clears the four mark keys |
+| snooze | due now, not done, not archived, not superseded, `until` before `not_after` | `not_before`, and clears the four mark keys |
 | done | has a window | `due_done_at` |
 
 Each action reads and writes under `s.locker.Lock(ctx, id)`, the per-record lock that
 `ArchiveAs` and `Update` take. Acknowledge and done write with a partial `SetPayload`. Snooze
-writes `not_before` and removes the four mark keys with `DeletePayload`. The five keys are also
+first removes the four mark keys with `DeletePayload`, then writes `not_before`. If the second
+write fails, the record keeps its old reveal time with no mark, so it shows as due again and the
+caller sees the error. The reverse order could leave an old acknowledged kind on a record whose
+reveal time moved, and that record would stay hidden. The five keys are also
 fields of `store.Memory`, read by `fromPayload` and written by `payload()`, as `ArchivedAt` is.
 So the whole-payload `Upsert` of `Store.Update` keeps them, and `update_memory` cannot erase a
 mark. The due job does not take the lock. A stamp that `Update` overwrites is lost, and the
 next run stamps again.
 
 No action asks for consent through elicitation. None deletes or overwrites content, and each
-outcome is visible in the result. The CLI verbs are not destructive, so they do not preview.
+outcome is visible in the result. Done has no undo in this change (#1131), so the
+curating-memory skill and the tool description tell an agent to mark a record done only on the
+user's word, as they do for acknowledge and snooze. The CLI verbs are not destructive, so they do not preview.
 
 - Alternative: three MCP tools. Rejected. Each tool costs context in every session, and the
   three share one shape.
@@ -259,8 +274,9 @@ scope. When the page is full, the line says "at least" before the count. When th
 and holds no record of another scope, the line says that the count is unknown and names
 `engram due`, because older records of other scopes can be past the page. The JSON primer gives
 that case as `count` 0 with `at_least` true. A Connect `unimplemented` answer
-omits the line. Every other error fails prime as the other calls do, because they share the
-server and the credential.
+omits the line. Every other error of the due read gives a line that says the count is unknown
+and names the failure, and prime succeeds. The due line is advice, so a failed due read does not
+cost the session its rules and digest. The JSON primer gives that case in `due.error`.
 
 ### D11: Settings
 
@@ -448,6 +464,8 @@ time and do not depend on the job (D4).
 | Invalid due reads are rejected | D8 |
 | Acknowledge hides a due record until its kind changes | D5, D7 |
 | Snooze moves the reveal time | D7, D9 |
+| Snooze acts only on a due, live record | D7 |
+| A failed snooze keeps no old mark | D7 |
 | Done ends the due state | D7 |
 | mark_due reports one outcome per id | D7 |
 | The owner verbs change only their own keys | D7, D12 |
@@ -461,6 +479,8 @@ time and do not depend on the job (D4).
 | Prime emits a session primer | D10 |
 | Primer output format | D10 |
 | Prime failures | D10 |
+| A failed due read keeps the primer | D10 |
+| Recall payload indexes ensured on every provisioning | D12 |
 
 ## Reuse
 
@@ -491,7 +511,7 @@ time and do not depend on the job (D4).
 
 ## Invariants
 
-- I1: A job run writes no payload key outside the allowlist of its job. Enforced: `internal/worker/jobstore.go`. Test: `TestModelWorkerJobLimit`.
+- I1: A job run writes no payload key outside the allowlist of its job. Enforced: `internal/worker/jobstore.go`, and `internal/store/due.go` (`Store.SetServerFields`) for the server-owned key set. Test: `TestModelWorkerJobLimit` and `TestStoreServerFieldKeys`.
 - I2: A job run never creates, supersedes, archives, restores or deletes a record. Enforced: `internal/worker/jobstore.go`. Test: `TestModelWorkerJobLimit`.
 - I3: The due list of a caller holds only records that the caller owns. Enforced: `internal/store/due.go`. Test: `TestModelDue`.
 - I4: For any window, clock and lead, the stored filter and the kind function agree on the kind. Enforced: `internal/store/due.go`. Test: `TestPropertyDueKind`.
@@ -499,7 +519,7 @@ time and do not depend on the job (D4).
 - I6: `mark_due` writes only the keys of its action. Enforced: `internal/store/due.go` (`Store.MarkDue`). Test: `TestModelDue`.
 - I7: `engram serve` registers no job. Enforced: `cmd/engram/worker.go`, the one importer of `internal/worker` in the module. Test: `TestServeRunsNoJob`.
 - I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/worker.go` (`run`). Test: `TestWorkerDueFlag`.
-- I9: A `mark_due` mark survives `update_memory`. Enforced: `internal/store/store.go` (`Store.Update`, which re-reads the marks under the record lock, with `payload()` and `fromPayload`). Test: `TestModelDue`.
+- I9: A `mark_due` mark survives `update_memory`. Enforced: `internal/store/store.go` (`Store.Update`, which re-reads the marks under the record lock, with `payload()` and `fromPayload`). Test: `TestModelDue` and `TestDueMarksSurviveStaleUpdate`.
 
 ## Not covered
 
@@ -511,7 +531,7 @@ time and do not depend on the job (D4).
 - Clock skew between serve and the worker can make the two disagree on a kind for the size of
   the skew. Both use the host clock, as the recall gate does.
 - Done has no undo verb in this change. It changes only the due list, so the cost of a mistake
-  is low. A follow-up issue can add one.
+  is low. #1131 adds one.
 - With more than 1000 due records in all scopes, the primer reads only the newest 1000. Its line
   says "at least" before the count, or says that the count is unknown when the page holds no
   record of another scope.
