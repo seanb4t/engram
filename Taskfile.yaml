@@ -109,6 +109,10 @@ tasks:
     desc: Benchmark tag counting (exact Facet vs paged Scroll) at production scale (needs Docker or ENGRAM_QDRANT_TEST_ADDR)
     cmds:
       - ENGRAM_BENCH_TAGS=1 go test ./internal/store/ -run '^$' -bench BenchmarkFacetTags -benchtime 3x -count=1
+  bench:due:
+    desc: Benchmark the due job scan and the due read at production shape (needs Docker or ENGRAM_QDRANT_TEST_ADDR)
+    cmds:
+      - ENGRAM_BENCH_DUE=1 go test ./internal/store/ -run '^$' -bench BenchmarkDue -benchtime 20x -count=1
   eval:summary:
     desc: Score whether the configured summary model preserves caveats (needs a live gateway+model)
     cmds:
