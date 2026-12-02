@@ -144,12 +144,11 @@ type mutationResult struct {
 	ShortID string
 }
 
-// errRuleImmutable is the typed sentinel for the rule-immutability rejections
-// (a rule cannot be made private, un-shared, or content-summary-broken via
-// update_memory/set_visibility — delete it instead). errors.Is-matchable so
-// the Connect error mapper (17-04) maps it without string-matching. Distinct
-// from the pre-existing errStaleSummary (summary.go:16), which is REUSED
-// unchanged, not redeclared here (review round-2 BLOCKER 2).
+// errRuleImmutable is the typed sentinel for the rule-immutability rejections:
+// a rule's visibility cannot move off its tier's value (shared for repository
+// and project rules, private for rule:user), and update_memory/set_visibility
+// cannot break its summary. errors.Is-matchable so the Connect error mapper
+// maps it without string-matching. It is distinct from errStaleSummary.
 var errRuleImmutable = errors.New("a rule's visibility follows its tier")
 
 // errRuleNotSupersedable is the typed sentinel for the supersede_memory rule

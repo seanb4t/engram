@@ -324,7 +324,7 @@ func TestWriteParity(t *testing.T) {
 		// Change cli-parity: StoreRule is a straight port of StoreDiscovery,
 		// so it takes the same two parity cases — identical effect on a
 		// success, identical rejection on a cross-owner replace — plus the
-		// always-shared posture the rule core enforces on both lanes.
+		// tier-derived visibility the rule core enforces on both lanes.
 		t.Run("success", func(t *testing.T) {
 			ctx := context.Background()
 			const owner = "actor-parity-rule"

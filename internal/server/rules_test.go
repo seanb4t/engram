@@ -341,8 +341,8 @@ func TestUpdateMemoryRuleGuard(t *testing.T) {
 }
 
 // TestUpdateMemoryRuleGuardRejectsUnshare pins that update_memory cannot be used
-// to un-share a rule — the rules-are-always-shared invariant set_visibility
-// enforces must hold on the update path too.
+// to un-share a repository rule — the tier-derived rule visibility that
+// set_visibility enforces must hold on the update path too.
 func TestUpdateMemoryRuleGuardRejectsUnshare(t *testing.T) {
 	d := testDeps(t)
 	ctx := context.Background()

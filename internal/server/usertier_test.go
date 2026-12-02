@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Sean Brandt
 
-// This file proves the user scope tier (#1077) against a real Qdrant: the
+// Tests of the user scope tier against a real Qdrant: the
 // three exact scope strings, the tail rejection, owner-only reads (the
 // shared-bucket exclusion and the user-tier-private Cedar forbid), the
 // never-shared write guard, and the rule tier's visibility.
@@ -54,7 +54,8 @@ func newUserTierOwner(t *testing.T, label string) userTierOwner {
 }
 
 // seedRecord writes a record straight to the store, bypassing every write
-// guard: it stands for a record stored before this change.
+// guard: it stands for a record the write guards refuse, such as a user-tier
+// record stored shared.
 func seedRecord(t *testing.T, d *deps, o userTierOwner, sc, category, visibility string) store.Memory {
 	t.Helper()
 	ctx := context.Background()

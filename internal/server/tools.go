@@ -2368,6 +2368,7 @@ func (d *deps) updateMemory(ctx context.Context, c caller, a updateArgs) (mutati
 			return mutationResult{}, fmt.Errorf("%w — store the rule in the other tier or delete it instead", errRuleImmutable)
 		}
 	} else if a.Shared != nil && *a.Shared && scope.IsUserTier(cur.Scope) {
+		// A user-tier memory or discovery never becomes shared.
 		rule, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
 		return mutationResult{}, conditionalErrf(classPrecondition, rule)
 	}
@@ -2517,8 +2518,8 @@ func (d *deps) setVisibility(ctx context.Context, c caller, a setVisibilityArgs)
 	if err != nil {
 		return mutationResult{}, err
 	}
-	// A rule's visibility follows its tier: reject any visibility change on a
-	// rule. Read the record to learn its category (ResolvePointID returns only
+	// A rule's visibility follows its tier: reject every set_visibility call
+	// on a rule. Read the record to learn its category (ResolvePointID returns only
 	// the UUID). Run this BEFORE the write-ownership gate so the actionable
 	// tier message wins over an owner-only ErrNotFound. This is not a leak:
 	// GetReadable applies the read filter, so another caller's rule:user rule

@@ -119,7 +119,7 @@ func TestDecisionLogCarriesOnlyAllowlistedFields(t *testing.T) {
 // unexported by design (D-03), and every attribute this package's policies
 // read is either `has`-guarded or a plain cedar.String built from a Go
 // string (entities.go) — no input reachable through the public
-// DecideBucket/DecideRecord API against the embedded four-policy corpus can
+// DecideBucket/DecideRecord API against the embedded five-policy corpus can
 // ever produce a Cedar evaluation error, so the "error-carrying" case has no
 // real-world reachable input. This test constructs Decision values directly
 // instead — only this package's own test file can do that, since diag is
