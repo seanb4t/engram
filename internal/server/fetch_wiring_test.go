@@ -57,8 +57,12 @@ func TestFetchWiring(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.provider.Fetch(context.Background(), tg); err != nil {
+		page, err := f.provider.Fetch(context.Background(), tg)
+		if err != nil {
 			t.Fatalf("Fetch = %v", err)
+		}
+		if page.FetchedAt.Nanosecond() != 0 {
+			t.Fatalf("FetchedAt = %v, want second precision so the receipt matches source.fetched_at", page.FetchedAt)
 		}
 		h := <-got
 		if h.Get("User-Agent") != "engram-fetch" || h.Get("Cookie") != "" || h.Get("Authorization") != "" {
