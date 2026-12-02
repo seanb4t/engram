@@ -650,7 +650,11 @@ flag.
 | `shared` | bool | yes | `true` = readable by any authenticated caller; `false` = private |
 
 Only the record owner can change visibility. Sharing grants read, never write.
-Returns `"visibility updated"` on success.
+A record in the user tier (scope `user` or `discovery:user`) cannot become
+shared: <!-- engram:rule:start user-tier-not-shareable -->a user-tier record stays private<!-- engram:rule:end user-tier-not-shareable -->,
+so `shared: true` on it fails with `field=shared hint=not_applicable`, and
+`shared: false` succeeds and changes nothing. Returns `"visibility updated"`
+on success.
 
 ---
 
@@ -660,32 +664,36 @@ Persist a **normative rule** (repository/project ground truth) that agents must
 follow. An agent may notice a rule candidate and propose it to the user;
 `store_rule` is called only after the user says yes — never promote a rule
 unilaterally. See the `curating-memory` skill for the recognition triggers and
-the proposal protocol. Rules live in a dedicated `rule:repo:*` /
-`rule:project:*` scope, are always shared, and surface as a session-start
-index.
+the proposal protocol. Rules live in a dedicated `rule:repo:*`,
+`rule:project:*` or `rule:user` scope and surface as a session-start index. A
+rule's visibility follows its tier: a repository or project rule is `shared`,
+and a rule in `rule:user` is private, reachable by its owner alone, and listed
+in every repository of that owner.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
 | `content` | string | yes | The full rule text (normative constraint); max 8 KiB |
-| `scope` | string | yes | `rule:repo:<repo>` or `rule:project:<project>` |
+| `scope` | string | yes | `rule:repo:<repo>`, `rule:project:<project>` or `rule:user`; a tailed `rule:user:<x>` fails with `field=scope hint=format` |
 | `summary` | string | yes | One-line index entry: a single physical line (no newlines), max 256 bytes |
 | `tags` | string[] | no | Concern-area labels, e.g. `vcs`, `deploy`, `authz` |
 | `id` | string | no | Omit to create; supply the UUID **or `short_id`** to replace in place |
 
-`category` (`rule`), `source` (`user-said`), and `visibility` (`shared`) are all
-server-set; do not supply them. The summary is stored as a client-authored
+`category` (`rule`), `source` (`user-said`), and `visibility` (`shared` in the
+repository and project tiers, private in `rule:user`) are all server-set; do not
+supply them. The summary is stored as a client-authored
 summary. A replace (`id` set to the existing UUID or `short_id`) preserves the
 record's existing `short_id`, so handles cited elsewhere keep resolving.
-`set_visibility` is rejected for rules — they are always shared — and so is
-`supersede_memory`; both correction paths are closed, so retiring a rule
-means deleting it.
+`set_visibility` is rejected for rules, because a rule's visibility follows its
+tier, and `update_memory` rejects a `shared` value that differs from the tier.
+`supersede_memory` rejects a rule too, because rules cannot be superseded.
+Retiring a rule means deleting it.
 
 Returns the stored rule's `id` and `short_id`.
 
 The same write exists on the Connect `EngramService` as the `StoreRule` RPC
 (`StoreRuleRequest{content, scope, summary, tags, id}` →
 `StoreRuleResponse{id, short_id}`), delegating to the identical core: the
-same always-shared posture, the same `short_id` preservation on replace, the
+same tier-based visibility, the same `short_id` preservation on replace, the
 same `not_found` for a rule you do not own, and the same `field=`/`hint=`
 rejections. It is CSRF-gated like every other Connect write. The CLI reaches
 it as `engram store-rule`.

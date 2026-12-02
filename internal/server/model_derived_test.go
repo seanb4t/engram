@@ -21,6 +21,7 @@ import (
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
 	"github.com/seanb4t/engram/gen/go/engram/v1/engramv1connect"
+	"github.com/seanb4t/engram/internal/scope"
 	"github.com/seanb4t/engram/internal/surfaces"
 )
 
@@ -555,6 +556,21 @@ type surfaceBreak struct {
 	tool    string
 	args    func(in fixtureInput) map[string]any
 	connect func(l *lanes, in fixtureInput) error
+	// seedScope names a scope outside the case's own that the break writes
+	// to, which the case also cleans up.
+	seedScope string
+}
+
+// seedUserTier stores one private record in the user tier on a lane's core
+// and returns its id.
+func seedUserTier(d *deps, owner string) string {
+	id, _, err := d.storeMemory(context.Background(), callerForOwner(owner), storeArgs{
+		Content: "a preference", Scope: scope.User, Source: "user-said", Category: "preference",
+	})
+	if err != nil {
+		panic(fmt.Sprintf("seed user tier: %v", err))
+	}
+	return id
 }
 
 func scheduleOver(in fixtureInput, mut func(*engramv1.ScheduleMemoryRequest)) error {
@@ -602,6 +618,17 @@ var surfaceBreaks = map[string]surfaceBreak{
 			})
 		},
 	},
+	surfaces.RuleUserTierNotShareable: {
+		tool:      "set_visibility",
+		seedScope: scope.User,
+		args: func(in fixtureInput) map[string]any {
+			return map[string]any{"id": seedUserTier(in.l.mcpDeps, in.l.owner), "shared": true}
+		},
+		connect: func(l *lanes, _ fixtureInput) error {
+			req := &engramv1.SetVisibilityRequest{Id: seedUserTier(l.conn, l.owner), Visibility: engramv1.Visibility_VISIBILITY_SHARED}
+			return callWrite(context.Background(), l.wire.SetVisibility, req, wireActor)
+		},
+	},
 	surfaces.RulePagingMutuallyExclusive: {
 		connect: func(l *lanes, in fixtureInput) error {
 			req := &engramv1.ListMemoriesRequest{Scope: in.scope, CursorMode: true, Offset: 1}
@@ -638,6 +665,9 @@ func testSurfaceRuleParity(t *testing.T, l *lanes, run *caseRun) {
 			run.n++
 			scope := fmt.Sprintf("model-derived:%s:%d", run.run, run.n)
 			defer l.cleanup(scope)
+			if b.seedScope != "" {
+				defer l.cleanup(b.seedScope)
+			}
 			in := fixtureInput{scope: scope, l: l}
 			wantField := strings.Join(rule.Fields, ",")
 			got := map[string]outcome{"Connect": connectOutcome(b.connect(l, in))}

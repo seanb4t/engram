@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/seanb4t/engram/internal/surfaces"
+
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -149,7 +151,8 @@ func init() {
 	updateCmd.Flags().StringVar(&updateContent, "content", "", "replace the content (re-embeds)")
 	updateCmd.Flags().StringVar(&updateSummary, "summary", "", "replace the client-authored summary")
 	updateCmd.Flags().StringSliceVar(&updateTags, "tags", nil, `replace the tag set (re-embeds); --tags "" clears it; omit to preserve it`)
-	updateCmd.Flags().BoolVar(&updateShared, "shared", false, "make the record readable by every authenticated caller; mutually exclusive with --private")
+	userTier, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
+	updateCmd.Flags().BoolVar(&updateShared, "shared", false, "make the record readable by every authenticated caller; mutually exclusive with --private; "+userTier.Sentence)
 	updateCmd.Flags().BoolVar(&updatePrivate, "private", false, "make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared")
 	updateCmd.MarkFlagsMutuallyExclusive("shared", "private")
 	registerDestructive(updateCmd, &updateApply, updatePreview, updateApplyRun)

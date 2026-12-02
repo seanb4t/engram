@@ -95,6 +95,9 @@ var (
 	// alone and has no jsonschema-tag or proto-comment counterpart, so this
 	// is unioned only into SurfaceCobraUsage below, the same treatment
 	// cobraDestructiveFields/cobraVerifyFields/cobraPurgeFields get.
+	// protoUpdateMemoryFields mirrors UpdateMemoryRequest's declared fields
+	// (engram.proto): user-tier-not-shareable composes onto its shared field.
+	protoUpdateMemoryFields = []string{"id", "content", "shared", "tags", "summary", "update_mask"}
 	cobraSummarizeFields = []string{"scope", "all-scopes", "dry-run", "older-than", "limit", "timeout", "output"}
 )
 
@@ -111,7 +114,7 @@ func exposedForTest() map[Surface][]string {
 		// scan the WHOLE proto file (every message), not one message at a
 		// time, so a rule whose fields live only on ScheduleMemoryRequest
 		// still resolves here exactly as it does against the live tree.
-		SurfaceProtoComment: append(append([]string{}, protoListMemoriesFields...), protoScheduleMemoryFields...),
+		SurfaceProtoComment: append(append(append([]string{}, protoListMemoriesFields...), protoScheduleMemoryFields...), protoUpdateMemoryFields...),
 	}
 }
 

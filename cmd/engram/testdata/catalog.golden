@@ -1413,7 +1413,7 @@
           "name": "shared",
           "type": "bool",
           "default": "false",
-          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private"
+          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private"
         },
         {
           "name": "timeout",
@@ -2360,7 +2360,7 @@
           "name": "shared",
           "type": "bool",
           "default": "false",
-          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private"
+          "usage": "make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private"
         },
         {
           "name": "summary",

@@ -150,4 +150,11 @@ type mutationResult struct {
 // the Connect error mapper (17-04) maps it without string-matching. Distinct
 // from the pre-existing errStaleSummary (summary.go:16), which is REUSED
 // unchanged, not redeclared here (review round-2 BLOCKER 2).
-var errRuleImmutable = errors.New("rules are always shared")
+var errRuleImmutable = errors.New("a rule's visibility follows its tier")
+
+// errRuleNotSupersedable is the typed sentinel for the supersede_memory rule
+// rejection: list_rules presents the complete rule set, so a rule is
+// corrected by update or replace, or retired by delete, never superseded.
+// The console supersede dialog parses its text (ui/src/lib/curation/
+// supersede-rejection.ts RULE_RE); change both together.
+var errRuleNotSupersedable = errors.New("rules cannot be superseded")

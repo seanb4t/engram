@@ -278,8 +278,8 @@ func TestSetVisibilityRejectsRule(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected set_visibility on a rule to be rejected")
 	}
-	if !strings.Contains(err.Error(), "always shared") {
-		t.Errorf("expected 'always shared' message, got %v", err)
+	if !strings.Contains(err.Error(), "a rule's visibility follows its tier") {
+		t.Errorf("expected the tier message, got %v", err)
 	}
 	if !errors.Is(err, errRuleImmutable) {
 		t.Errorf("want errRuleImmutable, got %v", err)

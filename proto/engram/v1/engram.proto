@@ -361,6 +361,9 @@ message UpdateMemoryRequest {
   };
   string id = 1 [(buf.validate.field).string.min_len = 1];
   string content = 2;
+  // engram:rule:start user-tier-not-shareable
+  // a user-tier record stays private
+  // engram:rule:end user-tier-not-shareable
   bool shared = 3;
   repeated string tags = 4;
   string summary = 5;

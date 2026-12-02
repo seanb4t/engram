@@ -580,7 +580,7 @@ Flags:
       --output string           output format: "json" or "text" (default: detect from stdout)
       --private[=true|false]    make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
-      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private
+      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private
       --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
       --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
 ```
@@ -1019,7 +1019,7 @@ Flags:
       --output string           output format: "json" or "text" (default: detect from stdout)
       --private[=true|false]    make the record private again; rejected for a rule (delete the rule instead); mutually exclusive with --shared
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
-      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private
+      --shared[=true|false]     make the record readable by every authenticated caller; mutually exclusive with --private; a user-tier record stays private
       --summary string          replace the client-authored summary
       --tags strings            replace the tag set (re-embeds); --tags "" clears it; omit to preserve it
       --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")

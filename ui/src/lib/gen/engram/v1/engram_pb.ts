@@ -1171,6 +1171,10 @@ export type UpdateMemoryRequest = Message<"engram.v1.UpdateMemoryRequest"> & {
   content: string;
 
   /**
+   * engram:rule:start user-tier-not-shareable
+   * a user-tier record stays private
+   * engram:rule:end user-tier-not-shareable
+   *
    * @generated from field: bool shared = 3;
    */
   shared: boolean;
