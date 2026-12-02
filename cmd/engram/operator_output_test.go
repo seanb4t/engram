@@ -678,6 +678,8 @@ func timeoutGroupCaseArgs(t *testing.T, name string) (args []string, env map[str
 		return []string{"scheduled", "--server", deadServer, "--scope", "s", "--timeout", "0"}, nil
 	case "search-discovery":
 		return []string{"search-discovery", "--server", deadServer, "--query", "q", "--timeout", "0"}, nil
+	case "fetch":
+		return []string{"fetch", "https://pkg.go.dev/", "--server", deadServer, "--question", "q", "--timeout", "0"}, nil
 	case "archive":
 		return []string{"archive", "some-id", "--server", deadServer, "--timeout", "0"}, nil
 	case "restore":

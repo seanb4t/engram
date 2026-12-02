@@ -28,6 +28,8 @@ type Config struct {
 	Summarize   SummarizeConfig   `koanf:"summarize"`
 	OpenAI      OpenAIConfig      `koanf:"openai"`
 	Decisions   DecisionsConfig   `koanf:"decisions"`
+	Fetch       FetchConfig       `koanf:"fetch"`
+	Egress      EgressConfig      `koanf:"egress"`
 	Search      SearchConfig      `koanf:"search"`
 	OIDC        OIDCConfig        `koanf:"oidc"`
 	ServiceAuth ServiceAuthConfig `koanf:"service_auth"`
@@ -274,6 +276,24 @@ type DecisionsConfig struct {
 	// characters, sent to the provider for each side of a consolidate
 	// candidate pair.
 	VerdictStateChars string `koanf:"verdict_state_chars"`
+}
+
+// FetchConfig selects the fetch provider of fetch_source. An empty Provider
+// keeps the fetch off: no provider, no outbound request, no model call. The
+// bounds are checked only while a provider is set.
+type FetchConfig struct {
+	Provider         string `koanf:"provider"`
+	MaxAnswerChars   string `koanf:"max_answer_chars"`
+	ReduceInputChars string `koanf:"reduce_input_chars"`
+	ReduceTimeout    string `koanf:"reduce_timeout"`
+}
+
+// EgressConfig holds the shared rules for every server request to a URL that
+// a caller supplies (internal/egress). Only the fetch tool reads them.
+type EgressConfig struct {
+	AllowedHosts string `koanf:"allowed_hosts"`
+	Timeout      string `koanf:"timeout"`
+	MaxBytes     string `koanf:"max_bytes"`
 }
 
 // SearchConfig selects the search-path (`search_memory`/`search_discovery`)

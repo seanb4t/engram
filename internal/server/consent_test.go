@@ -132,7 +132,7 @@ func FuzzConsentRequestState(f *testing.F) {
 		if err != nil {
 			f.Fatalf("marshal: %v", err)
 		}
-		return base64.RawURLEncoding.EncodeToString(append(payload, s.tag(payload)...))
+		return s.token.seal(payload)
 	}
 	state := sign()
 	// Pad the tool name until the encoding has spare trailing bits to flip.

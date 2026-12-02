@@ -10,10 +10,8 @@ package server
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -27,7 +25,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/seanb4t/engram/internal/store"
-	"github.com/seanb4t/engram/internal/webauth"
 )
 
 const (
@@ -41,28 +38,22 @@ const (
 // consentSigner issues and verifies the request state that binds a consent
 // answer to one tool, caller, argument set and set of records to change.
 type consentSigner struct {
-	key []byte
-	now func() time.Time
+	token signedToken
+	now   func() time.Time
 }
 
 // newConsentSigner derives the signing key from cookieKey, so replicas that
 // share it accept each other's states. Without one it uses a random per-process
 // key. A nil now means time.Now.
 func newConsentSigner(cookieKey []byte, now func() time.Time) (*consentSigner, error) {
-	if len(cookieKey) == 0 {
-		cookieKey = make([]byte, 32)
-		if _, err := rand.Read(cookieKey); err != nil {
-			return nil, fmt.Errorf("generate consent key: %w", err)
-		}
-	}
-	key, err := webauth.DeriveKey(cookieKey, consentKeyLabel)
+	token, err := newSignedToken(cookieKey, consentKeyLabel)
 	if err != nil {
 		return nil, err
 	}
 	if now == nil {
 		now = time.Now
 	}
-	return &consentSigner{key: key, now: now}, nil
+	return &consentSigner{token: token, now: now}, nil
 }
 
 // consentBinding is what a consent answer is valid for.
@@ -104,12 +95,6 @@ func consentHash(v any) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func (s *consentSigner) tag(payload []byte) []byte {
-	mac := hmac.New(sha256.New, s.key)
-	mac.Write(payload)
-	return mac.Sum(nil)
-}
-
 // issue returns a fresh input request id and the signed state that names it.
 func (s *consentSigner) issue(b consentBinding) (requestID, state string, err error) {
 	var nonce [8]byte
@@ -125,24 +110,14 @@ func (s *consentSigner) issue(b consentBinding) (requestID, state string, err er
 	if err != nil {
 		return "", "", fmt.Errorf("encode consent state: %w", err)
 	}
-	return requestID, base64.RawURLEncoding.EncodeToString(append(payload, s.tag(payload)...)), nil
+	return requestID, s.token.seal(payload), nil
 }
 
 // verify checks state against the current call and returns the input request id
 // it was issued for. The id is empty when the verdict is consentStateInvalid.
 func (s *consentSigner) verify(state string, b consentBinding) (string, consentVerdict) {
-	// The base64 decoder skips CR and LF even in strict mode, and strict mode
-	// is what rejects a flipped unused trailing bit: without both checks a
-	// mutated string decodes to the signed bytes.
-	if strings.ContainsAny(state, "\r\n") {
-		return "", consentStateInvalid
-	}
-	raw, err := base64.RawURLEncoding.Strict().DecodeString(state)
-	if err != nil || len(raw) <= sha256.Size {
-		return "", consentStateInvalid
-	}
-	payload, tag := raw[:len(raw)-sha256.Size], raw[len(raw)-sha256.Size:]
-	if !hmac.Equal(tag, s.tag(payload)) {
+	payload, ok := s.token.open(state)
+	if !ok {
 		return "", consentStateInvalid
 	}
 	var st consentState

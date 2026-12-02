@@ -842,3 +842,21 @@ func TestBuildCatalogCommandNamesEqualWalkedKeys(t *testing.T) {
 		}
 	})
 }
+
+// TestCatalogFetchRow holds the "Fetch row" scenario: fetch is the one
+// open-world verb, and it is read-only and idempotent.
+func TestCatalogFetchRow(t *testing.T) {
+	t.Run("Fetch row", func(t *testing.T) {
+		for _, c := range decodeCatalog(t).Commands {
+			if c.Name != "fetch" {
+				continue
+			}
+			b := c.BlastRadius
+			if !b.ReadOnly || b.Destructive || !b.Idempotent || !b.OpenWorld {
+				t.Fatalf("fetch blast radius = %+v, want read_only, idempotent and open_world true, destructive false", b)
+			}
+			return
+		}
+		t.Fatal("the catalog has no fetch entry")
+	})
+}

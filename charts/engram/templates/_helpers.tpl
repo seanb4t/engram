@@ -89,6 +89,30 @@
       key: "{{ .Values.memory.decisions.apiKeySecret.key }}"
 {{- end }}
 {{- end }}
+{{- /* Fetch through engram (#1106). An empty provider omits every
+       ENGRAM_FETCH_* variable, so the fetch stays off. */}}
+{{- if .Values.memory.fetch.provider }}
+- { name: ENGRAM_FETCH_PROVIDER, value: "{{ .Values.memory.fetch.provider }}" }
+{{- with .Values.memory.fetch.maxAnswerChars }}
+- { name: ENGRAM_FETCH_MAX_ANSWER_CHARS, value: "{{ . }}" }
+{{- end }}
+{{- with .Values.memory.fetch.reduceInputChars }}
+- { name: ENGRAM_FETCH_REDUCE_INPUT_CHARS, value: "{{ . }}" }
+{{- end }}
+{{- with .Values.memory.fetch.reduceTimeout }}
+- { name: ENGRAM_FETCH_REDUCE_TIMEOUT, value: "{{ . }}" }
+{{- end }}
+{{- end }}
+{{- /* Shared egress rules (#1106, #1094). Each value renders only when set. */}}
+{{- with .Values.memory.egress.allowedHosts }}
+- { name: ENGRAM_EGRESS_ALLOWED_HOSTS, value: "{{ join "," . }}" }
+{{- end }}
+{{- with .Values.memory.egress.timeout }}
+- { name: ENGRAM_EGRESS_TIMEOUT, value: "{{ . }}" }
+{{- end }}
+{{- with .Values.memory.egress.maxBytes }}
+- { name: ENGRAM_EGRESS_MAX_BYTES, value: "{{ . }}" }
+{{- end }}
 {{- /* Search reranking (Jev, D-10). An unset or "lexical" ranker omits
        EVERY search variable, so the default render is byte-identical.
        Deliberately NOT nested under memory.decisions.provider — "jev"

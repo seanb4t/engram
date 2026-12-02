@@ -141,6 +141,15 @@ var registry = []field{
 	{Key: "decisions.concurrency", Env: "ENGRAM_DECISIONS_CONCURRENCY", Default: "4"},
 	{Key: "decisions.verdict_threshold", Env: "ENGRAM_DECISIONS_VERDICT_THRESHOLD", Default: "0.9"},
 	{Key: "decisions.verdict_state_chars", Env: "ENGRAM_DECISIONS_VERDICT_STATE_CHARS", Default: "1500"},
+	// fetch.* and egress.* are env-only keys. An empty fetch.provider keeps
+	// the fetch off.
+	{Key: "fetch.provider", Env: "ENGRAM_FETCH_PROVIDER"},
+	{Key: "fetch.max_answer_chars", Env: "ENGRAM_FETCH_MAX_ANSWER_CHARS", Default: "2000"},
+	{Key: "fetch.reduce_input_chars", Env: "ENGRAM_FETCH_REDUCE_INPUT_CHARS", Default: "60000"},
+	{Key: "fetch.reduce_timeout", Env: "ENGRAM_FETCH_REDUCE_TIMEOUT", Default: "60s"},
+	{Key: "egress.allowed_hosts", Env: "ENGRAM_EGRESS_ALLOWED_HOSTS"},
+	{Key: "egress.timeout", Env: "ENGRAM_EGRESS_TIMEOUT", Default: "10s"},
+	{Key: "egress.max_bytes", Env: "ENGRAM_EGRESS_MAX_BYTES", Default: "2097152"},
 	// search.* (D-01, D-09): brand-new keys, no Legacy value (nothing retired
 	// to guard against) and no Flag (deployment-topology values, the same
 	// decisions.* rationale above). search.ranker="jev" requires

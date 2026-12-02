@@ -96,6 +96,9 @@ type Client struct {
 	// there is no honored-zero escape hatch here. Mirrors
 	// internal/embed/embed.go's identical field.
 	maxTimeout time.Duration
+	// pageToken draws the fence token of a reduction. A test in this package
+	// replaces it to script the draws.
+	pageToken func() string
 }
 
 // Option customizes a Client.
@@ -183,6 +186,7 @@ func New(baseURL, apiKey, model string, maxChars int, opts ...Option) *Client {
 		// of silently overwritten by a default applied afterward (D-05, D-06).
 		drainBytes:   defaultDrainBytes,
 		drainTimeout: defaultDrainTimeout,
+		pageToken:    newPageToken,
 	}
 	for _, o := range opts {
 		o(c)
@@ -269,6 +273,22 @@ func (c *Client) Summarize(ctx context.Context, content string) (sum string, err
 		}
 	}()
 
+	s, err := c.complete(ctx, []chatMsg{
+		{Role: "system", Content: fmt.Sprintf(systemPromptTmpl, c.maxChars)},
+		{Role: "user", Content: fmt.Sprintf(userMessageTmpl, newFenceToken(), content)},
+	})
+	if err != nil {
+		return "", err
+	}
+	if r := []rune(s); len(r) > c.maxChars {
+		s = strings.TrimRight(string(r[:c.maxChars]), " ")
+	}
+	return s, nil
+}
+
+// complete sends one chat-completions request and returns the trimmed text of
+// the first choice. Summarize and Reduce share it.
+func (c *Client) complete(ctx context.Context, msgs []chatMsg) (string, error) {
 	reqBody, _ := json.Marshal(chatReq{
 		Model:       c.model,
 		Temperature: 0,
@@ -277,10 +297,7 @@ func (c *Client) Summarize(ctx context.Context, content string) (sum string, err
 		// applies its own default. See SummarizeConfig.MaxTokens for why this is
 		// decoupled from maxChars (reasoning-model headroom).
 		MaxTokens: c.maxTokens,
-		Messages: []chatMsg{
-			{Role: "system", Content: fmt.Sprintf(systemPromptTmpl, c.maxChars)},
-			{Role: "user", Content: fmt.Sprintf(userMessageTmpl, newFenceToken(), content)},
-		},
+		Messages:  msgs,
 	})
 	// D-13: the endpoint is built by the shared shape-aware join, not a naive
 	// concat — a base URL already ending in /v1 (every hosted chat provider's
@@ -314,10 +331,7 @@ func (c *Client) Summarize(ctx context.Context, content string) (sum string, err
 	}
 	s := strings.TrimSpace(out.Choices[0].Message.Content)
 	if s == "" {
-		return "", fmt.Errorf("chat completions: empty summary")
-	}
-	if r := []rune(s); len(r) > c.maxChars {
-		s = strings.TrimRight(string(r[:c.maxChars]), " ")
+		return "", fmt.Errorf("chat completions: empty answer")
 	}
 	return s, nil
 }
