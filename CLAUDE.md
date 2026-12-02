@@ -91,7 +91,7 @@ GSD was retired on 2026-10-03.
 Tools: `store_memory` / `schedule_memory` / `search_memory` / `list_memory` /
 `list_scheduled` / `get_memory` / `supersede_memory` / `update_memory` /
 `delete_memory` / `delete_all` / `archive_memory` / `restore_memory` /
-`related_memories` / `list_tags`. A record carries `content`,
+`related_memories` / `list_tags` / `list_due` / `mark_due`. A record carries `content`,
 `scope`, repo/workspace/worktree/base_dir, `source`, `category`, `tags`,
 `summary`/`summary_source` (client-authored or auto-generated digest; omit for none),
 `actor` (verified caller — server-set, never client-supplied), `owner` (caller's
@@ -169,6 +169,23 @@ records — deferred reveal holds across every scope) and paginates via an opaqu
 `cursor`/`next_cursor`, the same shape `list_memory` uses. Operators reclaim
 lapsed records with `engram prune-expired --apply` (preview
 by default without `--apply`; add `--older-than DUR` for a grace period).
+
+Due records (MCP `list_due` / `mark_due`, Connect `ListDue` / `MarkDue`, CLI `engram due` and
+`engram due ack|snooze|done`): a caller's own windowed record is due when its `not_before`
+passed (`revealed`), its `not_after` is within `ENGRAM_DUE_EXPIRY_LEAD` (default 24h,
+`expiring`) or its `not_after` passed (`expired`). Due is not a recall state and hides nothing.
+`list_due` spans every scope the caller owns unless `scope` is given, and a shared record of
+another caller is never due for you. `mark_due` takes `ids` (1 to 1000) and an `action`:
+`acknowledge` hides a record until its kind changes, `snooze` moves `not_before` to `until`, and
+`done` ends the due state. It returns one outcome per id in order, never previews, changes only
+its own server keys and never the content, and a record you do not own reads `not_found`.
+`engram prime` adds one line that counts due records in other scopes. The worker role (`engram
+worker`, chart `memory.worker.enabled`, off by default) runs the jobs that
+`ENGRAM_WORKER_JOBS` names, each only while its flag is on: the due job needs `due` in that
+list and the flag `worker.due` (default off, read at each run). `engram serve` runs no job. The
+due job stamps `due_noticed_kind` / `due_noticed_at` once per kind. The job limit is code, never
+a flag or a setting: a job writes only an allowlist of server-owned keys, never changes content,
+and never supersedes, archives or deletes a record.
 
 Supersession: `supersede_memory` corrects a record without losing history.
 `supersedes` is a set of one or more target ids (full UUID or `short_id`) — a

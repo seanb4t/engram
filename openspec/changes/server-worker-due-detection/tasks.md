@@ -41,12 +41,12 @@
 - [x] 5.1 Add `engram due`, `engram due ack`, `engram due snooze` and `engram due done` in `cmd/engram/client_due.go`. Add `TestClientDue` with one subtest per scenario of the covered requirements, against a fake Connect server. Verify with `go test -v ./cmd/engram -run TestClientDue` and its `--- PASS: TestClientDue` line. Covers: Due records are listed across the caller's scopes; Due records are acknowledged, snoozed and marked done by id
 - [x] 5.2 Add the catalog rows for the four due verbs and regenerate the surfaces. Add `TestCatalogDueRows` with the "Due done row" scenario. Verify with `task surfaces:gen && go test -v ./cmd/engram -run TestCatalogDueRows` and its `--- PASS: TestCatalogDueRows` line. Covers: Every new verb is catalogued with its blast radius
 - [x] 5.3 Add the due line to `cmd/engram/prime.go` as design D10 describes. Add `TestPrimeDue` with one subtest per scenario of the covered requirements, including "An older server without the due read". The existing prime tests pass unchanged. Verify with `go test -v ./cmd/engram -run 'TestPrime'` and its `--- PASS: TestPrimeDue` line. Covers: The primer counts due records in other scopes; Prime emits a session primer; Primer output format; Prime failures
-- [ ] 5.4 Document the due verbs and the primer line in docs-site `guides/cli.md`. Verify with `task lint:markdown`. Covers: none
+- [x] 5.4 Document the due verbs and the primer line in docs-site `guides/cli.md`. Verify with `task lint:markdown`. Covers: none
 
 ## 6. Guidance
 
 - [x] 6.1 Add a section on due records to the `curating-memory` skill. Read `list_due` on request. Acknowledge or snooze only on the user's word. Mark a handoff done after the next session picks it up. Never delete a record only because it is due. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
-- [ ] 6.2 Add the due read, `mark_due`, the worker role, the flag `worker.due` and the job limit to the CLAUDE.md memory contract, in one paragraph. Verify with `task lint:markdown`. Covers: none
+- [x] 6.2 Add the due read, `mark_due`, the worker role, the flag `worker.due` and the job limit to the CLAUDE.md memory contract, in one paragraph. Verify with `task lint:markdown`. Covers: none
 
 ## 7. Integration
 
