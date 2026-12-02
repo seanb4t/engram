@@ -7,7 +7,6 @@ This page lists every feature flag that engram declares in code. A flag guards t
 
 If you configure nothing, each flag resolves to its default variant. The variants column shows each variant as `name=value`. A test in `internal/flags` compares this table with the declarations in `internal/flags/registry.go`, so the two always agree.
 
-The code declares no flag yet.
-
 | Key | Type | Variants | Default | Issue | Remove when |
 |-----|------|----------|---------|-------|-------------|
+| `worker.due` | bool | off=false, on=true | `off` | #1078 | The chart turns the due job on by default for one release with no incident |

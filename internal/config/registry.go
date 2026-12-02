@@ -172,6 +172,15 @@ var registry = []field{
 	// flags.*: env-only deployment keys, no Legacy value and no
 	// Flag. flags.rules holds the ENGRAM_FLAGS JSON that internal/flags
 	// parses against the declared flags. flags.ofrep_token is a secret.
+	// worker.* and due.* (server-worker-due-detection D11): env-only
+	// deployment keys, no Legacy value and no Flag. worker.jobs is wiring:
+	// the jobs one worker process can run. Whether a named job runs is also
+	// gated by its feature flag (D16). due.expiry_lead is read by serve and
+	// the worker alike.
+	{Key: "worker.jobs", Env: "ENGRAM_WORKER_JOBS"},
+	{Key: "worker.listen_addr", Env: "ENGRAM_WORKER_LISTEN_ADDR", Default: ":8081"},
+	{Key: "due.interval", Env: "ENGRAM_DUE_INTERVAL", Default: "1m"},
+	{Key: "due.expiry_lead", Env: "ENGRAM_DUE_EXPIRY_LEAD", Default: "24h"},
 	{Key: "flags.rules", Env: "ENGRAM_FLAGS"},
 	{Key: "flags.provider", Env: "ENGRAM_FLAGS_PROVIDER", Default: "config"},
 	{Key: "flags.ofrep_url", Env: "ENGRAM_FLAGS_OFREP_URL"},

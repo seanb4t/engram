@@ -271,7 +271,8 @@ server and the credential.
 D16 explains why these four are configuration and the on switch of the job is a flag.
 
 All four load through `internal/config` (`internal/config/registry.go`,
-`internal/config/validate.go`), env first with a `--flag` override. `ENGRAM_DUE_EXPIRY_LEAD`
+`internal/config/validate.go`, `internal/config/worker.go`). They are env-only, as the fetch and
+egress keys are, because each is a deployment value that nobody types at a prompt. `ENGRAM_DUE_EXPIRY_LEAD`
 renders in `engram.containerEnv` (`charts/engram/templates/_helpers.tpl`), because serve and the
 worker both read it. `ENGRAM_WORKER_JOBS` and `ENGRAM_DUE_INTERVAL` render only in the worker
 template.

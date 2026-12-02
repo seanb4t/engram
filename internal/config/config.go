@@ -32,6 +32,8 @@ type Config struct {
 	Egress      EgressConfig      `koanf:"egress"`
 	Search      SearchConfig      `koanf:"search"`
 	Flags       FlagsConfig       `koanf:"flags"`
+	Worker      WorkerConfig      `koanf:"worker"`
+	Due         DueConfig         `koanf:"due"`
 	OIDC        OIDCConfig        `koanf:"oidc"`
 	ServiceAuth ServiceAuthConfig `koanf:"service_auth"`
 	UI          UIConfig          `koanf:"ui"`

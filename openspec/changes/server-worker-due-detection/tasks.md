@@ -3,9 +3,9 @@
 ## 1. Dependency and settings
 
 - [ ] 1.1 Add `github.com/go-co-op/gocron/v2` to `go.mod` at the latest release, as design D2 names. Verify with `go mod tidy && go build ./...`. Covers: none
-- [ ] 1.2 Add `ENGRAM_WORKER_JOBS`, `ENGRAM_WORKER_LISTEN_ADDR`, `ENGRAM_DUE_INTERVAL` and `ENGRAM_DUE_EXPIRY_LEAD` to `internal/config` with registry rows and the range rules of design D11. Add `TestWorkerSettings` with one subtest per scenario of its requirement, plus `10s`, `1h`, `1m` and `720h` accepted and `1h1s` and `59s` rejected. Verify with `go test -v ./internal/config -run TestWorkerSettings` and its `--- PASS: TestWorkerSettings` line. Covers: Bad due settings stop the start
-- [ ] 1.3 Document the four settings in docs-site `guides/configure.md`, and state there that the due job also needs the flag `worker.due`. Verify with `task lint:markdown`. Covers: none
-- [ ] 1.4 Declare `worker.due` in `internal/flags/registry.go` with the fields of design D16, and add its row to docs-site `reference/flags.md`. Verify with `go test -v ./internal/flags -run 'TestFlagsReferenceDoc|TestDeclared'` and its `--- PASS: TestFlagsReferenceDoc` line. Covers: none
+- [x] 1.2 Add `ENGRAM_WORKER_JOBS`, `ENGRAM_WORKER_LISTEN_ADDR`, `ENGRAM_DUE_INTERVAL` and `ENGRAM_DUE_EXPIRY_LEAD` to `internal/config` with registry rows and the range rules of design D11. Add `TestWorkerSettings` with one subtest per scenario of its requirement, plus `10s`, `1h`, `1m` and `720h` accepted and `1h1s` and `59s` rejected. Verify with `go test -v ./internal/config -run TestWorkerSettings` and its `--- PASS: TestWorkerSettings` line. Covers: Bad due settings stop the start
+- [x] 1.3 Document the four settings in docs-site `guides/configure.md`, and state there that the due job also needs the flag `worker.due`. Verify with `task lint:markdown`. Covers: none
+- [x] 1.4 Declare `worker.due` in `internal/flags/registry.go` with the fields of design D16, and add its row to docs-site `reference/flags.md`. Verify with `go test -v ./internal/flags -run 'TestFlagsReferenceDoc|TestDeclared'` and its `--- PASS: TestFlagsReferenceDoc` line. Covers: none
 
 ## 2. Store: the due state
 

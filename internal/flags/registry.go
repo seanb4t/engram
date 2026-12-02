@@ -41,9 +41,21 @@ type Decl struct {
 	RemoveWhen string
 }
 
+// WorkerDue is the rollout switch and the kill switch of the due detection
+// job of `engram worker`. The worker reads it at the start of each run with
+// ServerContext. It never gates the job limit, which is code.
+var WorkerDue = Bool(Decl{
+	Key:         "worker.due",
+	Description: "Runs the due detection job of engram worker.",
+	Variants:    map[string]any{"off": false, "on": true},
+	Default:     "off",
+	Issue:       1078,
+	RemoveWhen:  "The chart turns the due job on by default for one release with no incident",
+})
+
 // Declared is every production flag. A change that adds a flag adds its Decl
 // here and its row to docs-site reference/flags.md.
-var Declared = []Decl{}
+var Declared = []Decl{WorkerDue.Decl}
 
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 
