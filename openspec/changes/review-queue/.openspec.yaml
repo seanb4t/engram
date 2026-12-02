@@ -1,3 +1,4 @@
 schema: spec-driven-reviewed
 created: 2026-12-01
-goal: "One read lists grooming proposals, each with its evidence. A `review` tool shows up to five proposals in an MCP form. Approval calls the existing write verbs, so the queue adds no new write path."
+goal: "One read lists grooming proposals, each with its evidence. A `review` tool shows up to five proposals in an MCP form.
+  Approval calls the existing write verbs, so the queue adds no new write path."
