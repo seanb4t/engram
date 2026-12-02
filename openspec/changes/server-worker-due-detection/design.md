@@ -255,7 +255,10 @@ The four existing sites in `internal/store/store.go` call `softHideConditions()`
 
 `fetchPrimeRecall` in `cmd/engram/prime.go` adds one concurrent `ListDue` call with no scope and
 `limit` 1000. The primer counts the records whose scope is neither the spine nor the overlay
-scope. When the page is full, the line says "at least 1000". A Connect `unimplemented` answer
+scope. When the page is full, the line says "at least" before the count. When the page is full
+and holds no record of another scope, the line says that the count is unknown and names
+`engram due`, because older records of other scopes can be past the page. The JSON primer gives
+that case as `count` 0 with `at_least` true. A Connect `unimplemented` answer
 omits the line. Every other error fails prime as the other calls do, because they share the
 server and the credential.
 
@@ -492,8 +495,8 @@ time and do not depend on the job (D4).
 - I2: A job run never creates, supersedes, archives, restores or deletes a record. Enforced: `internal/worker/jobstore.go`. Test: `TestModelWorkerJobLimit`.
 - I3: The due list of a caller holds only records that the caller owns. Enforced: `internal/store/due.go`. Test: `TestModelDue`.
 - I4: For any window, clock and lead, the stored filter and the kind function agree on the kind. Enforced: `internal/store/due.go`. Test: `TestPropertyDueKind`.
-- I5: A due job run after a run with no record change writes nothing. Enforced: `internal/worker/due.go`. Test: `TestModelDueJob`.
-- I6: `mark_due` writes only the keys of its action. Enforced: `internal/server/due.go`. Test: `TestModelDue`.
+- I5: A due job run after a run with no record change writes nothing. Enforced: `internal/store/due.go` (`ScanDueUnnoticed` and `DueUnnoticedMatch`). Test: `TestModelDueJob`.
+- I6: `mark_due` writes only the keys of its action. Enforced: `internal/store/due.go` (`Store.MarkDue`). Test: `TestModelDue`.
 - I7: `engram serve` registers no job. Enforced: `cmd/engram/serve.go`. Test: `TestServeRunsNoJob`.
 - I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/due.go`. Test: `TestWorkerDueFlag`.
 - I9: A `mark_due` mark survives `update_memory`. Enforced: `internal/store/store.go` (`payload()` and `fromPayload`). Test: `TestModelDue`.
@@ -509,7 +512,9 @@ time and do not depend on the job (D4).
   the skew. Both use the host clock, as the recall gate does.
 - Done has no undo verb in this change. It changes only the due list, so the cost of a mistake
   is low. A follow-up issue can add one.
-- With more than 1000 due records in other scopes, the primer line says "at least 1000".
+- With more than 1000 due records in all scopes, the primer reads only the newest 1000. Its line
+  says "at least" before the count, or says that the count is unknown when the page holds no
+  record of another scope.
 - The due state of a `shared` record is visible to its owner only. Other readers see the record
   through recall as before.
 

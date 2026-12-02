@@ -7,7 +7,8 @@
 The primer SHALL hold one line that counts the caller's due records outside the spine and
 overlay scopes. The line SHALL name up to three of those scopes and the number of the rest, and
 SHALL name `engram due`. It SHALL omit acknowledged records. WHEN no such record is due, the
-primer SHALL omit the line.
+primer SHALL omit the line. IF the one due page is full and holds no record of another scope,
+THEN the line SHALL say that the count is unknown and SHALL name `engram due`.
 
 #### Scenario: Due records elsewhere
 
@@ -26,6 +27,12 @@ primer SHALL omit the line.
 - **GIVEN** the caller acknowledged its only due record in `repo:b`
 - **WHEN** `engram prime` runs in `repo:a`
 - **THEN** the primer holds no due line
+
+#### Scenario: A full page from the spine scope
+
+- **GIVEN** the caller's newest 1000 due records are in the spine scope, and the caller owns an older due record in `repo:b`
+- **WHEN** `engram prime` runs
+- **THEN** the primer holds one due line that says the count of due records in other scopes is unknown and names `engram due`
 
 #### Scenario: Many scopes
 

@@ -50,10 +50,10 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Enable the worker and turn `worker.due` on in a dev deployment. Make sure that a scheduled test record carries `due_noticed_kind` within one interval of its `not_before`. Make sure that `engram prime` in another repository shows the due line. Record the result in a comment on #1078. Verify with `gh issue view 1078 --comments`. Covers: none
-- [x] 7.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none
+- [x] 7.1 Run the full gates. Verify with `task && task chart:validate`. Covers: none
 
 ## Workflow follow-up
 
 - Run the implementation review before archive.
 - Archive the change after merge, then make sure that `openspec/specs/worker-role/spec.md` and `openspec/specs/due-records/spec.md` exist.
+- The dev deployment check of the worker and the due job, task 7.1 before the review, is #1130. It runs after merge.
