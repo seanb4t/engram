@@ -101,7 +101,8 @@ type primeRecall struct {
 	overlayFull bool
 	userFull    bool
 	// noUserRules is set when the server predates the user tier and
-	// rejected rule:user.
+	// rejected rule:user. Such a server does not keep the user scope
+	// owner-only, so the primer then shows no user-wide group either.
 	noUserRules bool
 }
 
@@ -242,7 +243,7 @@ func primeDeadlineErr(what string, err error) error {
 }
 
 // fetchPrimeRecall makes the primer's RPCs at once under ctx: the rules
-// index (when there is a rule scope) and the most recent records in the
+// index and the most recent records in the
 // spine, the overlay and the user tier, all compact and recall-gated. It
 // fails if any call fails, so the caller writes nothing on a failure. The
 // one exception is an older server that rejects rule:user: the primer then
@@ -290,6 +291,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	wg.Wait()
 	if userRulesErr != nil && predatesUserTier(userRulesErr) {
 		r.noUserRules, userRulesErr = true, nil
+		r.user, userErr = nil, nil
 	}
 	if err := cmp.Or(rulesErr, userRulesErr, spineErr, overlayErr, userErr); err != nil {
 		return primeRecall{}, err
@@ -299,7 +301,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	r.overlayFull = len(r.overlay) >= primeDigestLimit
 	r.userFull = len(r.user) >= primeDigestLimit
 	// A record in more than one group is shown once, in the first of them.
-	seen := make(map[string]bool, len(r.spine)+len(r.overlay))
+	seen := make(map[string]bool, len(r.spine)+len(r.overlay)+len(r.user))
 	keepUnseen := func(mems []*engramv1.Memory) []*engramv1.Memory {
 		out := mems[:0:0]
 		for _, m := range mems {
@@ -317,9 +319,9 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 }
 
 // predatesUserTier reports whether err is an older server's rejection of
-// the rule:user scope: invalid_argument naming field=scopes.
+// the rule:user scope: invalid_argument with field=scopes hint=prefix.
 func predatesUserTier(err error) bool {
-	return connect.CodeOf(err) == connect.CodeInvalidArgument && strings.Contains(err.Error(), "field=scopes")
+	return connect.CodeOf(err) == connect.CodeInvalidArgument && strings.Contains(err.Error(), "field=scopes hint=prefix")
 }
 
 // primeCatalogCommand is the command that prints the machine-readable

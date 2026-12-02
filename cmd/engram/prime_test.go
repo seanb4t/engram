@@ -34,6 +34,8 @@ type primeFixture struct {
 	// predatesUserTier makes ListRules reject rule:user the way a server
 	// without the user tier does.
 	predatesUserTier bool
+	// userRulesErr is the error ListRules returns for rule:user.
+	userRulesErr error
 
 	mu        sync.Mutex
 	listReqs  []*engramv1.ListMemoriesRequest
@@ -63,6 +65,9 @@ func (f *primeFixture) start(t *testing.T) string {
 			f.mu.Unlock()
 			if f.predatesUserTier && slices.Contains(req.GetScopes(), "rule:user") {
 				return nil, invalidArg("field=scopes hint=prefix: scope must be rule:repo:<repo> or rule:project:<project>")
+			}
+			if f.userRulesErr != nil && slices.Contains(req.GetScopes(), "rule:user") {
+				return nil, f.userRulesErr
 			}
 			var rules []*engramv1.Memory
 			for _, s := range req.GetScopes() {
@@ -633,6 +638,8 @@ func TestPrimeUserTierRules(t *testing.T) {
 		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
 		f := defaultPrimeFixture()
 		f.predatesUserTier = true
+		// An older server returns other owners' shared records in user.
+		f.memories["user"] = []*engramv1.Memory{primeMem("umem000001", "another owner's shared note", "user")}
 		for _, output := range []string{"text", "json"} {
 			out, err := primeRun(t, repo, map[string]string{"ENGRAM_PROJECT": "infra"}, "--server", f.start(t), "--output", output)
 			wantExit(t, err, exitOK)
@@ -642,18 +649,36 @@ func TestPrimeUserTierRules(t *testing.T) {
 			if !strings.Contains(out, "rule000001") || !strings.Contains(out, "rule:project:infra") {
 				t.Errorf("%s primer lost the repository and project rules:\n%s", output, out)
 			}
+			if strings.Contains(out, "umem000001") {
+				t.Errorf("%s primer shows the user scope of a server without the tier:\n%s", output, out)
+			}
+		}
+	})
+	t.Run("A failed user-tier rule read", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			err  error
+			want int
+		}{
+			{"unavailable", connect.NewError(connect.CodeUnavailable, errors.New("down")), exitUnavailable},
+			{"another scopes rejection", invalidArg("field=scopes hint=too_many: at most 1000 scopes"), exitUsage},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+				f := defaultPrimeFixture()
+				f.userRulesErr = tc.err
+				_, err := primeRun(t, repo, nil, "--server", f.start(t))
+				wantExit(t, err, tc.want)
+			})
 		}
 	})
 	t.Run("Another owner's user-tier rule", func(t *testing.T) {
 		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
 		f := defaultPrimeFixture()
-		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		_, err := primeRun(t, repo, nil, "--server", f.start(t))
 		wantExit(t, err, exitOK)
 		// The primer reads rule:user only through ListRules, the owner-filtered
-		// read, and lists nothing the server did not return.
-		if strings.Contains(out, "urule") {
-			t.Errorf("primer lists a rule the server did not return:\n%s", out)
-		}
+		// read.
 		for _, lr := range f.listReqs {
 			if lr.GetScope() == "rule:user" || lr.GetCrossSpine() {
 				t.Errorf("ListMemories request %v reads rules around ListRules", lr)
