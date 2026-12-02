@@ -48,7 +48,8 @@ type FlagReader interface {
 	Bool(ctx context.Context, f flags.BoolFlag, ec flags.Context) bool
 }
 
-// Options configures a Worker and RunOnce. Each zero value has a default.
+// Options configures a Worker and RunOnce. Each zero field has a default,
+// except Metrics: a nil Metrics records nothing.
 type Options struct {
 	Clock       clockwork.Clock
 	StopTimeout time.Duration

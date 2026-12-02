@@ -564,7 +564,7 @@ tasks:
           echo "chart:validate: --set memory.mcpResourceOrigins must emit ENGRAM_MCP_RESOURCE_ORIGINS with that value"
           exit 1
         fi
-        # engram worker (#1078): opt-in, so the default render holds no worker
+        # engram worker: opt-in, so the default render holds no worker
         # Deployment. The enabled render runs one worker at a time with the
         # worker command, the job list, the flag value and both probes.
         if helm template charts/engram | grep -q 'name: memory-mcp-worker'; then

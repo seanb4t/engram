@@ -148,7 +148,7 @@ A record with a validity window is due for its owner in at most one kind at a ti
 
 Due is not a derived state. It hides nothing from `search_memory` or `list_memory`, and the four state words do not include it. Only the owner sees the due state of a record, through `list_due`. A `shared` record is never due for another caller.
 
-The five `due_*` keys are server-set. The due job of `engram worker` writes only `due_noticed_kind` and `due_noticed_at`. `mark_due` writes the other three, and its snooze action moves `not_before` and clears the four mark keys. The marks hold a kind, so an acknowledgement holds only while the record stays in that kind. Each key reads as unset by absence, so no migration step adds them, and `schema_version` does not change. `due_noticed_kind` and `due_ack_kind` are keyword indexes, and `due_done_at` is an integer index.
+The five `due_*` keys are server-set. The due job of `engram worker` writes only `due_noticed_kind` and `due_noticed_at`. `mark_due` writes the other three, and its snooze action moves `not_before` and clears the four mark keys. The marks hold a kind, so an acknowledgement holds only while the record stays in that kind. Each key reads as unset by absence, so no migration step adds them, and `schema_version` does not change. `due_noticed_kind` and `due_ack_kind` are keyword indexes, and `due_done_at` is an integer index. Only the owner of a record sees its five `due_*` keys. Another reader of a `shared` record gets the record without them.
 
 ### Schema version
 

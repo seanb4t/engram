@@ -270,10 +270,10 @@ func primeDeadlineErr(what string, err error) error {
 // goes on without the user-tier rules.
 func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeRecall, error) {
 	var (
-		wg                                                            sync.WaitGroup
-		r                                                             primeRecall
-		userRules                                                     []*engramv1.Memory
-		rulesErr, userRulesErr, spineErr, overlayErr, userErr, dueErr error
+		wg                                                    sync.WaitGroup
+		r                                                     primeRecall
+		userRules                                             []*engramv1.Memory
+		rulesErr, userRulesErr, spineErr, overlayErr, userErr error
 	)
 	listRecent := func(memoryScope string) ([]*engramv1.Memory, error) {
 		resp, err := client.ListMemories(ctx, connect.NewRequest(&engramv1.ListMemoriesRequest{
@@ -305,7 +305,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	if s.overlay != nil {
 		wg.Go(func() { r.overlay, overlayErr = listRecent(s.overlay.Scope) })
 	}
-	wg.Go(func() { r.due, dueErr = fetchPrimeDue(ctx, client, s) })
+	wg.Go(func() { r.due = fetchPrimeDue(ctx, client, s) })
 	if s.spine.Scope != scope.User {
 		wg.Go(func() { r.user, userErr = listRecent(scope.User) })
 	}
@@ -314,7 +314,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 		r.noUserRules, userRulesErr = true, nil
 		r.user, userErr = nil, nil
 	}
-	if err := cmp.Or(rulesErr, userRulesErr, spineErr, overlayErr, userErr, dueErr); err != nil {
+	if err := cmp.Or(rulesErr, userRulesErr, spineErr, overlayErr, userErr); err != nil {
 		return primeRecall{}, err
 	}
 	r.rules = append(r.rules, userRules...)
@@ -344,13 +344,13 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 // the spine and overlay scopes. An older server that does not implement
 // the due read gives no due line. Any other failure gives an unknown count
 // and never fails the primer, because the due line is advice.
-func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeDue, error) {
+func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) primeDue {
 	resp, err := client.ListDue(ctx, connect.NewRequest(&engramv1.ListDueRequest{Limit: primeDueLimit}))
 	if connect.CodeOf(err) == connect.CodeUnimplemented {
-		return primeDue{}, nil
+		return primeDue{}
 	}
 	if err != nil {
-		return primeDue{Error: connect.CodeOf(err).String()}, nil
+		return primeDue{Error: connect.CodeOf(err).String()}
 	}
 	perScope := map[string]int{}
 	d := primeDue{AtLeast: len(resp.Msg.GetRecords()) >= primeDueLimit}
@@ -368,7 +368,7 @@ func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClie
 	slices.SortStableFunc(d.Scopes, func(a, b string) int {
 		return cmp.Or(cmp.Compare(perScope[b], perScope[a]), cmp.Compare(a, b))
 	})
-	return d, nil
+	return d
 }
 
 // writePrimeDue writes the due line, or nothing when no record is due in

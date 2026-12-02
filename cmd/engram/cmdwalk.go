@@ -76,7 +76,7 @@ func commandKey(cmd *cobra.Command) string {
 //   - "catalog": describes the binary itself — it has a RunE and no
 //     "server" flag, but it is one JSON document by contract (D-15), with
 //     no human summary to render through --output.
-//   - "worker": a long-running role like serve (#1078). It runs jobs and
+//   - "worker": a long-running role like serve. It runs jobs and
 //     serves health routes, and its --once pass reports by exit code, with
 //     no summary to render through --output.
 //

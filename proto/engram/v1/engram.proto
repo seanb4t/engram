@@ -62,10 +62,11 @@ message Memory {
   optional double relevance = 31;
   // The due marks (server-worker-due-detection). The worker's due job sets
   // the noticed pair, and the owner's mark_due sets the ack pair and
-  // due_done_at. Empty or unset means not set.
-  string due_noticed_kind = 32;
+  // due_done_at. Unset means not set. Only the owner of the record sees
+  // them.
+  optional string due_noticed_kind = 32;
   google.protobuf.Timestamp due_noticed_at = 33;
-  string due_ack_kind = 34;
+  optional string due_ack_kind = 34;
   google.protobuf.Timestamp due_ack_at = 35;
   google.protobuf.Timestamp due_done_at = 36;
 }
@@ -865,7 +866,7 @@ message FetchSourceResponse {
   string receipt = 8;
 }
 
-// --- due records (server-worker-due-detection, #1078) ---
+// --- due records ---
 
 // DueRecord is one due record of the caller, with its due state. The state is
 // computed at read time from the window, the clock and ENGRAM_DUE_EXPIRY_LEAD,

@@ -74,7 +74,7 @@ func runWorker(cmd *cobra.Command) error {
 	if err != nil {
 		return usageErrorf("load config: %w", err)
 	}
-	// Bucket 1: every setting is checked before the first store call.
+	// Every setting is checked before the first store call.
 	if err := cfg.Validate(); err != nil {
 		return usageErrorf("invalid configuration: %w", err)
 	}

@@ -148,7 +148,7 @@ func (m *dueModel) raw(t *rapid.T, id string) map[string]*qdrant.Value {
 }
 
 // dueWriteSets holds the payload keys that each mark_due outcome may write
-// or delete (I6). Every other outcome writes nothing.
+// or delete (design invariant I6). Every other outcome writes nothing.
 var dueWriteSets = map[string][]string{
 	string(store.DueOutcomeAcknowledged): {"due_ack_kind", "due_ack_at"},
 	string(store.DueOutcomeDone):         {"due_done_at"},

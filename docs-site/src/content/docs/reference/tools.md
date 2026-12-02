@@ -897,12 +897,15 @@ Act on your own due memories by id, with one `action`:
 | Action | Precondition | Effect |
 |--------|--------------|--------|
 | `acknowledge` | The record is due now. | Writes `due_ack_kind` and `due_ack_at`. `list_due` omits the record until its kind changes. |
-| `snooze` | The record has a window and is not done, and `until` is before `not_after`. | Sets `not_before` to `until` and clears the acknowledged and noticed keys. Recall hides the record until then, and it is due again at that time. |
+| `snooze` | The record is due now, and `until` is before `not_after`. | Sets `not_before` to `until` and clears the acknowledged and noticed keys. Recall hides the record until then, and it is due again at that time. |
 | `done` | The record has a window. | Writes `due_done_at`. `list_due` never holds the record again. Recall, `get_memory` and `prune-expired` treat it as before. |
 
 `mark_due` never changes `content`, `summary`, `tags`, `scope`,
 `visibility`, `not_after`, `archived_at` or `superseded_by`. It asks for no
 consent form, because it erases nothing and each outcome is in the result.
+`done` has no undo, so an agent calls it only on the user's word. If a snooze
+fails part way, the record keeps its old reveal time with no acknowledged or
+noticed kind, so it shows as due again.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|

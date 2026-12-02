@@ -111,12 +111,20 @@ func memoryToProto(m store.Memory) *engramv1.Memory {
 		SummaryModel:    proto.String(m.SummaryModel),
 		SummaryEgressAt: summaryEgressAt,
 		Relevance:       relevance,
-		DueNoticedKind:  m.DueNoticedKind,
+		DueNoticedKind:  optionalString(m.DueNoticedKind),
 		DueNoticedAt:    optionalTimestamp(m.DueNoticedAt),
-		DueAckKind:      m.DueAckKind,
+		DueAckKind:      optionalString(m.DueAckKind),
 		DueAckAt:        optionalTimestamp(m.DueAckAt),
 		DueDoneAt:       optionalTimestamp(m.DueDoneAt),
 	}
+}
+
+// optionalString leaves the proto field unset for an empty string.
+func optionalString(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 // optionalTimestamp leaves the proto field unset for a nil time.

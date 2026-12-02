@@ -279,7 +279,9 @@ func (w *WorkerMetrics) Run(ctx context.Context, job, outcome string, seconds fl
 	}
 }
 
-// Noticed counts one record that the due job stamped in kind.
+// Noticed counts one stamp write that the due job sent for a record in
+// kind. A write that the match clause stopped, because the record changed
+// after the scan, counts too.
 func (w *WorkerMetrics) Noticed(ctx context.Context, kind string) {
 	if w == nil {
 		return

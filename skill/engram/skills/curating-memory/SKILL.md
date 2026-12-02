@@ -475,7 +475,9 @@ when the caller has due records in other scopes.
   <!-- engram:rule:start mark-due-snooze-requires-until -->until is required when action is snooze<!-- engram:rule:end mark-due-snooze-requires-until -->,
   and it must be after now and before `not_after`. For the other actions,
   <!-- engram:rule:start mark-due-until-only-for-snooze -->until applies only when action is snooze<!-- engram:rule:end mark-due-until-only-for-snooze -->.
-- Mark a handoff `done` after the next session picks it up.
+- Mark a record `done` only on the user's word, for example after the next
+  session picks up a handoff and the user says that it is finished. Done has
+  no undo.
 - Never delete, archive or supersede a record only because it is due. Due
   says that the time came, not that the fact is wrong.
 

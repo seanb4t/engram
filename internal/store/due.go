@@ -247,7 +247,7 @@ func (s *Store) ListDue(ctx context.Context, scope string, subj Subject, lead ti
 		k, ok := DueKindOf(m.NotBefore, m.NotAfter, now, lead)
 		if !ok {
 			// The filter and DueKindOf agree (TestPropertyDueKind), so this
-			// only happens if the record changed between the two reads.
+			// skip is only a guard.
 			continue
 		}
 		it := DueItem{Memory: m, Kind: k, DueAt: DueAt(m, k), Acknowledged: m.DueAckKind == string(k)}

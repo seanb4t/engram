@@ -603,8 +603,8 @@ func TestConnectMemoryFieldsPopulated(t *testing.T) {
 		}
 		compared = append(compared, "summary_egress_at")
 
-		if msg.DueNoticedKind != m.DueNoticedKind || msg.DueAckKind != m.DueAckKind {
-			t.Errorf("due kinds: got %q, %q want %q, %q", msg.DueNoticedKind, msg.DueAckKind, m.DueNoticedKind, m.DueAckKind)
+		if msg.GetDueNoticedKind() != m.DueNoticedKind || msg.GetDueAckKind() != m.DueAckKind {
+			t.Errorf("due kinds: got %q, %q want %q, %q", msg.GetDueNoticedKind(), msg.GetDueAckKind(), m.DueNoticedKind, m.DueAckKind)
 		}
 		for _, c := range []struct {
 			name string

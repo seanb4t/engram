@@ -45,7 +45,7 @@
 
 ## 6. Guidance
 
-- [x] 6.1 Add a section on due records to the `curating-memory` skill. Read `list_due` on request. Acknowledge or snooze only on the user's word. Mark a handoff done after the next session picks it up. Never delete a record only because it is due. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
+- [x] 6.1 Add a section on due records to the `curating-memory` skill. Read `list_due` on request. Acknowledge, snooze or mark done only on the user's word. Never delete a record only because it is due. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
 - [x] 6.2 Add the due read, `mark_due`, the worker role, the flag `worker.due` and the job limit to the CLAUDE.md memory contract, in one paragraph. Verify with `task lint:markdown`. Covers: none
 
 ## 7. Integration
@@ -61,7 +61,7 @@
 - [x] 8.5 Hide the five due fields of a record from a reader who is not its owner, on every read lane. Add the subtest "A shared record shows no due marks to another reader" to `TestDueTools`. Verify with `go test -v ./internal/server -run TestDueTools` and its `--- PASS: TestDueTools` line. Covers: Only the owner sees a due record
 - [x] 8.6 The due job decides a used-up budget on its own context, a stopped health listener fails `engram worker`, and a `--once` run logs at Info each job that its flag turned off. Add `TestDueJobBudget` with the subtest "The run uses its budget", and the subtests "The health listener stops" and "A --once run with the flag off" to `TestWorkerCommand`. Verify with `go test -v ./internal/worker -run TestDueJobBudget && go test -v ./cmd/engram -run TestWorkerCommand` and its `--- PASS: TestWorkerCommand` line. Covers: A failed run does not stop the worker; The worker answers health probes
 - [ ] 8.7 Rebuild the console bundle for the new descriptor. Verify with `task ui:build && git diff --exit-code internal/webauth/static/`. Covers: none
-- [ ] 8.8 Make `due_noticed_kind` and `due_ack_kind` optional in the proto and regenerate. Fix the comments that the review named, and tell the agent to mark a record done only on the user's word in the skill and the `mark_due` description. Verify with `task proto:gen && task skills:vendor && task lint`. Covers: none
+- [x] 8.8 Make `due_noticed_kind` and `due_ack_kind` optional in the proto and regenerate. Fix the comments that the review named, and tell the agent to mark a record done only on the user's word in the skill and the `mark_due` description. Verify with `task proto:gen && task skills:vendor && task lint`. Covers: none
 - [ ] 8.9 Run the full gates. Verify with `task && task chart:validate`. Covers: none
 
 ## Workflow follow-up

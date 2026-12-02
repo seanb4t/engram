@@ -19,8 +19,9 @@ import (
 	"github.com/seanb4t/engram/internal/surfaces"
 )
 
-// defaultDueExpiryLead is the registry default of ENGRAM_DUE_EXPIRY_LEAD. It
-// applies only to a deps literal that never read the configuration.
+// defaultDueExpiryLead is the registry default of ENGRAM_DUE_EXPIRY_LEAD.
+// expiryLead falls back to it when dueLead is zero, as in a deps literal
+// of a test.
 const defaultDueExpiryLead = 24 * time.Hour
 
 func (d *deps) expiryLead() time.Duration {
