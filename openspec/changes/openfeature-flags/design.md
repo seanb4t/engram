@@ -62,9 +62,10 @@ non-blocking `SetProvider`, because of I6. It returns a
 `*flags.Client`. A later change declares a flag as a typed handle, `flags.Bool` or
 `flags.String`, and evaluates it with `client.Bool(ctx, handle, ec)` or `client.String(ctx,
 handle, ec)`. The evaluation passes the declared default as the SDK default value, so every SDK
-error path returns it. After the SDK call, the client compares the value with the declared
-variant values. If no variant holds that value, the client returns the declared default. This
-check covers an OFREP answer of the right type that the declaration does not know.
+error path returns it. `declaredProvider` in `internal/flags/guard.go` wraps the provider and
+compares each answer with the declared variant values. If no variant holds that value, it returns
+a `TYPE_MISMATCH` error, so the client returns the declared default. This check covers an OFREP
+answer of the right type that the declaration does not know.
 
 - Alternative: write our own flag types and evaluator. Rejected. OpenFeature is the established
   standard, and rule `xvqj44e5mk` prefers it. It also gives the remote provider and the telemetry
@@ -403,11 +404,11 @@ owner, client and scope values. It does not test the hook's counter logic as suc
 
 ## Invariants
 
-- I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. Enforced: `internal/flags/flags.go`. Test: `TestEvaluateFailure`.
+- I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. Enforced: `internal/flags/flags.go` and `internal/flags/guard.go`. Test: `TestEvaluateFailure`.
 - I2: Configuration can name only declared flags and declared variants. Enforced: `internal/flags/config.go`. Test: `FuzzParseRules`.
 - I3: For a fixed configuration, the variant of a caller depends only on the flag key, the owner, the client and the scope. Enforced: `internal/flags/configprovider.go`. Test: `TestPropertySplitStable`.
 - I4: The first matching rule decides the variant. Enforced: `internal/flags/configprovider.go`. Test: `TestPropertyFirstMatch`.
-- I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/telemetry.go`. Test: `TestFlagTelemetry`.
+- I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/telemetry.go` and `internal/flags/guard.go`. Test: `TestFlagTelemetry`.
 - I6: The start and readiness of `engram serve` do not wait on the flag service. Enforced: `internal/flags/flags.go`. Test: `TestNewDoesNotWaitForService`.
 
 ## Not covered

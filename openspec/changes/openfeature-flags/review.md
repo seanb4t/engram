@@ -1,10 +1,10 @@
 ---
-verdict: approve-with-notes
+verdict: changes-requested
 phase: implementation
-reviewed_at: 2026-12-02T15:27:44+00:00
-head: befc833722ac588e8f6b147ff89e6f65a5633960
-round: 5
-next_id: 25
+reviewed_at: 2026-12-02T16:28:52+00:00
+head: dadba066f0b42fcc467b35d33f22b1ed1473710e
+round: 6
+next_id: 27
 lenses:
   spec-lint: not-applicable
   plan-approach: not-applicable
@@ -19,12 +19,12 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
+| R-25 | verify | blocker | in-change | I5 names internal/flags/telemetry.go as its enforcement, but telemetry.go only hides the evaluation context from the traces hook. The parts of I5 that keep a provider's flag metadata contextId, value, variant and error message out of the span event and the error counter live in internal/flags/guard.go (declaredProvider), which I5 does not name. Without guard.go, the contrib traces hook still sets feature_flag.context.id from an OFREP metadata contextId, and the metrics hook records the provider error text as error.message. | design.md > Invariants — "I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/te" | Change the Enforced: path of I5 in design.md to name both internal/flags/telemetry.go (redactingTracesHook) and internal/flags/guard.go (declaredProvider). |  | severity? should-fix 0.73 | wrong-behaviour |
+| R-26 | verify | blocker | in-change | I1 names internal/flags/flags.go as its enforcement, but flags.go returns the provider value unchecked when the SDK reports no error. The check that an answer of the right type is a declared variant value lives in internal/flags/guard.go (variantName turns it into TYPE_MISMATCH). D1 still says the client compares the value after the SDK call, which the code does not do there. | design.md > Invariants — "I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. En" | Change the Enforced: path of I1 to name internal/flags/flags.go and internal/flags/guard.go, and make the D1 sentence say that declaredProvider performs the declared-value check. |  | severity? should-fix 0.69 | wrong-behaviour |
 
 ## Repeats
 
-| id | lens | severity | claim | evidence |
-|---|---|---|---|---|
-| R-21 | verify | should-fix | covered row 'A zero weight' has no verification run | review > not-run — "A zero weight" |
+None.
 
 ## Accepted
 
@@ -41,85 +41,86 @@ lenses:
 | 3 | implementation | pass | 5495fe6ced71cc5dd1b122f620be74b37d507387 | e1d65183f5219f6bf4aaf666668039a0e85e61c52f7c3ee57c2f5ad96d6a353e | 257bc227dde7 | changes-requested | 10 | 0 | 0 | 13 |  |
 | 4 | implementation | retry | 4547c1e9af4034141a4244530f585f3f4b1bcdc1 | fef9620f7d728331fbefdc077b2b83d5a83068bcb5b87b14f43fabd82e632a55 | 257bc227dde7 | changes-requested | 0 | 1 | 1 | 8 |  |
 | 5 | implementation | retry | befc833722ac588e8f6b147ff89e6f65a5633960 | 9b7e393c8a7d44c61ea16eb83d969868a2d239a26d4a28c4b60fdce20dd59c14 | 257bc227dde7 | approve-with-notes | 0 | 1 | 0 | 1 |  |
+| 6 | implementation | pass | dadba066f0b42fcc467b35d33f22b1ed1473710e | bff68d933785b0b7f43fb3580d70ccbe46fdc09454f7c99718cfdfa924eba7b5 | 257bc227dde7 | changes-requested | 2 | 0 | 0 | 0 | suite-review fixes changed 24 reviewed files after round 5 |
 
 ## Judge
 
-judge: 0 questions, 0.000 USD
+judge: 4 questions, 0.000 USD
 
 ## Requirements
 
 | requirement | grade | evidence | reason | round |
 |---|---|---|---|---|
-| Each flag declares its owner and its end | MET | internal/flags/registry.go:91 — "problems = append(problems, "no removal condition")"; internal/flags/registry.go:85 — "problems = append(problems, fmt.Sprintf("default variant %q is not a variant", d.Default))"; internal/flags/registry_test.go:20 — "{"A flag without a removal condition", func(d *Decl) { d.RemoveWhen = " " }, []string{"example.mode", "removal condition"; internal/flags/registry_test.go:43 — "if err := Validate(Declared); err != nil {" |  | 3 |
-| The flags reference lists every declared flag | MET | internal/flags/docs_test.go:88 — "out = append(out, fmt.Sprintf("%s: column %s is %q, want %q", d.Key, col.name, col.got, col.want))"; internal/flags/docs_test.go:94 — "out = append(out, fmt.Sprintf("%s: has a row but no declaration", r.Key))"; internal/flags/docs_test.go:113 — "for _, m := range compareReference(rows, Declared) {"; internal/flags/docs_test.go:141 — "{"A row with another default", page(other), []Decl{exampleMode.Decl}, []string{"example.mode", "column default"}}," |  | 3 |
-| An unconfigured flag resolves to its default variant | MET | internal/flags/configprovider.go:34 — "DefaultVariant: def,"; internal/flags/flags.go:140 — "v, _ := c.client.BooleanValue(ctx, f.Key, def, ec.evaluationContext())"; internal/flags/flags_test.go:25 — "if !c.Bool(t.Context(), exampleBehavior, ec) \|\| c.Bool(t.Context(), exampleEnabled, ec) \|\| c.String(t.Context(), example" |  | 3 |
-| The configuration provider is the default | MET | internal/flags/flags.go:77 — "case "", ProviderConfig:"; internal/flags/configprovider.go:29 — "def = fc.Default"; internal/flags/flags_test.go:34 — "Rules: `{"example.behavior":{"default":"off"}}`, OFREPURL: refusingURL(t), MeterProvider: noop.NewMeterProvider(),"; internal/flags/flags_test.go:40 — "if c.Bool(t.Context(), exampleBehavior, ec) {" |  | 3 |
-| A configuration rule targets owner, client and scope | MET | internal/flags/configprovider.go:78 — "return listHolds(r.Owners, c.Owner) && listHolds(r.Clients, c.Client) && listHolds(r.Scopes, c.Scope)"; internal/flags/configprovider.go:56 — "variant, reason = def, openfeature.DefaultReason"; internal/flags/configprovider_test.go:44 — "[]probe{{Context{Owner: "b@example.com", Client: "codex"}, "off"}},"; internal/flags/configprovider_test.go:50 — "{Context{Owner: "a@example.com", Client: "codex"}, "off"}," |  | 3 |
-| A percentage split is stable per owner | MET | internal/flags/configprovider.go:92 — "func bucket(key, owner string) uint64 {"; internal/flags/configprovider.go:112 — "if b < sum {"; internal/flags/configprovider_test.go:86 — "if got := c.Bool(t.Context(), exampleBehavior, ec); got != first {"; internal/flags/configprovider_test.go:101 — "if on < owners*8/100 \|\| on > owners*12/100 {" |  | 3 |
-| The evaluation context names the owner, the client and the scope | MET | internal/server/flagctx.go:23 — "if name := strings.ToLower(strings.TrimSpace(info.Name)); name != "" {"; internal/server/flagctx.go:41 — "client = flags.ClientConsole"; internal/flags/flags.go:43 — "return openfeature.NewEvaluationContext(c.Owner, map[string]any{attrClient: c.Client, attrScope: c.Scope})"; internal/server/flagctx_test.go:59 — "{"console", flagContextConnect(connectContext(auth.LaneCookie, "a@example.com"), ""), true},"; internal/server/flagctx_test.go:99 — "if fc.Bool(t.Context(), laneFlag, flagContextConnect(connectContext(auth.LaneCookie, "a@example.com"), "")) {" |  | 3 |
-| Invalid flag configuration stops the start | MET | internal/flags/config.go:97 — "if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {"; internal/flags/config.go:72 — "errs = append(errs, fmt.Errorf("%s: flag %q: %w", EnvKey, key, err))"; cmd/engram/serve.go:143 — "return usageErrorf("%w", err)"; internal/flags/config_test.go:53 — "assertErr(t, err, tc.want)"; cmd/engram/serve_flags_test.go:30 — "if got := exitCodeFromError(err); got != exitUsage {" |  | 3 |
-| The OFREP provider is opt-in | MET | internal/flags/ofrep.go:22 — "opts = append(opts, ofrep.WithBearerToken(token))"; internal/flags/flags.go:94 — "provider = newOFREPProvider(opts.OFREPURL, opts.OFREPToken)"; internal/flags/ofrep_test.go:100 — "if c.Bool(t.Context(), exampleBehavior, ec) {"; internal/flags/ofrep_test.go:112 — "want := map[string]any{"targetingKey": "a@example.com", "client": "console", "scope": "repo:github.com/x/y"}" |  | 3 |
-| Invalid provider configuration stops the start | MET | cmd/engram/serve.go:136 — "if err := cfg.Flags.Validate(); err != nil {"; cmd/engram/serve.go:194 — "bound, err := listenAll(listeners)"; internal/config/validate.go:638 — "case u.Scheme != "http" && u.Scheme != "https":"; internal/config/validate.go:644 — "errs = append(errs, errors.New("ENGRAM_FLAGS and ENGRAM_FLAGS_PROVIDER=ofrep cannot be set together: the OFREP service h"; internal/config/validate.go:647 — "errs = append(errs, fmt.Errorf("ENGRAM_FLAGS_PROVIDER %q: must be \\"config\\" or \\"ofrep\\"", f.Provider))"; cmd/engram/serve_flags_test.go:26 — "}, []string{"ENGRAM_FLAGS and", "ENGRAM_FLAGS_PROVIDER"}},"; cmd/engram/serve_flags_test.go:40 — "if got := exitCodeFromError(err); got != exitUsage {"; internal/config/flags_config_test.go:40 — "{"An unknown provider", func(c *Config) { c.Flags.Provider = "flagd" }, []string{"ENGRAM_FLAGS_PROVIDER"}},"; internal/e2e/flags_test.go:39 — "if got := get(t, srv.baseURL()+"/readyz"); got != http.StatusOK {" |  | 5 |
-| A flag evaluation never fails a request | MET | internal/flags/flags.go:137 — "if !declaredValue(f.Decl, v) {"; internal/flags/flags.go:100 — "if err := api.SetProviderAndWait(ctx, provider); err != nil {"; internal/flags/flags_test.go:64 — "if got := newOFREPClient(t, fake.srv.URL, "").String(t.Context(), exampleMode, Context{}); got != "a" {"; internal/e2e/flags_test.go:23 — "if got := get(t, srv.baseURL()+"/readyz"); got != http.StatusOK {" |  | 4 |
-| Flag evaluations appear in telemetry | MET | internal/flags/telemetry.go:27 — "return []openfeature.Hook{metrics, redactingTracesHook{inner: otelhook.NewTracesHook()}}, nil"; internal/flags/telemetry.go:49 — "delete(details.FlagMetadata, flagMetaContextID)"; cmd/engram/serve.go:135 — "flagClient, err := flags.New(context.Background(), flags.Declared, flags.Options{"; internal/flags/telemetry_test.go:83 — "if totals[name] != 1 {"; internal/flags/telemetry_test.go:96 — "if totals["feature_flag.evaluation_error_total"] != 1 {"; internal/flags/telemetry_test.go:108 — "assertNoSecret(t, append(values, eventValues(r)...), ec)" |  | 3 |
-| A design invariant is never a flag | MET | internal/flags/config.go:41 — "func ParseRules(raw string, decls []Decl) (map[string]FlagConfig, error) {"; docs-site/src/content/docs/contributing/feature-flags.md:22 — "Three design choices are never a flag, and no configuration can turn them off:"; internal/flags/config_test.go:36 — "{"Configuration cannot turn off consent", `{"consent.elicit":{"default":"off"}}`, []string{"ENGRAM_FLAGS", "consent.elic"; internal/flags/docs_test.go:183 — "_, section, ok := strings.Cut(page, "## The three invariants")" |  | 4 |
+| Each flag declares its owner and its end | MET | internal/flags/registry.go:94 — "if strings.TrimSpace(d.RemoveWhen) == "" {"; internal/flags/registry.go:88 — "if _, ok := d.Variants[d.Default]; !ok {"; internal/flags/registry.go:100 — "return fmt.Errorf("flag %q: %s", d.Key, strings.Join(problems, "; "))"; internal/flags/registry_test.go:20 — "{"A flag without a removal condition", func(d *Decl) { d.RemoveWhen = " " }, []string{"example.mode", "removal condition"; internal/flags/registry_test.go:44 — "if err := Validate(Declared); err != nil {" |  | 6 |
+| The flags reference lists every declared flag | MET | internal/flags/docs_test.go:76 — "out = append(out, fmt.Sprintf("%s: declared but has no row", d.Key))"; internal/flags/docs_test.go:94 — "out = append(out, fmt.Sprintf("%s: has a row but no declaration", r.Key))"; internal/flags/docs_test.go:113 — "for _, m := range compareReference(rows, Declared) {"; internal/flags/docs_test.go:141 — "{"A row with another default", page(other), []Decl{exampleMode.Decl}, []string{"example.mode", "column default"}}," |  | 6 |
+| An unconfigured flag resolves to its default variant | MET | internal/flags/configprovider.go:27 — "def := d.Default"; internal/flags/flags_test.go:28 — "if !c.Bool(t.Context(), exampleBehavior, ec) \|\| c.Bool(t.Context(), exampleEnabled, ec) \|\| c.String(t.Context(), example" |  | 6 |
+| The configuration provider is the default | MET | internal/flags/flags.go:85 — "case "", ProviderConfig:"; internal/config/registry.go:176 — "{Key: "flags.provider", Env: "ENGRAM_FLAGS_PROVIDER", Default: "config"},"; internal/flags/flags_test.go:37 — "Rules: `{"example.behavior":{"default":"off"}}`, OFREPURL: refusingURL(t), MeterProvider: noop.NewMeterProvider()," |  | 6 |
+| A configuration rule targets owner, client and scope | MET | internal/flags/configprovider.go:78 — "return listHolds(r.Owners, c.Owner) && listHolds(r.Clients, c.Client) && listHolds(r.Scopes, c.Scope)"; internal/flags/configprovider.go:56 — "variant, reason = def, openfeature.DefaultReason"; internal/flags/configprovider_test.go:59 — "if got := variantOf(c.Bool(t.Context(), exampleBehavior, p.ec)); got != p.want {"; internal/flags/property_test.go:76 — "if i := refFirstMatch(rules, ec); i >= 0 {" |  | 6 |
+| A percentage split is stable per owner | MET | internal/flags/configprovider.go:97 — "return h.Sum64() % 100"; internal/flags/configprovider_test.go:103 — "if got := c.Bool(t.Context(), exampleBehavior, ec); got != first {"; internal/flags/configprovider_test.go:118 — "if on < owners*8/100 \|\| on > owners*12/100 {" |  | 6 |
+| The evaluation context names the owner, the client and the scope | MET | internal/server/flagctx.go:23 — "if name := strings.ToLower(strings.TrimSpace(info.Name)); name != "" {"; internal/server/flagctx.go:41 — "case auth.LaneCookie:"; internal/flags/flags.go:43 — "func ServerContext() Context { return Context{Client: ClientServer} }"; internal/server/flagctx_test.go:64 — "if got := fc.Bool(t.Context(), laneFlag, tc.ec); got != tc.want {"; internal/server/flagctx_test.go:99 — "if fc.Bool(t.Context(), laneFlag, flagContextConnect(connectContext(auth.LaneCookie, "a@example.com"), "")) {" |  | 6 |
+| Invalid flag configuration stops the start | MET | internal/flags/config.go:72 — "errs = append(errs, fmt.Errorf("%s: flag %q: %w", EnvKey, key, err))"; internal/flags/config.go:112 — "if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {"; cmd/engram/serve.go:149 — "return usageErrorf("%w", err)"; internal/flags/config_test.go:53 — "assertErr(t, err, tc.want)"; cmd/engram/serve_flags_test.go:40 — "if got := exitCodeFromError(err); got != exitUsage {" |  | 6 |
+| The OFREP provider is opt-in | MET | internal/flags/ofrep.go:22 — "opts = append(opts, ofrep.WithBearerToken(token))"; internal/flags/flags.go:46 — "return openfeature.NewEvaluationContext(c.Owner, map[string]any{attrClient: c.Client, attrScope: c.Scope})"; internal/flags/ofrep_test.go:111 — "if c.Bool(t.Context(), exampleBehavior, ec) {"; internal/flags/ofrep_test.go:123 — "want := map[string]any{"targetingKey": "a@example.com", "client": "console", "scope": "repo:github.com/x/y"}" |  | 6 |
+| Invalid provider configuration stops the start | MET | cmd/engram/serve.go:137 — "if err := cfg.Flags.Validate(); err != nil {"; internal/config/validate.go:640 — "case u.Scheme != "http" && u.Scheme != "https":"; internal/config/validate.go:645 — "if !flags.RulesEmpty(f.Rules) {"; internal/config/flags_config_test.go:53 — "err := c.Validate()"; cmd/engram/serve_flags_test.go:26 — "}, []string{"ENGRAM_FLAGS and", "ENGRAM_FLAGS_PROVIDER"}}," |  | 6 |
+| A flag evaluation never fails a request | MET | internal/flags/flags.go:158 — "if err != nil {"; internal/flags/guard.go:47 — "if !ok {"; internal/flags/flags_test.go:67 — "if got := newOFREPClient(t, fake.srv.URL, "").String(t.Context(), exampleMode, Context{}); got != "a" {"; internal/flags/flags_test.go:55 — "if !c.Bool(t.Context(), exampleBehavior, Context{Owner: "a@example.com"}) {"; internal/e2e/flags_test.go:23 — "if got := get(t, srv.baseURL()+"/readyz"); got != http.StatusOK {"; internal/flags/ofrep_test.go:160 — "if d := time.Since(start); d > 100*time.Millisecond {" |  | 6 |
+| Flag evaluations appear in telemetry | MET | internal/flags/telemetry.go:27 — "return []openfeature.Hook{metrics, redactingTracesHook{inner: otelhook.NewTracesHook()}}, nil"; internal/flags/guard.go:83 — "const errorMessage = "flag evaluation failed""; internal/flags/telemetry_test.go:91 — "if totals[name] != 1 {"; internal/flags/telemetry_test.go:104 — "if totals["feature_flag.evaluation_error_total"] != 1 {"; internal/flags/telemetry_test.go:116 — "assertNoSecret(t, append(values, eventValues(r)...), ec)" |  | 6 |
+| A design invariant is never a flag | MET | internal/flags/config.go:67 — "errs = append(errs, fmt.Errorf("%s: flag %q is not declared", EnvKey, key))"; docs-site/src/content/docs/contributing/feature-flags.md:18 — "\| Design invariants: no auto-extraction, consent, a worker job never changes content \| Code. Never a flag \|"; internal/flags/config_test.go:36 — "{"Configuration cannot turn off consent", `{"consent.elicit":{"default":"off"}}`, []string{"ENGRAM_FLAGS", "consent.elic"; internal/flags/docs_test.go:190 — "if !strings.Contains(section, item) \|\| !strings.Contains(section, phrase) {"; cmd/engram/serve_flags_test.go:40 — "if got := exitCodeFromError(err); got != exitUsage {" |  | 6 |
 
 ## Coverage matrix
 
 | scenario | covered by | status | verified | added |
 |---|---|---|---|---|
-| A flag without a removal condition | internal/flags/registry_test.go: TestValidateDecl/A flag without a removal condition (plus TestDeclared over Declared) | covered | pass | 3 |
-| A default variant that is not a variant | internal/flags/registry_test.go: TestValidateDecl/A default variant that is not a variant | covered | pass | 3 |
-| A new flag without a docs row | internal/flags/docs_test.go: TestFlagsReferenceDoc/A new flag without a docs row | covered | pass | 3 |
-| A row with no declaration | internal/flags/docs_test.go: TestFlagsReferenceDoc/A row with no declaration | covered | pass | 3 |
-| A row with another default | internal/flags/docs_test.go: TestFlagsReferenceDoc/A row with another default | covered | pass | 3 |
-| Empty configuration | internal/flags/flags_test.go: TestEvaluate/Empty configuration | covered | pass | 3 |
-| A kill switch through configuration | internal/flags/flags_test.go: TestEvaluate/A kill switch through configuration | covered | pass | 3 |
-| An owner rule | internal/flags/configprovider_test.go: TestConfigRules/An owner rule | covered | pass | 3 |
-| Two lists in one rule | internal/flags/configprovider_test.go: TestConfigRules/Two lists in one rule | covered | pass | 3 |
-| No rule matches | internal/flags/configprovider_test.go: TestConfigRules/No rule matches | covered | pass | 3 |
-| The first matching rule wins | internal/flags/configprovider_test.go: TestConfigRules/The first matching rule wins; internal/flags/property_test.go: TestPropertyFirstMatch | covered | pass | 3 |
-| Same owner, same variant | internal/flags/configprovider_test.go: TestSplitWeights/Same owner, same variant; internal/flags/property_test.go: TestPropertySplitStable | covered | pass | 3 |
-| The split follows the weights | internal/flags/configprovider_test.go: TestSplitWeights/The split follows the weights | covered | pass | 3 |
-| Client value per lane | internal/server/flagctx_test.go: TestFlagContextLanes/Client value per lane | covered | pass | 3 |
-| An MCP client without a name | internal/server/flagctx_test.go: TestFlagContextLanes/An MCP client without a name | covered | pass | 3 |
-| An anonymous caller | internal/server/flagctx_test.go: TestFlagContextLanes/An anonymous caller | covered | pass | 3 |
-| A request that names no scope | internal/server/flagctx_test.go: TestFlagContextLanes/A request that names no scope | covered | pass | 3 |
-| Not JSON | internal/flags/config_test.go: TestParseRules/Not JSON; cmd/engram/serve_flags_test.go: TestServeFlagsExit/Not JSON | covered | pass | 3 |
-| Trailing data after the object | internal/flags/config_test.go: TestParseRules/Trailing data after the object | covered | pass | 3 |
-| An unknown rule field | internal/flags/config_test.go: TestParseRules/An unknown rule field | covered | pass | 3 |
-| An undeclared flag | internal/flags/config_test.go: TestParseRules/An undeclared flag; cmd/engram/serve_flags_test.go: TestServeFlagsExit/An undeclared flag | covered | pass | 3 |
-| An undeclared variant | internal/flags/config_test.go: TestParseRules/An undeclared variant | covered | pass | 3 |
-| An undeclared variant in a rule | internal/flags/config_test.go: TestParseRules/An undeclared variant in a rule | covered | pass | 3 |
-| An undeclared variant in a split | internal/flags/config_test.go: TestParseRules/An undeclared variant in a split | covered | pass | 3 |
-| A rule with no list | internal/flags/config_test.go: TestParseRules/A rule with no list | covered | pass | 3 |
-| An empty list entry | internal/flags/config_test.go: TestParseRules/An empty list entry | covered | pass | 3 |
-| An empty list | internal/flags/config_test.go: TestParseRules/An empty list | covered | pass | 3 |
-| Both a variant and a split | internal/flags/config_test.go: TestParseRules/Both a variant and a split | covered | pass | 3 |
-| Weights that do not sum to 100 | internal/flags/config_test.go: TestParseRules/Weights that do not sum to 100 | covered | pass | 3 |
-| Weights that sum to more than 100 | internal/flags/config_test.go: TestParseRules/Weights that sum to more than 100 | covered | pass | 3 |
-| A zero weight | internal/flags/config_test.go: TestParseRules/A zero weight and TestParseRules/A zero weight gives every matching caller the other variant | covered | not-run | 3 |
-| A negative weight | internal/flags/config_test.go: TestParseRules/A negative weight | covered | pass | 3 |
-| A run-time change through the service | internal/flags/ofrep_test.go: TestOFREPProvider/A run-time change through the service | covered | pass | 3 |
-| The context reaches the service | internal/flags/ofrep_test.go: TestOFREPProvider/The context reaches the service | covered | pass | 3 |
-| An unknown provider | internal/config/flags_config_test.go: TestFlagsProviderSettings/An unknown provider | covered | pass | 5 |
-| OFREP without a URL | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP without a URL | covered | pass | 5 |
-| A URL that is not http | cmd/engram/serve_flags_test.go: TestServeFlagsExit/A URL that is not http | covered | pass | 5 |
-| OFREP with an empty object | internal/e2e/flags_test.go: TestServeOFREPWithEmptyRules | covered | pass | 5 |
-| OFREP and configuration rules together | cmd/engram/serve_flags_test.go: TestServeFlagsExit/OFREP and configuration rules together | covered | pass | 5 |
-| The flag service is down | internal/flags/flags_test.go: TestEvaluateFailure/The flag service is down | covered | pass | 4 |
-| A wrong type from the service | internal/flags/flags_test.go: TestEvaluateFailure/A wrong type from the service | covered | pass | 4 |
-| An undeclared value from the service | internal/flags/flags_test.go: TestEvaluateFailure/An undeclared value from the service | covered | pass | 4 |
-| Ready without the service | internal/e2e/flags_test.go: TestServeReadyWithoutFlagService | covered | pass | 4 |
-| A counted evaluation | internal/flags/telemetry_test.go: TestFlagTelemetry/A counted evaluation | covered | pass | 3 |
-| A failed evaluation is counted | internal/flags/telemetry_test.go: TestFlagTelemetry/A failed evaluation is counted | covered | pass | 3 |
-| No owner in telemetry | internal/flags/telemetry_test.go: TestFlagTelemetry/No owner in telemetry; TestFlagTelemetry/no owner from OFREP context metadata | covered | pass | 3 |
-| Configuration cannot turn off consent | internal/flags/config_test.go: TestParseRules/Configuration cannot turn off consent | covered | pass | 4 |
-| The rule is written down | internal/flags/docs_test.go: TestFeatureFlagsPage | covered | pass | 4 |
+| A flag without a removal condition | internal/flags/registry_test.go: TestValidateDecl/A flag without a removal condition | covered | pass | 6 |
+| A default variant that is not a variant | internal/flags/registry_test.go: TestValidateDecl/A default variant that is not a variant | covered | pass | 6 |
+| A new flag without a docs row | internal/flags/docs_test.go: TestFlagsReferenceDoc/A new flag without a docs row | covered | pass | 6 |
+| A row with no declaration | internal/flags/docs_test.go: TestFlagsReferenceDoc/A row with no declaration | covered | pass | 6 |
+| A row with another default | internal/flags/docs_test.go: TestFlagsReferenceDoc/A row with another default | covered | pass | 6 |
+| Empty configuration | internal/flags/flags_test.go: TestEvaluate/Empty configuration | covered | pass | 6 |
+| A kill switch through configuration | internal/flags/flags_test.go: TestEvaluate/A kill switch through configuration | covered | pass | 6 |
+| An owner rule | internal/flags/configprovider_test.go: TestConfigRules/An owner rule | covered | pass | 6 |
+| Two lists in one rule | internal/flags/configprovider_test.go: TestConfigRules/Two lists in one rule | covered | pass | 6 |
+| No rule matches | internal/flags/configprovider_test.go: TestConfigRules/No rule matches | covered | pass | 6 |
+| The first matching rule wins | internal/flags/configprovider_test.go: TestConfigRules/The first matching rule wins; internal/flags/property_test.go: TestPropertyFirstMatch | covered | pass | 6 |
+| Same owner, same variant | internal/flags/configprovider_test.go: TestSplitWeights/Same owner, same variant; internal/flags/property_test.go: TestPropertySplitStable | covered | pass | 6 |
+| The split follows the weights | internal/flags/configprovider_test.go: TestSplitWeights/The split follows the weights | covered | pass | 6 |
+| Client value per lane | internal/server/flagctx_test.go: TestFlagContextLanes/Client value per lane | covered | pass | 6 |
+| An MCP client without a name | internal/server/flagctx_test.go: TestFlagContextLanes/An MCP client without a name | covered | pass | 6 |
+| An anonymous caller | internal/server/flagctx_test.go: TestFlagContextLanes/An anonymous caller | covered | pass | 6 |
+| A request that names no scope | internal/server/flagctx_test.go: TestFlagContextLanes/A request that names no scope | covered | pass | 6 |
+| Not JSON | internal/flags/config_test.go: TestParseRules/Not JSON; cmd/engram/serve_flags_test.go: TestServeFlagsExit/Not JSON | covered | pass | 6 |
+| Trailing data after the object | internal/flags/config_test.go: TestParseRules/Trailing data after the object | covered | pass | 6 |
+| An unknown rule field | internal/flags/config_test.go: TestParseRules/An unknown rule field | covered | pass | 6 |
+| An undeclared flag | internal/flags/config_test.go: TestParseRules/An undeclared flag; cmd/engram/serve_flags_test.go: TestServeFlagsExit/An undeclared flag | covered | pass | 6 |
+| An undeclared variant | internal/flags/config_test.go: TestParseRules/An undeclared variant | covered | pass | 6 |
+| An undeclared variant in a rule | internal/flags/config_test.go: TestParseRules/An undeclared variant in a rule | covered | pass | 6 |
+| An undeclared variant in a split | internal/flags/config_test.go: TestParseRules/An undeclared variant in a split | covered | pass | 6 |
+| A rule with no list | internal/flags/config_test.go: TestParseRules/A rule with no list | covered | pass | 6 |
+| An empty list entry | internal/flags/config_test.go: TestParseRules/An empty list entry | covered | pass | 6 |
+| An empty list | internal/flags/config_test.go: TestParseRules/An empty list | covered | pass | 6 |
+| Both a variant and a split | internal/flags/config_test.go: TestParseRules/Both a variant and a split | covered | pass | 6 |
+| Weights that do not sum to 100 | internal/flags/config_test.go: TestParseRules/Weights that do not sum to 100 | covered | pass | 6 |
+| Weights that sum to more than 100 | internal/flags/config_test.go: TestParseRules/Weights that sum to more than 100 | covered | pass | 6 |
+| A zero weight | internal/flags/config_test.go: TestParseRules/A zero weight; TestParseRules/A zero weight gives every matching caller the other variant | covered | pass | 6 |
+| A negative weight | internal/flags/config_test.go: TestParseRules/A negative weight | covered | pass | 6 |
+| A run-time change through the service | internal/flags/ofrep_test.go: TestOFREPProvider/A run-time change through the service | covered | pass | 6 |
+| The context reaches the service | internal/flags/ofrep_test.go: TestOFREPProvider/The context reaches the service | covered | pass | 6 |
+| An unknown provider | internal/config/flags_config_test.go: TestFlagsProviderSettings/An unknown provider | covered | pass | 6 |
+| OFREP without a URL | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP without a URL | covered | pass | 6 |
+| A URL that is not http | internal/config/flags_config_test.go: TestFlagsProviderSettings/A URL that is not http; cmd/engram/serve_flags_test.go: TestServeFlagsExit/A URL that is not http | covered | pass | 6 |
+| OFREP with an empty object | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP with an empty object; internal/e2e/flags_test.go: TestServeOFREPWithEmptyRules | covered | pass | 6 |
+| OFREP and configuration rules together | internal/config/flags_config_test.go: TestFlagsProviderSettings/OFREP and configuration rules together; cmd/engram/serve_flags_test.go: TestServeFlagsExit/OFREP and configuration rules together | covered | pass | 6 |
+| The flag service is down | internal/flags/flags_test.go: TestEvaluateFailure/The flag service is down | covered | pass | 6 |
+| A wrong type from the service | internal/flags/flags_test.go: TestEvaluateFailure/A wrong type from the service; internal/flags/ofrep_test.go: TestOFREPProvider/A wrong type from the service | covered | pass | 6 |
+| An undeclared value from the service | internal/flags/flags_test.go: TestEvaluateFailure/An undeclared value from the service; internal/flags/ofrep_test.go: TestOFREPProvider/An undeclared value from the service | covered | pass | 6 |
+| Ready without the service | internal/e2e/flags_test.go: TestServeReadyWithoutFlagService | covered | pass | 6 |
+| A counted evaluation | internal/flags/telemetry_test.go: TestFlagTelemetry/A counted evaluation | covered | pass | 6 |
+| A failed evaluation is counted | internal/flags/telemetry_test.go: TestFlagTelemetry/A failed evaluation is counted | covered | pass | 6 |
+| No owner in telemetry | internal/flags/telemetry_test.go: TestFlagTelemetry/No owner in telemetry (plus the three OFREP no-owner subtests) | covered | pass | 6 |
+| Configuration cannot turn off consent | internal/flags/config_test.go: TestParseRules/Configuration cannot turn off consent; cmd/engram/serve_flags_test.go: TestServeFlagsExit/An undeclared flag | covered | pass | 6 |
+| The rule is written down | internal/flags/docs_test.go: TestFeatureFlagsPage | covered | pass | 6 |
 
 ### Not run
 
-- A zero weight: no verification run names this row
+None.
 
 ## Verification runs
 
@@ -139,7 +140,6 @@ judge: 0 questions, 0.000 USD
 - exit 0: `go test -v ./cmd/engram -run TestServeFlagsExit`
 - exit 0: `task chart:validate`
 - exit 0: `helm template charts/engram --set memory.flagsProvider=ofrep --set memory.flagsOfrep.url=http://flags:8016 | rg 'ENGRAM_FLAGS_PROVIDER|ENGRAM_FLAGS_OFREP_URL'`
-- exit 0: `helm template charts/engram | rg -c 'name: ENGRAM_FLAGS,' (prints nothing)`
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestValidateDecl$/^A_flag_without_a_removal_condition$'  # TestValidateDecl/A flag without a removal condition`
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestValidateDecl$/^A_default_variant_that_is_not_a_variant$'  # TestValidateDecl/A default variant that is not a variant`
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestFlagsReferenceDoc$/^A_new_flag_without_a_docs_row$'  # TestFlagsReferenceDoc/A new flag without a docs row`
@@ -198,11 +198,18 @@ judge: 0 questions, 0.000 USD
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestParseRules$/^A_zero_weight_gives_every_matching_caller_the_other_variant$'  # TestParseRules/A zero weight gives every matching caller the other variant`
 - exit 0: `go test -v ./internal/flags -run TestFeatureFlagsPage`
 - exit 0: `go test -v ./internal/e2e -run TestServeReadyWithoutFlagService`
-- exit 0: `task && task chart:validate`
 - exit 0: `go test -count=1 -v ./internal/flags -run '^TestFlagTelemetry$/^no_owner_from_an_OFREP_error_message$'  # TestFlagTelemetry/no owner from an OFREP error message`
 - exit 0: `go test -count=1 -v ./cmd/engram -run '^TestServeFlagsExit$/^OFREP_and_configuration_rules_together$'  # TestServeFlagsExit/OFREP and configuration rules together`
 - exit 0: `go test -count=1 -v ./cmd/engram -run '^TestServeFlagsExit$/^A_URL_that_is_not_http$'  # TestServeFlagsExit/A URL that is not http`
 - exit 0: `go test -v ./internal/e2e -run TestServeOFREPWithEmptyRules`
+- exit 0: `go test -count=1 -v ./internal/flags -run '^TestFlagTelemetry$/^no_owner_from_an_OFREP_value,_variant_or_metadata$'  # TestFlagTelemetry/no owner from an OFREP value, variant or metadata`
+- exit 0: `go test -count=1 -v ./internal/flags -run '^TestFlagTelemetry$/^an_undeclared_value_from_the_service_is_counted_as_an_error$'  # TestFlagTelemetry/an undeclared value from the service is counted as an error`
+- exit 0: `go test -count=1 -v ./internal/flags -run '^TestFlagTelemetry$/^a_declared_value_from_the_service_carries_the_declared_variant_name$'  # TestFlagTelemetry/a declared value from the service carries the declared variant name`
+- exit 0: `go test -count=1 -v ./internal/flags -run '^TestEvaluationFailureLog$'  # TestEvaluationFailureLog`
+- exit 0: `go test -count=1 -v ./internal/flags -run '^TestSplitWeights$/^the_bucket_of_an_owner_is_fixed_across_releases$'  # TestSplitWeights/the bucket of an owner is fixed across releases`
+- exit 0: `go test -count=1 -v ./internal/config -run '^TestFlagsProviderSettings$/^OFREP_with_null$'  # TestFlagsProviderSettings/OFREP with null`
+- exit 0: `go test -count=1 -v ./internal/flags -run '^TestValidateDecl$/^an_empty_variant_name$'  # TestValidateDecl/an empty variant name`
+- exit 0: `! helm template charts/engram | rg -q 'name: ENGRAM_FLAGS,'`
 
 ## Dropped
 
@@ -210,9 +217,13 @@ None.
 
 ## Lens notes
 
-- verify: R-22 is fixed at head: runServe calls cfg.Flags.Validate() at cmd/engram/serve.go:136, before flags.New at 140 and listenAll at 194, so the conflict error names ENGRAM_FLAGS_PROVIDER and the URL scheme check stops the start before any listener binds.
-- verify: TestServeOFREPWithEmptyRules asserts that serve starts and /readyz answers 200, not which provider it runs; flags.New selects newOFREPProvider for Provider=ofrep with no fallback path, so the provider half of the THEN rests on the code read.
-- verify: The empty-ENGRAM_FLAGS test lives twice, as flagRulesEmpty in internal/config/validate.go and rulesEmpty in internal/flags/config.go; both accept empty, white space and {} and reject trailing data today.
+- verify: unlisted-edge: ENGRAM_FLAGS with the same flag key twice, such as two example.behavior entries, decodes through map[string]json.RawMessage in ParseRules (internal/flags/config.go:49), so the last entry wins with no error. No scenario and no Not covered line names it; no stated scenario gives a wrong result on it.
+- verify: TestPropertyFirstMatch (internal/flags/property_test.go:79) computes the expected variant of a matching split rule with the production splitVariant. The property it checks is which rule decides, which the reference refFirstMatch computes independently, and TestConfigRules asserts each scenario with literal variants, so this is no finding.
+- verify: verification-runs.txt records exit codes only. internal/e2e launchServer calls storetest.SkipOrFailNoQdrant (internal/e2e/harness_test.go:298), so exit 0 of TestServeOFREPWithEmptyRules does not show whether it ran or skipped. OFREP with an empty object stays covered by TestFlagsProviderSettings on the same RulesEmpty check that flags.New uses.
+- verify: The value check of I1 lives in declaredProvider (internal/flags/guard.go:46), which New in internal/flags/flags.go:107 installs; D9 records guard.go, so the Enforced path of I1 holds through that wiring.
+- verify: The verification runs record only exit codes. TestServeReadyWithoutFlagService reaches serve through launchServer, which skips without Qdrant unless ENGRAM_REQUIRE_QDRANT is set, so the exit 0 of run 74 does not by itself show that the test ran rather than skipped.
+- verify: The metrics hook still records error.message on the error counter, now with the fixed text of guard.go; R-19 is resolved on that basis, so it is not raised again.
+- verify: The flag client is wired only into server.WithFlags, not into the startup gate or health loop (cmd/engram/serve.go:213), so readiness has no flag input, as D14 states.
 
 ## Ledger
 
@@ -242,50 +253,53 @@ None.
 | R-22 | 3 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Invalid provider configuration stops the start"] | resolved | resolved in round 5 from fixed fcbb0df9999a898be5d0f530b5dcda00f7750e45 | 4 |  |  | the requirement 'Invalid provider configuration stops the start' is PARTIAL: Serve runs flags.New before Config.Validate. With ofrep and a non-empty ENGRAM_FLAGS, flags.New fails on the undeclared key first and its error never names ENGRAM_FLAGS_PROVIDER (ver-1). The URL scheme check runs only after the listeners bind (ver-2). TestFlagsProviderSettings tests Config.Validate alone, so it cannot see either. |
 | R-23 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A flag evaluation never fails a request"] | resolved | resolved in round 4 from fixed bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A flag evaluation never fails a request' is PARTIAL: Three scenarios hold, and tests assert them. For 'Ready without the service', the code reading supports the THEN: flags.New is the only flag step before listen, and the flag client reaches only server.WithFlags, not the startup gate. But no test starts serve with the OFREP service down and asserts GET /readyz 200. The subtest with that title asserts only that New returns (ver-2). |
 | R-24 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A design invariant is never a flag"] | resolved | resolved in round 4 from fixed bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A design invariant is never a flag' is PARTIAL: 'Configuration cannot turn off consent' holds and is tested. 'The rule is written down' holds at head: the page has the table of #1108 and names the three invariants. No test asserts that, because design D14 makes it a review step. Under the grading rule, a scenario with no asserting test is below MET. The operator can accept the review step or ask for a docs-content test. |
+| R-25 | 6 | 6 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/telemetry.go`. Test: `TestFlagTelemetry`."] |  |  |  |  | severity? should-fix 0.73 | I5 names internal/flags/telemetry.go as its enforcement, but telemetry.go only hides the evaluation context from the traces hook. The parts of I5 that keep a provider's flag metadata contextId, value, variant and error message out of the span event and the error counter live in internal/flags/guard.go (declaredProvider), which I5 does not name. Without guard.go, the contrib traces hook still sets feature_flag.context.id from an OFREP metadata contextId, and the metrics hook records the provider error text as error.message. |
+| R-26 | 6 | 6 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. Enforced: `internal/flags/flags.go`. Test: `TestEvaluateFailure`."] |  |  |  |  | severity? should-fix 0.69 | I1 names internal/flags/flags.go as its enforcement, but flags.go returns the provider value unchecked when the SDK reports no error. The check that an answer of the right type is a declared variant value lives in internal/flags/guard.go (variantName turns it into TYPE_MISMATCH). D1 still says the client compares the value after the SDK call, which the code does not do there. |
 
 ## Reviewed files
 
 | path | content |
 |---|---|
 | CLAUDE.md | e9c1cf4ac338c37e161a98ab94a67ecbd1ff7719 |
-| Taskfile.yaml | 5572af809a9cfb5b88354611e6efa58cce0e54f7 |
+| Taskfile.yaml | e4cf9cd996b32c18328c41b02aaf091eecd273e1 |
 | charts/engram/templates/_helpers.tpl | 4877f63bac4822dac17b482c9987447db956287e |
 | charts/engram/values.yaml | 435fc4eb3718173e20282f5ca68587b76340dd60 |
-| cmd/engram/serve.go | 71d3c2ab2e57c27d0c1c5d505434c13bd2cdccff |
+| cmd/engram/serve.go | 0de95b3b3ad8ce7e337fdff912e72218533ed1f9 |
 | cmd/engram/serve_flags_test.go | 66bcc64d9675e4043ef85071a59271c48d05bdaa |
-| docs-site/src/content/docs/contributing/feature-flags.md | 91ee0c66548856658e3da504a204bd4c3b71f23e |
-| docs-site/src/content/docs/guides/configure.md | b6afcc4b28bb85366d35795c47504613f60d4392 |
+| docs-site/src/content/docs/contributing/feature-flags.md | e1266a1a0ecf27560907391a6349e562946044b7 |
+| docs-site/src/content/docs/guides/configure.md | 5e3a17e7d183ac0e396bea4949340a7bd470430e |
 | docs-site/src/content/docs/guides/deploy.md | ebbdee4bedadf8375eafceda546c264906373bb2 |
-| docs-site/src/content/docs/reference/flags.md | 14b850055358e320384c3cdfdc061d8f9b0a1ff6 |
+| docs-site/src/content/docs/reference/flags.md | 7c57e1bba8162f52a4b267332a754a19a6f14462 |
 | go.mod | d5b1b7a04113bb4f50d2ae8fa8cd33c3e201114b |
 | go.sum | caac9b53ab135f45b05eb26500621b74920ec251 |
-| internal/config/config.go | d75dd5a0e1eb46502e497aee7925b2b3224984ba |
-| internal/config/flags_config_test.go | e34539bc888fe2137c847bd8f2cc1e96a99816c0 |
-| internal/config/registry.go | 1516c60cba104a79a370fbcff5ac9681c3902c59 |
-| internal/config/validate.go | cf6fc621413afa8bd65508c1d1e92cf241676bb4 |
+| internal/config/config.go | a5d042a001f7954114271c0ced31cf9a0e59da33 |
+| internal/config/flags_config_test.go | ca6398ee8c240db72c065257f4e2ccce505ed187 |
+| internal/config/registry.go | c320aa7c1030156c9dcef130809afc84c3b236d2 |
+| internal/config/validate.go | b9ee0229bdb302c33e98e974dcdebbf02d644f42 |
 | internal/e2e/flags_test.go | e3a4e23d57af30d0cdf2d5909c071568ce581768 |
-| internal/flags/config.go | 917c69c76c72a39d36931dc53d8cafca6d3a83b1 |
+| internal/flags/config.go | f4d6d700fea191ced5a79c47025a6c8a474d7923 |
 | internal/flags/config_test.go | 2683d8836e21e4e235be5b1e12c722c7c115df7f |
-| internal/flags/configprovider.go | 1b23e29fb35f5b8ccb05e2e160c2aa04491db74f |
-| internal/flags/configprovider_test.go | 49a7f10266bca5b86e0419e3373c34d0db00a9a1 |
-| internal/flags/docs_test.go | 2e1ec5e3ca222561f8213962988c7118d17e8c79 |
-| internal/flags/flags.go | 3d069e3cdadfb7caf546ad08cc3fd794c550472d |
-| internal/flags/flags_test.go | 3dcf00e0315eea5a5a0bdc935b12b3cdb8a59c78 |
-| internal/flags/fuzz_test.go | 25ab01d50c92f88471eaaf4c66cdd1d6e614ff2c |
+| internal/flags/configprovider.go | 4cf8a084822a9602220459111fa4619909d499f2 |
+| internal/flags/configprovider_test.go | 9e29e3c4c837382b71dfa805155da056f1d777f0 |
+| internal/flags/docs_test.go | e7398d889a64f42a092e3ea8e91dc15bc3d7031e |
+| internal/flags/flags.go | 49084b1220cb81661e5ae697567dffdde58e7fae |
+| internal/flags/flags_test.go | 34d84ae9beab19116ae7403ff23e727078f6481f |
+| internal/flags/fuzz_test.go | 450cc670d052398ad1e0019561cc58024b98e326 |
+| internal/flags/guard.go | 87c8a1725368af4ac002d88943f47932d58b22e3 |
 | internal/flags/helpers_test.go | 8ceceb99380daef8a6d60e292516b6e2be471b3d |
 | internal/flags/ofrep.go | 0004c37a8c615a8533da2d4a86647c2ff5f147e8 |
-| internal/flags/ofrep_test.go | ac5db238568dfcaab6a9a325903ee29c5c4148b4 |
-| internal/flags/property_test.go | 597808165970ddad6dec63a9cb4cdf1d2ac02bfb |
-| internal/flags/registry.go | 396547244e3e3ac29227c336e9fd1034378ffe56 |
-| internal/flags/registry_test.go | e450e5575c952fbcd7392cd6bba89c3f38c85d8d |
-| internal/flags/telemetry.go | f1fddbb74e630cf160b6568424d87182a8df708b |
-| internal/flags/telemetry_test.go | 88b1bdab79f5866883ffbf89469502b140691790 |
-| internal/server/flagctx.go | 9e762effdf4884dc9edaefdd8c81fd11bb179ac6 |
+| internal/flags/ofrep_test.go | 90cbad08165a1d525a4a0c68854831bf4d1622b6 |
+| internal/flags/property_test.go | 08e8cc9f8cab50487a6aa9299418968cb71fa41f |
+| internal/flags/registry.go | dd5e141857c8d3c240ac3a0d8e81f1ddfe5ec115 |
+| internal/flags/registry_test.go | e444c5f72055d695d7f6615b8871d40f4e195a9f |
+| internal/flags/telemetry.go | d500d3722a29e0809bb755fe5a753aca8509c646 |
+| internal/flags/telemetry_test.go | 19716ea925efa8247560f55490565eb1fda30d59 |
+| internal/server/flagctx.go | 977068b2b4fb9ff825f8a9f61981bdc72d61ff2f |
 | internal/server/flagctx_test.go | d6b34f34aae852cedd634ed8f15349f757394348 |
-| internal/server/tools.go | fc780d0e8c539bd28e70d4388b5dbae340f3d8f6 |
+| internal/server/tools.go | 7e352c75374f8368e76619292ea6f4a85d25b1e2 |
 | openspec/changes/openfeature-flags/.openspec.yaml | cd23f1115d1f5453050854107939d5500aab047c |
 | openspec/changes/openfeature-flags/clarify.md | d0f1f6e8880dd2ee934b6a539099759f58ffadfb |
-| openspec/changes/openfeature-flags/design.md | 75af377c2ac3c6e3e528bd526fc76a7de45ce57c |
+| openspec/changes/openfeature-flags/design.md | 170f2fa68b157833a5dae12eb5c8b3a9b3e723a9 |
 | openspec/changes/openfeature-flags/proposal.md | 897d9d5fd136829cbe03fe7f5abcedbcd809e580 |
 | openspec/changes/openfeature-flags/specs/feature-flags/spec.md | c3b873e6f6af1fe739765a98147af28e9fd110d0 |
 | openspec/changes/openfeature-flags/tasks.md | sha256:927c8712dd8f237906c0acaa6eda5f279e3f08b92b4d7e2ac9a3c2cec420d785 |
