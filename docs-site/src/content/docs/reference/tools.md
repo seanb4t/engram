@@ -654,8 +654,8 @@ flag.
 
 Only the record owner can change visibility. Sharing grants read, never write.
 A record in the user tier (scope `user` or `discovery:user`) cannot become
-shared: <!-- engram:rule:start user-tier-not-shareable -->a user-tier record stays private<!-- engram:rule:end user-tier-not-shareable -->,
-so `shared: true` on it fails with `field=shared hint=not_applicable`, and
+shared: <!-- engram:rule:start user-tier-not-shareable -->a user-tier record stays private<!-- engram:rule:end user-tier-not-shareable -->.
+On such a record, `shared: true` fails with `field=shared hint=not_applicable`.
 `shared: false` succeeds and changes nothing. Returns `"visibility updated"`
 on success.
 
@@ -669,9 +669,9 @@ follow. An agent may notice a rule candidate and propose it to the user;
 unilaterally. See the `curating-memory` skill for the recognition triggers and
 the proposal protocol. Rules live in a dedicated `rule:repo:*`,
 `rule:project:*` or `rule:user` scope and surface as a session-start index. A
-rule's visibility follows its tier: a repository or project rule is `shared`,
-and a rule in `rule:user` is private, reachable by its owner alone, and listed
-in every repository of that owner.
+rule's visibility follows its tier. A repository or project rule is `shared`.
+A rule in `rule:user` is private. Only its owner reads it, in every repository
+of that owner.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
@@ -682,12 +682,12 @@ in every repository of that owner.
 | `id` | string | no | Omit to create; supply the UUID **or `short_id`** to replace in place |
 
 `category` (`rule`), `source` (`user-said`), and `visibility` (`shared` in the
-repository and project tiers, private in `rule:user`) are all server-set; do not
-supply them. The summary is stored as a client-authored
+repository and project tiers, private in `rule:user`) are all server-set. Do not
+supply them. engram stores the summary as a client-authored
 summary. A replace (`id` set to the existing UUID or `short_id`) preserves the
 record's existing `short_id`, so handles cited elsewhere keep resolving.
-`set_visibility` is rejected for rules, because a rule's visibility follows its
-tier, and `update_memory` rejects a `shared` value that differs from the tier.
+The server rejects `set_visibility` for rules, because a rule's visibility
+follows its tier, and `update_memory` rejects a `shared` value that differs from the tier.
 `supersede_memory` rejects a rule too, because rules cannot be superseded.
 Retiring a rule means deleting it.
 

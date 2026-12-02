@@ -943,8 +943,8 @@ The rule scopes come from the memory scope. When the memory scope starts with
 `repo:<repo-id>`, prime reads `rule:repo:<repo-id>`. When `ENGRAM_PROJECT` is
 set, prime also reads `rule:project:<ENGRAM_PROJECT>`. This is the same
 variable that the session-start hook reads. prime always reads `rule:user`
-too, the private rules that you keep for every repository. If the server is
-older than the user tier and rejects `rule:user`, prime leaves it out of the
+too. It holds the private rules that you keep for every repository. If the
+server is older than the user tier and rejects `rule:user`, prime leaves it out of the
 rules index and the header, and goes on.
 
 When the memory scope is `user`, as with `engram prime --scope user`, the

@@ -224,9 +224,9 @@ has exactly three scopes, with no tail:
 
 A user-tier record is owner-only. Another caller never reads it, by search, by
 list or by id, and never sees its scope in `searched_scopes`. This holds also
-for a record that was stored `shared` before the tier existed. A scope that
-starts with one of the three, such as `user:dotfiles`, is rejected on write
-with `field=scope hint=format`. Group user-tier records with tags instead.
+for a record that its owner stored `shared` before the tier existed. A write
+fails with `field=scope hint=format` when its scope starts with one of the
+three and has a tail, such as `user:dotfiles`. Group user-tier records with tags instead.
 
 ### Summary fields
 
