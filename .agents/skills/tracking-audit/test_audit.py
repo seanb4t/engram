@@ -37,21 +37,10 @@ class PlanGaps(unittest.TestCase):
         bug = {"number": 2, "labels": [{"name": "bug"}], "milestone": PHASE}
         self.assertEqual(plan_gaps([bug], {}, [plan()]), [])
 
-    def test_next_is_the_first_open_unblocked_sub_issue(self) -> None:
-        subs = plan(
-            (1, False, False), (2, True, True), (3, True, False), (4, True, False)
-        )
-        changes = [change(n) for n in (1, 2, 3, 4)]
-        self.assertEqual(plan_gaps(changes, {3: "Next"}, [subs]), [])
-        self.assertEqual(
-            plan_gaps(changes, {4: "Next"}, [subs]),
-            ["next-out-of-order #4 (the first open, unblocked: #3)"],
-        )
-
-    def test_next_skips_a_change_in_progress(self) -> None:
-        subs = plan((1, True, False), (2, True, False))
-        changes = [change(1), change(2)]
-        status = {1: "In progress", 2: "Next"}
+    def test_several_changes_are_next_or_in_progress_in_each_order(self) -> None:
+        subs = plan((1, True, False), (2, True, False), (3, True, False))
+        changes = [change(n) for n in (1, 2, 3)]
+        status = {2: "Next", 3: "In progress"}
         self.assertEqual(plan_gaps(changes, status, [subs]), [])
 
     def test_two_plans_on_one_milestone(self) -> None:
@@ -61,11 +50,17 @@ class PlanGaps(unittest.TestCase):
             ["duplicate-plan Phase 1: #61 #62"],
         )
 
-    def test_a_blocked_change_is_not_next(self) -> None:
+    def test_a_blocked_change_can_be_next(self) -> None:
         self.assertEqual(
-            plan_gaps([change(2)], {2: "Next"}, [plan((2, True, True))]),
-            ["next-out-of-order #2 (the first open, unblocked: none)"],
+            plan_gaps([change(2)], {2: "Next"}, [plan((2, True, True))]), []
         )
+
+    def test_a_blocked_change_is_not_in_progress_or_in_review(self) -> None:
+        for st in ("In progress", "In review"):
+            self.assertEqual(
+                plan_gaps([change(2)], {2: st}, [plan((2, True, True))]),
+                [f"blocked-in-progress #2 ({st}, an open issue blocks it)"],
+            )
 
 
 def labelled(n: int, *labels: str) -> dict:
@@ -73,21 +68,22 @@ def labelled(n: int, *labels: str) -> dict:
 
 
 class InProgress(unittest.TestCase):
-    def test_one_change_and_one_spike_is_no_gap(self) -> None:
+    def test_several_changes_and_one_spike_is_no_gap(self) -> None:
         issues = [
             labelled(1, "kind:change"),
-            labelled(2, "kind:spike"),
-            labelled(3, "bug"),
+            labelled(2, "kind:change"),
+            labelled(3, "kind:spike"),
+            labelled(4, "bug"),
         ]
-        status = {1: "In progress", 2: "In progress", 3: "In progress"}
+        status = {n: "In progress" for n in (1, 2, 3, 4)}
         self.assertEqual(in_progress_gaps(issues, status), [])
 
-    def test_two_changes_in_progress(self) -> None:
-        issues = [labelled(1, "kind:change"), labelled(2, "kind:change")]
+    def test_two_spikes_in_progress(self) -> None:
+        issues = [labelled(1, "kind:spike"), labelled(2, "kind:spike")]
         status = {1: "In progress", 2: "In progress"}
         self.assertEqual(
             in_progress_gaps(issues, status),
-            ["too-many-in-progress kind:change #1 #2 (rule: one at a time)"],
+            ["too-many-in-progress kind:spike #1 #2 (rule: one at a time)"],
         )
 
 

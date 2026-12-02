@@ -26,7 +26,7 @@ REPO = os.environ.get("TRACKING_REPO", "seanb4t/engram")
 ACTIVE = {"In progress", "In review"}
 # A change folder exists from the proposal on: the plan review runs before the work.
 CHANGE_OK = ACTIVE | {"Next"}
-ONE_AT_A_TIME = ("kind:change", "kind:spike")
+ONE_AT_A_TIME = ("kind:spike",)
 NO_ISSUE_PR = re.compile(r"^(chore|fix)\((openspec|deps)\)")
 BOTS = {
     "app/renovate",
@@ -104,9 +104,8 @@ def plan_gaps(
 ) -> list[str]:
     """Gaps between the changes of a phase and the sub-issues of its plan.
 
-    Each change with the milestone of a plan is a sub-issue of that plan. A change with
-    the status Next is the first open sub-issue that no open issue blocks and that
-    is not in progress or in review.
+    Each change with the milestone of a plan is a sub-issue of that plan. A change
+    is not in progress or in review while an open issue blocks it.
     """
     gaps: list[str] = []
     per_milestone: dict[str, list[int]] = defaultdict(list)
@@ -125,26 +124,14 @@ def plan_gaps(
         if "kind:change" not in labels or plan is None:
             continue
         n = issue["number"]
-        subs = [sub["number"] for sub in plan["subs"]]
-        if n not in subs:
+        sub = next((s for s in plan["subs"] if s["number"] == n), None)
+        if sub is None:
             gaps.append(f"change-not-in-plan #{n} is no sub-issue of #{plan['number']}")
             continue
-        if status.get(n) == "Next":
-            first = next(
-                (
-                    s["number"]
-                    for s in plan["subs"]
-                    if s["open"]
-                    and not s["blocked"]
-                    and status.get(s["number"]) not in ACTIVE
-                ),
-                None,
+        if sub["blocked"] and status.get(n) in ACTIVE:
+            gaps.append(
+                f"blocked-in-progress #{n} ({status[n]}, an open issue blocks it)"
             )
-            if n != first:
-                where = f"#{first}" if first else "none"
-                gaps.append(
-                    f"next-out-of-order #{n} (the first open, unblocked: {where})"
-                )
     return gaps
 
 
@@ -159,7 +146,7 @@ def first_issue(proposal: Path) -> int | None:
 
 
 def in_progress_gaps(issues: list[dict], status: dict[int, str]) -> list[str]:
-    """More than one change, or more than one spike, in progress."""
+    """More than one spike in progress. Changes have no limit."""
     gaps: list[str] = []
     for kind in ONE_AT_A_TIME:
         numbers = sorted(
