@@ -1203,6 +1203,12 @@ func softHideConditions() []*qdrant.Condition {
 	return []*qdrant.Condition{notSupersededCondition(), notArchivedCondition()}
 }
 
+// recallGateConditions is the full default recall gate at now: the open
+// window plus both soft-hide gates, with no relaxation.
+func recallGateConditions(now time.Time) []*qdrant.Condition {
+	return append(activeWindowConditions(now), softHideConditions()...)
+}
+
 // epochFromPayload reads an epoch-second key as a UTC time, nil when absent.
 func epochFromPayload(p map[string]*qdrant.Value, key string) *time.Time {
 	v, ok := p[key]
