@@ -2355,7 +2355,7 @@ func (d *deps) updateMemory(ctx context.Context, c caller, a updateArgs) (mutati
 	}
 	// Rule guard (cur.Category is known for free from the fetch above): a rule's
 	// summary is its index line — it must stay a non-empty single line; and a
-	// rule is always shared — reject an un-share here too, mirroring
+	// rule's visibility follows its tier — reject a change here too, mirroring
 	// set_visibility, so update_memory cannot be used to bypass that gate. Both
 	// checks run before the embed/write.
 	if cur.Category == "rule" {
@@ -2517,11 +2517,12 @@ func (d *deps) setVisibility(ctx context.Context, c caller, a setVisibilityArgs)
 	if err != nil {
 		return mutationResult{}, err
 	}
-	// Rules are always shared: reject any visibility change on a rule. Read the
-	// record to learn its category (ResolvePointID returns only the UUID). Run
-	// this BEFORE the write-ownership gate so the actionable "always shared"
-	// message wins over an owner-only ErrNotFound (spec implementation-order note;
-	// rules are unconditionally readable, so this is not a leak).
+	// A rule's visibility follows its tier: reject any visibility change on a
+	// rule. Read the record to learn its category (ResolvePointID returns only
+	// the UUID). Run this BEFORE the write-ownership gate so the actionable
+	// tier message wins over an owner-only ErrNotFound. This is not a leak:
+	// GetReadable applies the read filter, so another caller's rule:user rule
+	// is already ErrNotFound here.
 	rec, err := d.st.GetReadable(ctx, pid, c.Subj)
 	if err != nil {
 		// Re-wrap not-found with the caller's ORIGINAL input: pid is the resolved
@@ -3352,7 +3353,7 @@ func registerTools(s *mcp.Server, d *deps) error {
 			return textResult(archiveSummaryText(rs)), map[string]any{"results": rs}, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "store_rule", Description: "Persist a NORMATIVE rule (ground truth) for a repo/project. Call ONLY on explicit user instruction — never promote a rule unilaterally; propose it to the user instead. scope=rule:repo:<repo> or rule:project:<project>. summary is REQUIRED and is the one-line index entry (single line). Rules are always shared and user-blessed. The result includes the rule's id and short_id.", Annotations: annotationsFor("store_rule")},
+	mcp.AddTool(s, &mcp.Tool{Name: "store_rule", Description: "Persist a NORMATIVE rule (ground truth) for a repo/project. Call ONLY on explicit user instruction — never promote a rule unilaterally; propose it to the user instead. scope=rule:repo:<repo>, rule:project:<project>, or rule:user for the caller's own rules in every repository. summary is REQUIRED and is the one-line index entry (single line). Rules are user-blessed. A rule's visibility follows its tier: repository and project rules are shared, and rule:user rules are private. The result includes the rule's id and short_id.", Annotations: annotationsFor("store_rule")},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a storeRuleArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
