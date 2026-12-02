@@ -5,7 +5,6 @@ package worker
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/seanb4t/engram/internal/store"
@@ -35,8 +34,10 @@ func DueJob(st DueStore, lead, budget time.Duration, now func() time.Time, m *te
 			m.Noticed(rctx, string(c.Kind))
 			return nil
 		})
-		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-			// The run used its budget. The rest waits for the next run.
+		if err != nil && rctx.Err() != nil && ctx.Err() == nil {
+			// The run used its budget. A store error that the deadline
+			// caused does not always wrap it, so the run context decides.
+			// The rest waits for the next run.
 			return nil
 		}
 		return err

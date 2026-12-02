@@ -107,6 +107,7 @@ type workerHarness struct {
 	logs       *lockedBuffer
 	stop       context.CancelFunc
 	addr       chan net.Addr
+	ln         chan net.Listener
 	checked    chan struct{}
 	done       chan error
 }
@@ -123,7 +124,7 @@ func newWorkerHarness(t *testing.T, env map[string]string) *workerHarness {
 	}
 	h := &workerHarness{
 		t: t, fake: newFakeWorkerStore(), logs: &lockedBuffer{},
-		addr: make(chan net.Addr, 1), checked: make(chan struct{}, 100),
+		addr: make(chan net.Addr, 1), ln: make(chan net.Listener, 1), checked: make(chan struct{}, 100),
 	}
 	prev := struct {
 		newStore func() (workerBackend, error)
@@ -131,7 +132,7 @@ func newWorkerHarness(t *testing.T, env map[string]string) *workerHarness {
 		wait     time.Duration
 		signals  func(context.Context) (context.Context, context.CancelFunc)
 		logger   *slog.Logger
-		listen   func(net.Addr)
+		listen   func(net.Listener)
 		checked  func()
 	}{workerNewStore, workerClock, workerStopWait, workerSignals, workerLogger, workerListening, workerHealthChecked}
 	t.Cleanup(func() {
@@ -148,7 +149,10 @@ func newWorkerHarness(t *testing.T, env map[string]string) *workerHarness {
 		return ctx, cancel
 	}
 	workerLogger = slog.New(slog.NewTextHandler(h.logs, nil))
-	workerListening = func(a net.Addr) { h.addr <- a }
+	workerListening = func(ln net.Listener) {
+		h.ln <- ln
+		h.addr <- ln.Addr()
+	}
 	workerHealthChecked = func() { h.checked <- struct{}{} }
 	return h
 }
@@ -376,6 +380,29 @@ func TestWorkerCommand(t *testing.T) {
 		wantUsage(t, err, "ENGRAM_DUE_INTERVAL")
 		if h.storeCalls.Load() != 0 {
 			t.Fatal("the worker opened the store")
+		}
+	})
+
+	t.Run("The health listener stops", func(t *testing.T) {
+		h := newWorkerHarness(t, nil)
+		h.start()
+		if err := (<-h.ln).Close(); err != nil {
+			t.Fatal(err)
+		}
+		err := <-h.done
+		h.done <- err
+		if err == nil || !strings.Contains(err.Error(), "health listener stopped") {
+			t.Fatalf("worker exit = %v, want an error that names the health listener", err)
+		}
+	})
+
+	t.Run("A --once run with the flag off", func(t *testing.T) {
+		h := newWorkerHarness(t, nil)
+		if _, _, err := runClient(t, "worker", "--once"); err != nil {
+			t.Fatalf("worker --once: %v", err)
+		}
+		if !strings.Contains(h.logs.String(), "level=INFO msg=\"worker job did not run: its flag is off\" job=due") {
+			t.Fatalf("log = %q, want an Info line that the due job did not run", h.logs.String())
 		}
 	})
 

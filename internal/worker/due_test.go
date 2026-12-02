@@ -5,6 +5,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -228,6 +229,41 @@ func TestDueJob(t *testing.T) {
 			t.Fatalf("due_noticed_kind = %q, want expired", m.DueNoticedKind)
 		}
 	})
+}
+
+func TestDueJobBudget(t *testing.T) {
+	t.Run("The run uses its budget", func(t *testing.T) {
+		// The store answers the deadline with an error that does not wrap
+		// context.DeadlineExceeded, as a gRPC status error does.
+		st := budgetStore{}
+		due := DueJob(st, time.Hour, time.Nanosecond, time.Now, nil)
+		if err := due(context.Background()); err != nil {
+			t.Fatalf("run = %v, want nil: the run used its budget", err)
+		}
+	})
+	t.Run("A store error inside the budget fails the run", func(t *testing.T) {
+		st := budgetStore{err: errors.New("connection refused")}
+		due := DueJob(st, time.Hour, time.Hour, time.Now, nil)
+		if err := due(context.Background()); err == nil {
+			t.Fatal("run = nil, want the store error")
+		}
+	})
+}
+
+// budgetStore is a DueStore whose scan waits for the end of its context and
+// then fails, or fails at once with err.
+type budgetStore struct{ err error }
+
+func (b budgetStore) ScanDueUnnoticed(ctx context.Context, _ time.Time, _ time.Duration, _ func(store.DueCandidate) error) error {
+	if b.err != nil {
+		return b.err
+	}
+	<-ctx.Done()
+	return errors.New("rpc error: code = DeadlineExceeded desc = context deadline exceeded")
+}
+
+func (budgetStore) SetServerFields(context.Context, string, store.Match, map[string]any) error {
+	return nil
 }
 
 func TestWorkerDueFlag(t *testing.T) {

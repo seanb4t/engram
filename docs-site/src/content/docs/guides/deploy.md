@@ -204,15 +204,17 @@ the `config` provider, a changed `memory.flags` takes effect when the pod restar
 
 If you do not run Kubernetes, or you prefer a schedule of your own, use `engram worker --once`.
 It runs each enabled job one time, serves no route, and exits. It exits 0 when every run
-succeeds and 5 when it cannot reach the store. For example, a systemd timer or a crontab line can
-run it every minute:
+succeeds and 5 when it cannot reach the store. If the flag of a job is off, it logs one Info
+line that names the job and the flag, and runs nothing for that job. For example, a systemd timer
+or a crontab line can run it every minute:
 
 ```sh
 ENGRAM_WORKER_JOBS=due ENGRAM_FLAGS='{"worker.due":{"default":"on"}}' engram worker --once
 ```
 
 When the worker receives SIGTERM, it starts no new run and stops the run in progress at its next
-page. It waits up to 15 seconds for that run, then exits 0.
+page. It waits up to 15 seconds for that run, then exits 0. If its health listener stops, the worker stops
+its jobs the same way and exits with an error, so that the supervisor starts it again.
 
 ### Startup and health probes
 

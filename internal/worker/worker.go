@@ -97,7 +97,7 @@ func New(jobs []Job, opts Options) (*Worker, error) {
 			gocron.NewTask(func(ctx context.Context) {
 				w.track(j.Name, 1)
 				defer w.track(j.Name, -1)
-				_ = run(ctx, j, opts)
+				_, _ = run(ctx, j, opts)
 			}),
 			gocron.WithName(j.Name),
 			gocron.WithSingletonMode(gocron.LimitModeReschedule),
@@ -146,8 +146,12 @@ func RunOnce(ctx context.Context, jobs []Job, opts Options) error {
 	opts = opts.withDefaults()
 	var errs []error
 	for _, j := range jobs {
-		if err := run(ctx, j, opts); err != nil {
+		ran, err := run(ctx, j, opts)
+		if err != nil {
 			errs = append(errs, fmt.Errorf("worker job %s: %w", j.Name, err))
+		}
+		if !ran {
+			opts.Logger.Info("worker job did not run: its flag is off", "job", j.Name, "flag", j.Flag.Key)
 		}
 	}
 	return errors.Join(errs...)
@@ -155,21 +159,22 @@ func RunOnce(ctx context.Context, jobs []Job, opts Options) error {
 
 // run is one run of j. While the flag of j resolves to off, it makes no
 // store call and counts the run as disabled. A failed run is logged and
-// counted, and the schedule runs the job again on the next tick.
-func run(ctx context.Context, j Job, opts Options) error {
+// counted, and the schedule runs the job again on the next tick. ran is
+// false only when the flag kept the job from running.
+func run(ctx context.Context, j Job, opts Options) (ran bool, err error) {
 	if !opts.Flags.Bool(ctx, j.Flag, flags.ServerContext()) {
 		opts.Metrics.Run(ctx, j.Name, OutcomeDisabled, 0)
 		opts.Logger.Debug("worker job is off by its flag", "job", j.Name, "flag", j.Flag.Key)
-		return nil
+		return false, nil
 	}
 	start := opts.Clock.Now()
-	err := j.Run(ctx)
+	err = j.Run(ctx)
 	seconds := opts.Clock.Since(start).Seconds()
 	if err != nil {
 		opts.Metrics.Run(ctx, j.Name, OutcomeError, seconds)
 		opts.Logger.Error("worker job run failed", "job", j.Name, "err", err)
-		return err
+		return true, err
 	}
 	opts.Metrics.Run(ctx, j.Name, OutcomeOK, seconds)
-	return nil
+	return true, nil
 }

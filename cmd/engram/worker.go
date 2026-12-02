@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -62,9 +63,8 @@ var (
 	// workerLogger, when set, receives the worker log in place of the
 	// telemetry logger.
 	workerLogger *slog.Logger
-	// workerListening, when set, gets the bound address of the health
-	// listener.
-	workerListening func(net.Addr)
+	// workerListening, when set, gets the health listener once it is bound.
+	workerListening func(net.Listener)
 	// workerHealthChecked, when set, runs after each stored health check.
 	workerHealthChecked func()
 )
@@ -155,7 +155,7 @@ func runWorker(cmd *cobra.Command) error {
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
 	if workerListening != nil {
-		workerListening(ln.Addr())
+		workerListening(ln)
 	}
 
 	w, err := worker.New(jobs, opts)
@@ -166,10 +166,15 @@ func runWorker(cmd *cobra.Command) error {
 	w.Start()
 	logger.Info("engram worker started", "jobs", names, "listen_addr", ln.Addr().String())
 
+	// A stopped health listener ends the worker with an error, so that the
+	// supervisor restarts it instead of probing a port that no longer
+	// answers.
+	var stopErr error
 	select {
 	case <-ctx.Done():
 	case err := <-served:
 		logger.Error("worker health listener stopped", "err", err)
+		stopErr = fmt.Errorf("worker health listener stopped: %w", err)
 	}
 	logger.Info("engram worker stopping")
 	if err := w.Shutdown(); err != nil {
@@ -180,7 +185,7 @@ func runWorker(cmd *cobra.Command) error {
 	if err := srv.Shutdown(sctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Warn("worker health listener shutdown", "err", err)
 	}
-	return nil
+	return stopErr
 }
 
 // workerJobs builds the jobs that names enable, in the given order.
