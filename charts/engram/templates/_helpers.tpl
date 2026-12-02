@@ -268,6 +268,9 @@
 {{- if and .Values.observability.otlpEndpoint .Values.observability.metrics.exportInterval }}
 - { name: OTEL_METRIC_EXPORT_INTERVAL, value: "{{ .Values.observability.metrics.exportInterval }}" }
 {{- end }}
+{{- with .Values.memory.dueExpiryLead }}
+- { name: ENGRAM_DUE_EXPIRY_LEAD, value: "{{ . }}" }
+{{- end }}
 # Pod identity via the Downward API, folded into OTEL_RESOURCE_ATTRIBUTES.
 # WithFromEnv() in the binary consumes these; same image works on a
 # laptop, in Docker, and in k8s (orchestrator supplies its own identity).
