@@ -109,7 +109,7 @@ func markDueRun(cmd *cobra.Command, ids []string, action, until string) error {
 var dueAckCmd = &cobra.Command{
 	Use:   "ack <id>...",
 	Short: "Acknowledge due records until their due kind changes",
-	Args:  minPositionalArgs(1),
+	Args:  atLeastOneID,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return markDueRun(cmd, args, "acknowledge", "")
 	},
@@ -118,7 +118,7 @@ var dueAckCmd = &cobra.Command{
 var dueSnoozeCmd = &cobra.Command{
 	Use:   "snooze <id>...",
 	Short: "Move the reveal time of due records to a later time",
-	Args:  minPositionalArgs(1),
+	Args:  atLeastOneID,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		until, err := snoozeUntil(cmd)
 		if err != nil {
@@ -148,7 +148,7 @@ func snoozeUntil(cmd *cobra.Command) (string, error) {
 var dueDoneCmd = &cobra.Command{
 	Use:   "done <id>...",
 	Short: "Mark due records done, so they are never due again",
-	Args:  minPositionalArgs(1),
+	Args:  atLeastOneID,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return markDueRun(cmd, args, "done", "")
 	},
