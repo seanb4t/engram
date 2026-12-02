@@ -300,8 +300,9 @@ const (
 // writes under the per-record lock that Update and ArchiveAs take, so a
 // concurrent update_memory cannot erase the mark. id must be canonical. A
 // record the caller does not own reads DueOutcomeNotFound with ErrNotFound,
-// indistinguishable from a missing id. until is read only for DueSnooze;
-// the caller checks that it is after now.
+// indistinguishable from a missing id. until is read only for DueSnooze,
+// and must be after now. A non-empty outcome comes only with a nil error,
+// apart from DueOutcomeNotFound.
 func (s *Store) MarkDue(ctx context.Context, id string, subj Subject, action DueAction, until time.Time, lead time.Duration) (out DueOutcome, err error) {
 	ctx, span := tracer.Start(ctx, "store.MarkDue", trace.WithAttributes(
 		attribute.String("engram.id", id),
@@ -322,6 +323,9 @@ func (s *Store) MarkDue(ctx context.Context, id string, subj Subject, action Due
 	if !action.Valid() {
 		return "", fmt.Errorf("invalid due action %q: %w", action, ErrInvalidArgument)
 	}
+	if action == DueSnooze && !until.After(s.now()) {
+		return "", fmt.Errorf("snooze until %s is not after now: %w", until.Format(time.RFC3339), ErrInvalidArgument)
+	}
 
 	unlock, lerr := s.locker.Lock(ctx, id)
 	if lerr != nil {
@@ -337,58 +341,62 @@ func (s *Store) MarkDue(ctx context.Context, id string, subj Subject, action Due
 		return "", gerr
 	}
 	now := s.now()
-	windowed := cur.NotBefore != nil || cur.NotAfter != nil
+	// Due as the due read sees it: in a kind, and not done, archived or
+	// superseded.
+	k, due := DueKindOf(cur.NotBefore, cur.NotAfter, now, lead)
+	live := due && cur.DueDoneAt == nil && cur.ArchivedAt == nil && cur.SupersededBy == nil
 	switch action {
 	case DueAcknowledge:
-		// Due as the due read sees it: in a kind, and not done, archived
-		// or superseded.
-		k, due := DueKindOf(cur.NotBefore, cur.NotAfter, now, lead)
-		if !due || cur.DueDoneAt != nil || cur.ArchivedAt != nil || cur.SupersededBy != nil {
+		if !live {
 			return DueOutcomeNotDue, nil
 		}
 		if cur.DueAckKind == string(k) {
 			return DueOutcomeAlreadyAcknowledged, nil
 		}
-		return DueOutcomeAcknowledged, s.setPayloadByID(ctx, id, map[string]any{
-			dueAckKindKey: string(k),
-			dueAckAtKey:   now.Unix(),
-		})
+		if err := s.setPayloadByID(ctx, id, map[string]any{dueAckKindKey: string(k), dueAckAtKey: now.Unix()}); err != nil {
+			return "", fmt.Errorf("acknowledge %s: %w", id, err)
+		}
+		return DueOutcomeAcknowledged, nil
 	case DueDone:
-		if !windowed {
+		if cur.NotBefore == nil && cur.NotAfter == nil {
 			return DueOutcomeNotDue, nil
 		}
 		if cur.DueDoneAt != nil {
 			return DueOutcomeAlreadyDone, nil
 		}
-		return DueOutcomeDone, s.setPayloadByID(ctx, id, map[string]any{dueDoneAtKey: now.Unix()})
+		if err := s.setPayloadByID(ctx, id, map[string]any{dueDoneAtKey: now.Unix()}); err != nil {
+			return "", fmt.Errorf("done %s: %w", id, err)
+		}
+		return DueOutcomeDone, nil
 	default: // DueSnooze
-		if !windowed || cur.DueDoneAt != nil {
+		if !live {
 			return DueOutcomeNotDue, nil
 		}
 		if cur.NotAfter != nil && until.Unix() >= cur.NotAfter.Unix() {
 			return DueOutcomeAfterExpiry, nil
 		}
-		if err := s.setPayloadByID(ctx, id, map[string]any{"not_before": until.Unix()}); err != nil {
-			return "", err
+		// The marks go first: if the reveal time then fails to move, the
+		// record is due again with no old acknowledgement hiding it.
+		del := s.deletePayloadKeys
+		if del == nil {
+			del = s.defaultDeletePayloadKeys
 		}
-		if _, err := s.client.DeletePayload(ctx, &qdrant.DeletePayloadPoints{
-			CollectionName: s.collection, Wait: qdrant.PtrOf(true),
-			Keys:           []string{dueAckKindKey, dueAckAtKey, dueNoticedKindKey, dueNoticedAtKey},
-			PointsSelector: qdrant.NewPointsSelectorIDs([]*qdrant.PointId{qdrant.NewID(id)}),
-		}); err != nil {
-			return "", err
+		if err := del(ctx, id, []string{dueAckKindKey, dueAckAtKey, dueNoticedKindKey, dueNoticedAtKey}); err != nil {
+			return "", fmt.Errorf("snooze %s: clear the due marks: %w", id, err)
+		}
+		if err := s.setPayloadByID(ctx, id, map[string]any{"not_before": until.Unix()}); err != nil {
+			return "", fmt.Errorf("snooze %s: move the reveal time: %w", id, err)
 		}
 		return DueOutcomeSnoozed, nil
 	}
 }
 
 func (s *Store) setPayloadByID(ctx context.Context, id string, fields map[string]any) error {
-	_, err := s.client.SetPayload(ctx, &qdrant.SetPayloadPoints{
-		CollectionName: s.collection, Wait: qdrant.PtrOf(true),
-		Payload:        qdrant.NewValueMap(fields),
-		PointsSelector: qdrant.NewPointsSelectorIDs([]*qdrant.PointId{qdrant.NewID(id)}),
-	})
-	return err
+	set := s.setPayloadKeys
+	if set == nil {
+		set = s.defaultSetPayloadKeys
+	}
+	return set(ctx, []string{id}, fields)
 }
 
 // DueCandidate is one record that the due job has not noticed in its

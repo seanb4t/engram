@@ -267,6 +267,25 @@ func TestDueTools(t *testing.T) {
 			t.Fatalf("not_before changed to %v", got.NotBefore)
 		}
 	})
+	t.Run("Snooze a record that is not due yet", func(t *testing.T) {
+		e := env(t)
+		m := e.put(e.owner, off(7*24*time.Hour), nil)
+		wantOutcomes(t, e.mark("snooze", dueRFC(e.now().Add(time.Hour)), m.ID), "not_due")
+		if got := e.get(m.ID); !got.NotBefore.Equal(*m.NotBefore) {
+			t.Fatalf("not_before changed to %v", got.NotBefore)
+		}
+	})
+	t.Run("Snooze an archived record", func(t *testing.T) {
+		e := env(t)
+		m := e.put(e.owner, off(-time.Minute), nil)
+		if _, err := e.st.ArchiveAs(e.ctx, m.ID, store.Authenticated(e.owner)); err != nil {
+			t.Fatal(err)
+		}
+		wantOutcomes(t, e.mark("snooze", dueRFC(e.now().Add(time.Hour)), m.ID), "not_due")
+		if got := e.get(m.ID); !got.NotBefore.Equal(*m.NotBefore) {
+			t.Fatalf("not_before changed to %v", got.NotBefore)
+		}
+	})
 	t.Run("Snooze an expired record", func(t *testing.T) {
 		e := env(t)
 		m := e.put(e.owner, nil, off(-time.Hour))

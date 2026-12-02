@@ -238,8 +238,9 @@ func (m *dueModel) actions() map[string]func(*rapid.T) {
 		"snooze": func(t *rapid.T) {
 			until := m.now().Add(time.Duration(rapid.IntRange(1, 10800).Draw(t, "until")) * time.Second)
 			m.mark(t, "snooze", until, func(r *dueModelRecord) string {
+				_, due := r.dueNow(m.now(), m.lead)
 				switch {
-				case (r.notBefore == nil && r.notAfter == nil) || r.done:
+				case !due:
 					return "not_due"
 				case r.notAfter != nil && until.Unix() >= r.notAfter.Unix():
 					return "after_expiry"

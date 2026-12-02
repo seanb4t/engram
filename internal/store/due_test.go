@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync/atomic"
@@ -407,6 +408,38 @@ func TestListDue(t *testing.T) {
 		f := fixture(t)
 		if _, _, err := f.s.ListDue(f.ctx, "", me(f), time.Hour, DueListOptions{Kind: "overdue"}); err == nil {
 			t.Fatal("ListDue with kind overdue = nil error")
+		}
+	})
+}
+
+func TestMarkDueSnoozeFailure(t *testing.T) {
+	s, fixture := newDueFixture(t)
+
+	// A failed snooze keeps no old mark.
+	t.Run("The move of the reveal time fails", func(t *testing.T) {
+		f := fixture(t)
+		subj := Authenticated(f.owner)
+		id := f.put(dueRec{nb: at(-time.Minute)})
+		if out, err := s.MarkDue(f.ctx, id, subj, DueAcknowledge, time.Time{}, 24*time.Hour); err != nil || out != DueOutcomeAcknowledged {
+			t.Fatalf("acknowledge: %q, %v", out, err)
+		}
+		injected := errors.New("injected SetPayload failure")
+		s.setPayloadKeys = func(context.Context, []string, map[string]any) error { return injected }
+		t.Cleanup(func() { s.setPayloadKeys = nil })
+
+		out, err := s.MarkDue(f.ctx, id, subj, DueSnooze, f.now.Add(time.Hour), 24*time.Hour)
+		if !errors.Is(err, injected) || out != "" {
+			t.Fatalf("snooze = %q, %v, want no outcome and the injected error", out, err)
+		}
+		got, err := s.Get(f.ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.DueAckKind != "" || got.DueAckAt != nil || got.DueNoticedKind != "" || got.DueNoticedAt != nil {
+			t.Fatalf("marks kept: ack=%q/%v noticed=%q/%v", got.DueAckKind, got.DueAckAt, got.DueNoticedKind, got.DueNoticedAt)
+		}
+		if !got.NotBefore.Equal(f.now.Add(-time.Minute)) {
+			t.Fatalf("not_before = %v, want the old reveal time", got.NotBefore)
 		}
 	})
 }
