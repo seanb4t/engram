@@ -34,7 +34,7 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Run `/sb:openspec-review openfeature-flags implementation` and repair each real finding. Verify with `rg -i 'verdict' openspec/changes/openfeature-flags/review.md`, which must not show changes-requested. Covers: none
+- [x] 6.1 Run `/sb:openspec-review openfeature-flags implementation` and repair each real finding. Verify with `rg -i 'verdict' openspec/changes/openfeature-flags/review.md`, which must not show changes-requested. Covers: none
 - [x] 6.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none
 
 ## Workflow follow-up
