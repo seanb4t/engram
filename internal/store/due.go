@@ -42,11 +42,19 @@ func (k DueKind) Valid() bool { return slices.Contains(DueKinds, k) }
 // The payload keys of the due state (design D12). Each reads as unset by
 // absence, so no migration step is needed.
 const (
-	dueNoticedKindKey = "due_noticed_kind"
-	dueNoticedAtKey   = "due_noticed_at"
+	dueNoticedKindKey = DueNoticedKindKey
+	dueNoticedAtKey   = DueNoticedAtKey
 	dueAckKindKey     = "due_ack_kind"
 	dueAckAtKey       = "due_ack_at"
 	dueDoneAtKey      = "due_done_at"
+)
+
+// DueNoticedKindKey and DueNoticedAtKey are the two keys that the due job
+// of engram worker writes: the allowlist of its job store
+// (internal/worker).
+const (
+	DueNoticedKindKey = "due_noticed_kind"
+	DueNoticedAtKey   = "due_noticed_at"
 )
 
 // DueKindOf returns the kind in which a record with the window

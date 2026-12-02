@@ -374,7 +374,7 @@ func TestListDue(t *testing.T) {
 	})
 	t.Run("Paging", func(t *testing.T) {
 		f := fixture(t)
-		var want []string
+		want := make([]string, 0, 25)
 		for range 25 {
 			want = append(want, f.put(dueRec{nb: at(-time.Minute)}))
 		}

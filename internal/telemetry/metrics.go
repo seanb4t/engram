@@ -245,3 +245,44 @@ func (u *UsageQueueMetrics) Dropped(ctx context.Context) {
 func (u *UsageQueueMetrics) Failed(ctx context.Context) {
 	u.failed.Add(ctx, 1)
 }
+
+// WorkerMetrics holds the instruments of engram worker: one run counter by
+// job and outcome (ok, error or disabled), one run-duration histogram by
+// job, and the due job's noticed counter by kind. Built once from the global
+// meter, mirroring NewSummaryQueueMetrics.
+type WorkerMetrics struct {
+	runs     metric.Int64Counter
+	duration metric.Float64Histogram
+	noticed  metric.Int64Counter
+}
+
+// NewWorkerMetrics constructs the worker instruments from m. Instrument
+// creation errors are ignored: a nil instrument from the no-op provider
+// still records safely.
+func NewWorkerMetrics(m metric.Meter) *WorkerMetrics {
+	runs, _ := m.Int64Counter("engram.worker.job.runs")
+	duration, _ := m.Float64Histogram("engram.worker.job.duration",
+		metric.WithUnit("s"), metric.WithDescription("worker job run duration"))
+	noticed, _ := m.Int64Counter("engram.due.noticed")
+	return &WorkerMetrics{runs: runs, duration: duration, noticed: noticed}
+}
+
+// Run counts one run of job with its outcome and, unless the run was
+// disabled, records its duration.
+func (w *WorkerMetrics) Run(ctx context.Context, job, outcome string, seconds float64) {
+	if w == nil {
+		return
+	}
+	w.runs.Add(ctx, 1, metric.WithAttributes(attribute.String("job", job), attribute.String("outcome", outcome)))
+	if outcome != "disabled" {
+		w.duration.Record(ctx, seconds, metric.WithAttributes(attribute.String("job", job)))
+	}
+}
+
+// Noticed counts one record that the due job stamped in kind.
+func (w *WorkerMetrics) Noticed(ctx context.Context, kind string) {
+	if w == nil {
+		return
+	}
+	w.noticed.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", kind)))
+}
