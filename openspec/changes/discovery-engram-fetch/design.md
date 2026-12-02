@@ -63,6 +63,8 @@ issues #1093 and #1078 first. This change needs no sibling first, so it lands th
 
 - Lookup first and a store that names the receipt (Part B, follow-up issue).
 - An external fetch provider, and its routing rule for private sources.
+- A host off the allowlist. #1122 adds a second tier with user consent, a narrow answer and a
+  trust mark.
 - A page cache, a crawler, or `robots.txt` handling.
 
 ## Decisions
@@ -159,6 +161,15 @@ The check runs before canonicalization on the raw input, then on the canonical f
 3. A canonical host that is not an allowlist entry fails with `field=url hint=enum`. The detail
    text says that the host is not on the operator allowlist. It does not echo the host and does
    not list the allowlist, after the no-echo rule of the error envelope.
+
+The https and port 443 rules make the allowlist mean something. The allowlist names a host, and
+only TLS proves that the page came from that host. Over plain http, a spoofed DNS answer or a
+hostile network can replace the page, which then reaches the model and the receipt. Port 443
+keeps an allowlisted name away from the other services of the same machine. The allowlist itself
+does three jobs: it limits prompt injection, it closes the URL as a channel for exfiltration, and
+it keeps the operator in control of egress. #1122 plans a second tier that replaces each job for
+a host off the list. The target check stays in the fetcher before the provider, so a tier
+decision fits there. The new response fields and failure classes of that tier are additive.
 
 The allowlist loads once at start. `Config.Validate` refuses each entry that breaks one of these
 rules, and the error names the key and the entry:
