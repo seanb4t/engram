@@ -7,7 +7,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -35,6 +37,7 @@ var fetchCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		timeout = fetchTimeout(cmd, timeout)
 		ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 		defer cancel()
 		resp, err := client.FetchSource(ctx, connect.NewRequest(&engramv1.FetchSourceRequest{Url: args[0], Question: fetchQuestion}))
@@ -92,4 +95,21 @@ func init() {
 	addClientFlags(fetchCmd)
 	fetchCmd.Flags().StringVar(&fetchQuestion, "question", "", "the question to answer from the page, at most 1024 bytes (required)")
 	rootCmd.AddCommand(fetchCmd)
+}
+
+// fetchDefaultTimeout is the deadline of `engram fetch` when neither
+// --timeout nor ENGRAM_TIMEOUT is set. It covers the server's default
+// egress timeout (10s) plus its default reduce timeout (60s).
+const fetchDefaultTimeout = 90 * time.Second
+
+// fetchTimeout returns timeout when the caller set one, and otherwise the
+// longer of timeout and fetchDefaultTimeout.
+func fetchTimeout(cmd *cobra.Command, timeout time.Duration) time.Duration {
+	if f := cmd.Flag("timeout"); f != nil && f.Changed {
+		return timeout
+	}
+	if _, ok := os.LookupEnv("ENGRAM_TIMEOUT"); ok {
+		return timeout
+	}
+	return max(timeout, fetchDefaultTimeout)
 }

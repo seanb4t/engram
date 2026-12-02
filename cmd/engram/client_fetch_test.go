@@ -7,6 +7,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/spf13/cobra"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
 )
@@ -108,6 +111,34 @@ func TestClientFetch(t *testing.T) {
 		}, "https://pkg.go.dev/net/http", "--question", "q", "--output", "text")
 		if err != nil || strings.ContainsAny(stdout, "\x1b\x07") || !strings.Contains(stdout, "line one\n") {
 			t.Fatalf("err=%v stdout=%q", err, stdout)
+		}
+	})
+}
+
+func TestFetchTimeout(t *testing.T) {
+	newCmd := func(t *testing.T, args ...string) *cobra.Command {
+		t.Helper()
+		c := &cobra.Command{}
+		c.Flags().Duration("timeout", 30*time.Second, "")
+		if err := c.Flags().Parse(args); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	t.Run("No --timeout and no ENGRAM_TIMEOUT", func(t *testing.T) {
+		if got := fetchTimeout(newCmd(t), 30*time.Second); got != 90*time.Second {
+			t.Fatalf("got %v, want 90s", got)
+		}
+	})
+	t.Run("A --timeout flag", func(t *testing.T) {
+		if got := fetchTimeout(newCmd(t, "--timeout", "5s"), 5*time.Second); got != 5*time.Second {
+			t.Fatalf("got %v, want 5s", got)
+		}
+	})
+	t.Run("An ENGRAM_TIMEOUT value", func(t *testing.T) {
+		t.Setenv("ENGRAM_TIMEOUT", "5s")
+		if got := fetchTimeout(newCmd(t), 5*time.Second); got != 5*time.Second {
+			t.Fatalf("got %v, want 5s", got)
 		}
 	})
 }

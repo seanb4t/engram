@@ -92,6 +92,10 @@ fetch fails, or the page has no main text, stdout gives the `failure` class
 and the source facts that the server saw. The
 [tool reference](/reference/tools/#fetch_source) lists the classes.
 
+The command waits 90 seconds by default, because the server can spend up to
+70 seconds on one fetch with its default configuration. A `--timeout` flag or
+an `ENGRAM_TIMEOUT` value replaces this default.
+
 A missing `--question` is a usage error, and the command sends no request. A
 host that is not on the allowlist fails with `field=url hint=enum` and exit
 code 2.
