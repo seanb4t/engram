@@ -50,7 +50,7 @@
 ## 8. Integration
 
 - [ ] 8.1 In a dev deployment, store one rule in `rule:user` as one owner. Run `engram prime` in two repositories as that owner. Run it again as a second owner. Record the result in a comment on #1077. Verify with `gh issue view 1077 -R seanb4t/engram --comments`. Covers: none
-- [ ] 8.2 Run the full gates. Verify with `task`. In the pull request body, add a release note heading that names the rejected tailed scopes and the hidden `shared` user-tier records. Covers: none
+- [x] 8.2 Run the full gates. Verify with `task`. In the pull request body, add a release note heading that names the rejected tailed scopes and the hidden `shared` user-tier records. Covers: none
 
 ## Workflow follow-up
 
