@@ -6,12 +6,15 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/qdrant/go-client/qdrant"
+	"google.golang.org/protobuf/proto"
 	"pgregory.net/rapid"
 
 	"github.com/seanb4t/engram/internal/store"
@@ -58,6 +61,8 @@ type dueModel struct {
 	ctx     context.Context
 	d       *deps
 	st      *store.Store
+	qc      *qdrant.Client
+	coll    string
 	clock   *atomic.Pointer[time.Time]
 	scope   string
 	lead    time.Duration
@@ -106,8 +111,8 @@ func (m *dueModel) pick(t *rapid.T) (string, *dueModelRecord, bool) {
 	return id, m.records[id], true
 }
 
-// mark calls mark_due as a drawn caller and checks the outcome against the
-// model. It returns the outcome.
+// mark calls mark_due as a drawn caller, checks the outcome against the
+// model and checks that the call wrote only the keys of its outcome.
 func (m *dueModel) mark(t *rapid.T, action string, until time.Time, want func(r *dueModelRecord) string) {
 	id, r, ok := m.pick(t)
 	if !ok {
@@ -118,16 +123,48 @@ func (m *dueModel) mark(t *rapid.T, action string, until time.Time, want func(r 
 	if action == "snooze" {
 		a.Until = until.UTC().Format(time.RFC3339)
 	}
+	before := m.raw(t, id)
 	rs, err := m.d.markDue(m.ctx, m.caller(who), a)
 	if err != nil {
 		t.Fatalf("markDue %s: %v", action, err)
 	}
+	m.checkWriteSet(t, id, rs[0].Outcome, before)
 	expect := "not_found"
 	if r.owner == who {
 		expect = want(r)
 	}
 	if rs[0].Outcome != expect {
 		t.Fatalf("%s on %s by %q: outcome %q, want %q (record %+v, now %v)", action, id, who, rs[0].Outcome, expect, *r, m.now())
+	}
+}
+
+// raw reads the stored payload of id.
+func (m *dueModel) raw(t *rapid.T, id string) map[string]*qdrant.Value {
+	pts, err := m.qc.Get(m.ctx, &qdrant.GetPoints{CollectionName: m.coll, Ids: []*qdrant.PointId{qdrant.NewID(id)}, WithPayload: qdrant.NewWithPayload(true)})
+	if err != nil || len(pts) != 1 {
+		t.Fatalf("GetPoints %s: %v (%d points)", id, err, len(pts))
+	}
+	return pts[0].GetPayload()
+}
+
+// dueWriteSets holds the payload keys that each mark_due outcome may write
+// or delete (I6). Every other outcome writes nothing.
+var dueWriteSets = map[string][]string{
+	string(store.DueOutcomeAcknowledged): {"due_ack_kind", "due_ack_at"},
+	string(store.DueOutcomeDone):         {"due_done_at"},
+	string(store.DueOutcomeSnoozed):      {"not_before", "due_ack_kind", "due_ack_at", store.DueNoticedKindKey, store.DueNoticedAtKey},
+}
+
+// checkWriteSet compares every payload key outside the write set of the
+// outcome before and after one mark_due call.
+func (m *dueModel) checkWriteSet(t *rapid.T, id, outcome string, before map[string]*qdrant.Value) {
+	after := m.raw(t, id)
+	for _, k := range dueWriteSets[outcome] {
+		delete(before, k)
+		delete(after, k)
+	}
+	if !maps.EqualFunc(before, after, func(a, b *qdrant.Value) bool { return proto.Equal(a, b) }) {
+		t.Fatalf("mark_due %s on %s wrote outside its keys:\nbefore %v\nafter  %v", outcome, id, before, after)
 	}
 }
 
@@ -276,7 +313,9 @@ func (m *dueModel) check(t *rapid.T) {
 func TestModelDue(t *testing.T) {
 	clock := &atomic.Pointer[time.Time]{}
 	now := func() time.Time { return *clock.Load() }
-	st := newTestStore(t, storetest.Dial(t, storetest.RecvLimit), testCollection("model_due"), store.WithClock(now))
+	qc := storetest.Dial(t, storetest.RecvLimit)
+	coll := testCollection("model_due")
+	st := newTestStore(t, qc, coll, store.WithClock(now))
 	ctx := context.Background()
 	if err := st.EnsureCollection(ctx, 3); err != nil {
 		t.Fatalf("ensure: %v", err)
@@ -289,7 +328,7 @@ func TestModelDue(t *testing.T) {
 		start := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 		clock.Store(&start)
 		m := &dueModel{
-			ctx: ctx, d: d, st: st, clock: clock, lead: lead,
+			ctx: ctx, d: d, st: st, qc: qc, coll: coll, clock: clock, lead: lead,
 			scope:   fmt.Sprintf("model-due:%d:%d", run, checks.Add(1)),
 			records: map[string]*dueModelRecord{}, callers: []string{"alice", ""},
 		}
