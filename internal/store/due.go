@@ -503,3 +503,20 @@ func (s *Store) SetServerFields(ctx context.Context, id string, match Match, fie
 	})
 	return err
 }
+
+// hideDueMarks clears the due marks of each record that subj does not own.
+// The due state belongs to the owner, so a reader of a shared record sees
+// the record without its marks.
+func hideDueMarks(subj Subject, ms []Memory) {
+	for i := range ms {
+		ms[i] = hideDueMarksOne(subj, ms[i])
+	}
+}
+
+func hideDueMarksOne(subj Subject, m Memory) Memory {
+	if m.Owner != ownerOf(subj) {
+		m.DueNoticedKind, m.DueNoticedAt = "", nil
+		m.DueAckKind, m.DueAckAt, m.DueDoneAt = "", nil, nil
+	}
+	return m
+}

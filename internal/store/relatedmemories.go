@@ -722,6 +722,12 @@ func (s *Store) assembleRelated(ctx context.Context, f *qdrant.Filter, anchorID 
 // compact summaries by default, full content when true — the filter
 // composed into every sub-query and the payload fetch is unchanged by it.
 func (s *Store) RelatedMemories(ctx context.Context, id string, subj Subject, k uint64, full bool) (res RelatedResult, err error) {
+	defer func() {
+		res.Anchor = hideDueMarksOne(subj, res.Anchor)
+		for i := range res.Related {
+			res.Related[i].Memory = hideDueMarksOne(subj, res.Related[i].Memory)
+		}
+	}()
 	ctx, span := tracer.Start(ctx, "store.RelatedMemories", trace.WithAttributes(
 		attribute.String("engram.id", id),
 		attribute.String("engram.owner", ownerOf(subj)),

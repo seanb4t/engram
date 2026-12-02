@@ -292,6 +292,47 @@ func TestDueTools(t *testing.T) {
 		wantOutcomes(t, e.mark("snooze", dueRFC(e.now().Add(time.Hour)), m.ID), "after_expiry")
 	})
 
+	// Only the owner sees a due record.
+	t.Run("A shared record shows no due marks to another reader", func(t *testing.T) {
+		e := env(t)
+		m := e.put(e.owner, off(-time.Minute), nil)
+		if err := e.st.SetVisibility(e.ctx, m.ID, store.Authenticated(e.owner), true); err != nil {
+			t.Fatal(err)
+		}
+		wantOutcomes(t, e.mark("acknowledge", "", m.ID), "acknowledged")
+		wantOutcomes(t, e.mark("done", "", m.ID), "done")
+		if got, err := e.d.getMemory(e.ctx, e.me(), idArgs{ID: m.ID}); err != nil || got.DueAckKind == "" || got.DueDoneAt == nil {
+			t.Fatalf("the owner reads ack=%q done=%v (%v), want both marks", got.DueAckKind, got.DueDoneAt, err)
+		}
+		other := caller{Subj: store.Authenticated("due-reader-" + m.ID), Actor: "due-reader"}
+		noMarks := func(lane string, r store.Memory) {
+			t.Helper()
+			if r.DueAckKind != "" || r.DueAckAt != nil || r.DueDoneAt != nil || r.DueNoticedKind != "" || r.DueNoticedAt != nil {
+				t.Fatalf("%s shows another reader the due marks: %+v", lane, r)
+			}
+		}
+		got, err := e.d.getMemory(e.ctx, other, idArgs{ID: m.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		noMarks("get_memory", got)
+		list, err := e.d.listMemory(e.ctx, other, coreListRequest{Scope: e.scope, Limit: 10})
+		if err != nil || len(list.Memories) != 1 {
+			t.Fatalf("list_memory: %v, %d records", err, len(list.Memories))
+		}
+		noMarks("list_memory", list.Memories[0])
+		res, err := e.d.searchMemory(e.ctx, other, coreSearchRequest{Query: "due fixture", Scope: e.scope, K: 10})
+		if err != nil || len(res.Memories) != 1 {
+			t.Fatalf("search_memory: %v, %d records", err, len(res.Memories))
+		}
+		noMarks("search_memory", res.Memories[0])
+		rel, err := e.d.relatedMemories(e.ctx, other, relatedArgs{ID: m.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		noMarks("related_memories", rel.Anchor)
+	})
+
 	// Done ends the due state.
 	t.Run("Done handoff", func(t *testing.T) {
 		e := env(t)

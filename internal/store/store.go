@@ -1305,6 +1305,7 @@ type SearchOptions struct {
 // Authenticated callers see their own records plus shared records; anonymous
 // callers see only the ownerless bucket.
 func (s *Store) Search(ctx context.Context, scope string, subj Subject, vec []float32, k uint64, opts SearchOptions) (out []Memory, err error) {
+	defer func() { hideDueMarks(subj, out) }()
 	ctx, span := tracer.Start(ctx, "store.Search", trace.WithAttributes(
 		attribute.String("engram.scope", scope),
 		attribute.Int64("engram.k", int64(k)),
@@ -1494,6 +1495,7 @@ func (s *Store) SearchReranked(ctx context.Context, scope string, subj Subject, 
 // authenticated subject. Builds a compound exact-match filter — no prefix
 // matching.
 func (s *Store) SearchDiscovery(ctx context.Context, scope, kind string, subj Subject, vec []float32, k uint64) (out []Memory, err error) {
+	defer func() { hideDueMarks(subj, out) }()
 	ctx, span := tracer.Start(ctx, "store.SearchDiscovery", trace.WithAttributes(
 		attribute.String("engram.scope", scope),
 		attribute.String("engram.kind", kind),
@@ -1855,6 +1857,7 @@ func (s *Store) collectOrderedPages(ctx context.Context, f *qdrant.Filter, view 
 // computed server-side. When Offset >= total, the page is empty (clamped, never a
 // slice panic) and total is still the real matched count.
 func (s *Store) List(ctx context.Context, scope string, subj Subject, opts ListOptions) (items []Memory, total uint64, nextCursor string, err error) {
+	defer func() { hideDueMarks(subj, items) }()
 	ctx, span := tracer.Start(ctx, "store.List", trace.WithAttributes(
 		attribute.String("engram.scope", scope),
 		attribute.String("engram.owner", ownerOf(subj)),
@@ -2093,6 +2096,7 @@ func scheduledStateCondition(state ScheduledState, now time.Time) *qdrant.Condit
 // its Seen set exceeds MaxRecallLimit); nextCursor is "" once the primitive
 // reports exhaustion, else encodeCursor(next of the last page).
 func (s *Store) ListScheduled(ctx context.Context, scope string, subj Subject, state ScheduledState, opts ListOptions) (items []Memory, nextCursor string, err error) {
+	defer func() { hideDueMarks(subj, items) }()
 	if !state.valid() {
 		return nil, "", fmt.Errorf("invalid scheduled state %q (want scheduled|expired|all)", state)
 	}
@@ -2298,6 +2302,7 @@ func (s *Store) ResolvePointID(ctx context.Context, idOrShort string) (id string
 // The "shared" grant requires an authenticated subject — anonymous callers
 // cannot read shared records. nil/unknown Subject → fail closed (ErrNotFound).
 func (s *Store) GetReadable(ctx context.Context, id string, subj Subject) (out Memory, err error) {
+	defer func() { out = hideDueMarksOne(subj, out) }()
 	ctx, span := tracer.Start(ctx, "store.GetReadable",
 		trace.WithAttributes(attribute.String("engram.owner", ownerOf(subj))))
 	defer span.End()
