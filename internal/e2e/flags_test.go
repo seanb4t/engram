@@ -24,3 +24,19 @@ func TestServeReadyWithoutFlagService(t *testing.T) {
 		t.Fatalf("GET /readyz with the flag service down = %d, want 200:\n%s", got, srv.logText())
 	}
 }
+
+// TestServeOFREPWithEmptyRules covers the scenario "OFREP with an empty
+// object": engram serve with ENGRAM_FLAGS_PROVIDER=ofrep and ENGRAM_FLAGS set
+// to an object with no key starts with the OFREP provider and becomes ready.
+func TestServeOFREPWithEmptyRules(t *testing.T) {
+	refused := fmt.Sprintf("http://127.0.0.1:%d", freePort(t))
+	srv := launchServer(t, map[string]string{
+		"ENGRAM_FLAGS":           " {} ",
+		"ENGRAM_FLAGS_PROVIDER":  "ofrep",
+		"ENGRAM_FLAGS_OFREP_URL": refused,
+	})
+	srv.waitReady(t, 45*time.Second)
+	if got := get(t, srv.baseURL()+"/readyz"); got != http.StatusOK {
+		t.Fatalf("GET /readyz with ENGRAM_FLAGS={} under ofrep = %d, want 200:\n%s", got, srv.logText())
+	}
+}
