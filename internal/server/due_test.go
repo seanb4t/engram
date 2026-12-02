@@ -5,6 +5,7 @@ package server
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"sync/atomic"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/qdrant/go-client/qdrant"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/seanb4t/engram/internal/shortid"
 	"github.com/seanb4t/engram/internal/store"
@@ -25,6 +28,8 @@ type dueEnv struct {
 	ctx   context.Context
 	d     *deps
 	st    *store.Store
+	qc    *qdrant.Client
+	coll  string
 	clock *atomic.Pointer[time.Time]
 	owner string
 	scope string
@@ -36,7 +41,8 @@ func newDueHarness(t *testing.T) func(*testing.T) *dueEnv {
 	start := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	clock.Store(&start)
 	now := func() time.Time { return *clock.Load() }
-	st := newTestStore(t, storetest.Dial(t, storetest.RecvLimit), testCollection("due_tools"), store.WithClock(now))
+	qc, coll := storetest.Dial(t, storetest.RecvLimit), testCollection("due_tools")
+	st := newTestStore(t, qc, coll, store.WithClock(now))
 	if err := st.EnsureCollection(context.Background(), 3); err != nil {
 		t.Fatalf("ensure: %v", err)
 	}
@@ -44,7 +50,7 @@ func newDueHarness(t *testing.T) func(*testing.T) *dueEnv {
 	return func(t *testing.T) *dueEnv {
 		s := start
 		clock.Store(&s)
-		e := &dueEnv{t: t, ctx: context.Background(), d: d, st: st, clock: clock,
+		e := &dueEnv{t: t, ctx: context.Background(), d: d, st: st, qc: qc, coll: coll, clock: clock,
 			owner: "due-owner-" + uuid.NewString(), scope: "due-test:project:" + uuid.NewString()}
 		t.Cleanup(func() { _ = st.DeleteAll(context.Background(), e.scope, store.Authenticated(e.owner)) })
 		return e
@@ -117,6 +123,17 @@ func (e *dueEnv) get(id string) store.Memory {
 		e.t.Fatalf("Get: %v", err)
 	}
 	return m
+}
+
+// raw reads the whole stored payload of one record, with no store logic in
+// between.
+func (e *dueEnv) raw(id string) map[string]*qdrant.Value {
+	e.t.Helper()
+	pts, err := e.qc.Get(e.ctx, &qdrant.GetPoints{CollectionName: e.coll, Ids: []*qdrant.PointId{qdrant.NewID(id)}, WithPayload: qdrant.NewWithPayload(true)})
+	if err != nil || len(pts) != 1 {
+		e.t.Fatalf("GetPoints %s: %v (%d points)", id, err, len(pts))
+	}
+	return pts[0].GetPayload()
 }
 
 func dueOutcomeWords(rs []archiveResult) []string {
@@ -340,15 +357,16 @@ func TestDueTools(t *testing.T) {
 	t.Run("Acknowledge keeps the content", func(t *testing.T) {
 		e := env(t)
 		m := e.put(e.owner, off(-time.Minute), nil, "keep")
-		before := e.get(m.ID)
+		before := e.raw(m.ID)
 		e.mark("acknowledge", "", m.ID)
-		after := e.get(m.ID)
-		if after.DueAckKind != "revealed" || after.DueAckAt == nil {
-			t.Fatalf("ack keys = %q %v", after.DueAckKind, after.DueAckAt)
+		after := e.raw(m.ID)
+		if after["due_ack_kind"].GetStringValue() != "revealed" || after["due_ack_at"] == nil {
+			t.Fatalf("ack keys = %v %v", after["due_ack_kind"], after["due_ack_at"])
 		}
-		after.DueAckKind, after.DueAckAt = before.DueAckKind, before.DueAckAt
-		if !equalMemories(before, after) {
-			t.Fatalf("acknowledge changed another key:\nbefore %+v\nafter  %+v", before, after)
+		delete(after, "due_ack_kind")
+		delete(after, "due_ack_at")
+		if !maps.EqualFunc(before, after, func(a, b *qdrant.Value) bool { return proto.Equal(a, b) }) {
+			t.Fatalf("acknowledge changed another payload key:\nbefore %v\nafter  %v", before, after)
 		}
 	})
 
