@@ -2158,6 +2158,27 @@ func TestPayloadRoundTripWindow(t *testing.T) {
 	}
 }
 
+func TestPayloadRoundTripDueKeys(t *testing.T) {
+	at := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
+	m := Memory{
+		ID: "33333333-3333-3333-3333-333333333333", Content: "due", Owner: "sub-A", CreatedAt: at,
+		DueNoticedKind: "revealed", DueNoticedAt: &at, DueAckKind: "expiring", DueAckAt: &at, DueDoneAt: &at,
+	}
+	got := fromPayload(m.ID, qdrant.NewValueMap(payload(m)))
+	if got.DueNoticedKind != "revealed" || got.DueAckKind != "expiring" {
+		t.Errorf("kinds round-trip: got noticed=%q ack=%q", got.DueNoticedKind, got.DueAckKind)
+	}
+	for name, v := range map[string]*time.Time{"due_noticed_at": got.DueNoticedAt, "due_ack_at": got.DueAckAt, "due_done_at": got.DueDoneAt} {
+		if v == nil || !v.Equal(at) {
+			t.Errorf("%s round-trip: got %v want %v", name, v, at)
+		}
+	}
+	plain := fromPayload("id", qdrant.NewValueMap(payload(Memory{ID: "id", Content: "x"})))
+	if plain.DueNoticedKind != "" || plain.DueAckKind != "" || plain.DueNoticedAt != nil || plain.DueAckAt != nil || plain.DueDoneAt != nil {
+		t.Errorf("no due keys: want zero values, got %+v", plain)
+	}
+}
+
 func TestWithClockOverridesNow(t *testing.T) {
 	fixed := time.Date(2040, 1, 1, 0, 0, 0, 0, time.UTC)
 	s := New(nil, "c", WithClock(func() time.Time { return fixed }))

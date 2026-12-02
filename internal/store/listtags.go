@@ -43,8 +43,7 @@ const listTagsDefaultLimit = 100
 func (s *Store) recallVisibleFilter(ctx context.Context, scope string, subj Subject) *qdrant.Filter {
 	f := s.ownerScopeFilter(ctx, scope, subj)
 	f.Must = append(f.Must, activeWindowConditions(s.now())...)
-	f.Must = append(f.Must, qdrant.NewIsEmpty("superseded_by"))
-	f.Must = append(f.Must, qdrant.NewIsEmpty("archived_at"))
+	f.Must = append(f.Must, softHideConditions()...)
 	return f
 }
 

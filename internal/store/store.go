@@ -246,6 +246,18 @@ type Memory struct {
 	// Reversible via Store.Restore, which deletes the key outright rather than
 	// writing a false/zero sentinel.
 	ArchivedAt *time.Time `json:"archived_at,omitempty"`
+	// DueNoticedKind and DueNoticedAt are the due kind that the due job of
+	// `engram worker` last noticed and when (server-worker-due-detection
+	// D12). Server-set only, by the job. Empty and nil until then.
+	DueNoticedKind string     `json:"due_noticed_kind,omitempty"`
+	DueNoticedAt   *time.Time `json:"due_noticed_at,omitempty"`
+	// DueAckKind and DueAckAt are the due kind that the owner acknowledged
+	// with mark_due and when. DueDoneAt is when the owner marked the record
+	// done. Server-set only, by mark_due. They are fields here, not only
+	// payload keys, so that the whole-payload Upsert of Update keeps them.
+	DueAckKind string     `json:"due_ack_kind,omitempty"`
+	DueAckAt   *time.Time `json:"due_ack_at,omitempty"`
+	DueDoneAt  *time.Time `json:"due_done_at,omitempty"`
 	// AccessCount is the monotonic total of strong-signal touches (get-by-id +
 	// update; never search/list result-set membership, D-02). Server-set only —
 	// no client-writable tool argument sets it. A legacy record missing the
@@ -696,6 +708,9 @@ func (s *Store) ensureIndexes(ctx context.Context, name string) error {
 		{"visibility", qdrant.FieldType_FieldTypeKeyword, nil},
 		{"superseded_by", qdrant.FieldType_FieldTypeKeyword, nil},
 		{"archived_at", qdrant.FieldType_FieldTypeInteger, nil},
+		{dueNoticedKindKey, qdrant.FieldType_FieldTypeKeyword, nil},
+		{dueAckKindKey, qdrant.FieldType_FieldTypeKeyword, nil},
+		{dueDoneAtKey, qdrant.FieldType_FieldTypeInteger, nil},
 		{"not_before", qdrant.FieldType_FieldTypeInteger, nil},
 		{"not_after", qdrant.FieldType_FieldTypeInteger, nil},
 	}
@@ -769,6 +784,21 @@ func payload(m Memory) map[string]any {
 	}
 	if m.ArchivedAt != nil {
 		p["archived_at"] = m.ArchivedAt.Unix()
+	}
+	if m.DueNoticedKind != "" {
+		p[dueNoticedKindKey] = m.DueNoticedKind
+	}
+	if m.DueNoticedAt != nil {
+		p[dueNoticedAtKey] = m.DueNoticedAt.Unix()
+	}
+	if m.DueAckKind != "" {
+		p[dueAckKindKey] = m.DueAckKind
+	}
+	if m.DueAckAt != nil {
+		p[dueAckAtKey] = m.DueAckAt.Unix()
+	}
+	if m.DueDoneAt != nil {
+		p[dueDoneAtKey] = m.DueDoneAt.Unix()
 	}
 	p["access_count"] = m.AccessCount
 	p[embedderIdentityKey] = m.EmbedderIdentity
@@ -870,6 +900,11 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 		t := time.Unix(v.GetIntegerValue(), 0).UTC()
 		m.ArchivedAt = &t
 	}
+	m.DueNoticedKind = p[dueNoticedKindKey].GetStringValue()
+	m.DueNoticedAt = epochFromPayload(p, dueNoticedAtKey)
+	m.DueAckKind = p[dueAckKindKey].GetStringValue()
+	m.DueAckAt = epochFromPayload(p, dueAckAtKey)
+	m.DueDoneAt = epochFromPayload(p, dueDoneAtKey)
 	if v, ok := p["access_count"]; ok {
 		m.AccessCount = uint64(v.GetIntegerValue())
 	}
@@ -1154,6 +1189,30 @@ func activeWindowConditions(now time.Time) []*qdrant.Condition {
 	}
 }
 
+// notSupersededCondition and notArchivedCondition are the two soft-hide
+// gates of recall. Each stays its own condition, because archived and
+// superseded are independent states, and Search and List relax each one on
+// its own Include* option.
+func notSupersededCondition() *qdrant.Condition { return qdrant.NewIsEmpty("superseded_by") }
+
+func notArchivedCondition() *qdrant.Condition { return qdrant.NewIsEmpty("archived_at") }
+
+// softHideConditions is both soft-hide gates, for a read that relaxes
+// neither.
+func softHideConditions() []*qdrant.Condition {
+	return []*qdrant.Condition{notSupersededCondition(), notArchivedCondition()}
+}
+
+// epochFromPayload reads an epoch-second key as a UTC time, nil when absent.
+func epochFromPayload(p map[string]*qdrant.Value, key string) *time.Time {
+	v, ok := p[key]
+	if !ok {
+		return nil
+	}
+	t := time.Unix(v.GetIntegerValue(), 0).UTC()
+	return &t
+}
+
 // recallIDCap bounds the number of record ids attached to a recall span
 // (engram.recall.ids) so that a large-k recall cannot drive unbounded span
 // attribute cardinality (D-06, T-12-11 mitigation). It is analytics-only: it
@@ -1202,8 +1261,9 @@ type SearchOptions struct {
 	// default false, reproducing today's behavior byte-identically.
 	// SearchReranked forwards these unchanged; the MCP lane never sets them.
 	//
-	// Deliberate 2-of-4 scope: this idiom (IsEmpty("superseded_by") /
-	// IsEmpty("archived_at")) appears at four sites in this file. Only
+	// Deliberate 2-of-4 scope: the two soft-hide gates
+	// (notSupersededCondition / notArchivedCondition) apply at four recall
+	// sites in this file. Only
 	// Store.Search and Store.List honor these fields, per D-01.
 	// Store.SearchDiscovery and Store.ListScheduled are deliberately
 	// EXCLUDED — see their own doc comments for why.
@@ -1280,7 +1340,7 @@ func (s *Store) Search(ctx context.Context, scope string, subj Subject, vec []fl
 	// time-window-scoped only). get_memory (Store.Get) stays ungated.
 	// IncludeSuperseded relaxes this condition only (phase 07, D-01/D-02).
 	if !opts.IncludeSuperseded {
-		f.Must = append(f.Must, qdrant.NewIsEmpty("superseded_by"))
+		f.Must = append(f.Must, notSupersededCondition())
 	}
 	// Soft-hide archived records (D-12, plan 03-06) — a SIBLING condition to
 	// both activeWindowConditions and the superseded_by IsEmpty above, never
@@ -1289,7 +1349,7 @@ func (s *Store) Search(ctx context.Context, scope string, subj Subject, vec []fl
 	// get_memory (Store.Get) stays ungated. IncludeArchived relaxes this
 	// condition only (phase 07, D-01/D-02).
 	if !opts.IncludeArchived {
-		f.Must = append(f.Must, qdrant.NewIsEmpty("archived_at"))
+		f.Must = append(f.Must, notArchivedCondition())
 	}
 	f.Must = append(f.Must, tagMatchConditions(opts.Tags)...)
 	if c := categoryMatchCondition(opts.Categories); c != nil {
@@ -1453,13 +1513,9 @@ func (s *Store) SearchDiscovery(ctx context.Context, scope, kind string, subj Su
 		must = append(must, qdrant.NewMatch("kind", kind))
 	}
 	must = append(must, s.ownerOrSharedCondition(ctx, subj))
-	// Soft-hide superseded discoveries from search recall (WR-01), the same
-	// gate Search/List already apply — get_memory stays ungated.
-	must = append(must, qdrant.NewIsEmpty("superseded_by"))
-	// Soft-hide archived discoveries (D-12, plan 03-06) — a SIBLING condition,
-	// never folded into the superseded_by gate above: archived and superseded
-	// are independently observable states. get_memory stays ungated.
-	must = append(must, qdrant.NewIsEmpty("archived_at"))
+	// Soft-hide superseded (WR-01) and archived (D-12) discoveries, the same
+	// gates Search/List apply. get_memory stays ungated.
+	must = append(must, softHideConditions()...)
 	f := &qdrant.Filter{Must: must}
 	// D-09 two-phase search, exactly as Store.Search's own rewrite: the
 	// vector Query asks for ids and scores ONLY, and the payload is fetched
@@ -1574,8 +1630,9 @@ type ListOptions struct {
 	// default false, reproducing today's behavior byte-identically. The MCP
 	// lane never sets these fields.
 	//
-	// Deliberate 2-of-4 scope: this idiom (IsEmpty("superseded_by") /
-	// IsEmpty("archived_at")) appears at four sites in this file. Only
+	// Deliberate 2-of-4 scope: the two soft-hide gates
+	// (notSupersededCondition / notArchivedCondition) apply at four recall
+	// sites in this file. Only
 	// Store.Search and Store.List honor these fields, per D-01.
 	// Store.SearchDiscovery and Store.ListScheduled are deliberately
 	// EXCLUDED — ListScheduled accepts a ListOptions value but must NOT
@@ -1835,7 +1892,7 @@ func (s *Store) List(ctx context.Context, scope string, subj Subject, opts ListO
 	// time-window-scoped only). get_memory (Store.Get) stays ungated.
 	// IncludeSuperseded relaxes this condition only (phase 07, D-01/D-02).
 	if !opts.IncludeSuperseded {
-		f.Must = append(f.Must, qdrant.NewIsEmpty("superseded_by"))
+		f.Must = append(f.Must, notSupersededCondition())
 	}
 	// Soft-hide archived records (D-12, plan 03-06) — a SIBLING condition,
 	// never folded into activeWindowConditions or the superseded_by gate
@@ -1843,7 +1900,7 @@ func (s *Store) List(ctx context.Context, scope string, subj Subject, opts ListO
 	// states. get_memory (Store.Get) stays ungated. IncludeArchived relaxes
 	// this condition only (phase 07, D-01/D-02).
 	if !opts.IncludeArchived {
-		f.Must = append(f.Must, qdrant.NewIsEmpty("archived_at"))
+		f.Must = append(f.Must, notArchivedCondition())
 	}
 	if c := createdRangeCondition(opts.CreatedAfter, opts.CreatedBefore); c != nil {
 		f.Must = append(f.Must, c)
@@ -2061,16 +2118,10 @@ func (s *Store) ListScheduled(ctx context.Context, scope string, subj Subject, s
 	must = append(must,
 		s.ownerOnlyCondition(ctx, subj),
 		scheduledStateCondition(state, s.now()),
-		// Soft-hide superseded scheduled records from the management view
-		// (WR-02) — a corrected-away record shouldn't still surface as a
-		// live pending/expired candidate. get_memory stays ungated.
-		qdrant.NewIsEmpty("superseded_by"),
-		// Soft-hide archived scheduled records (D-12, plan 03-06) — a SIBLING
-		// condition to the superseded_by gate above, never folded into it:
-		// archived and superseded are independently observable states.
-		// get_memory stays ungated.
-		qdrant.NewIsEmpty("archived_at"),
 	)
+	// Soft-hide superseded (WR-02) and archived (D-12) scheduled records from
+	// the management view. get_memory stays ungated.
+	must = append(must, softHideConditions()...)
 	f := &qdrant.Filter{Must: must}
 	if c := createdRangeCondition(opts.CreatedAfter, opts.CreatedBefore); c != nil {
 		f.Must = append(f.Must, c)
@@ -2415,6 +2466,13 @@ func (s *Store) Update(ctx context.Context, cur Memory, content string, shared *
 	defer unlock()
 	if fresh, gerr := s.Get(ctx, cur.ID); gerr == nil {
 		cur.Supersedes, cur.SupersededBy, cur.ArchivedAt, cur.SchemaVersion = fresh.Supersedes, fresh.SupersededBy, fresh.ArchivedAt, fresh.SchemaVersion
+		// The due marks and the reveal time (server-worker-due-detection
+		// D7): mark_due writes them under this lock, so a mark that landed
+		// after the caller's snapshot survives this Upsert. The due job
+		// stamps without the lock, and the next run repeats a lost stamp.
+		cur.NotBefore = fresh.NotBefore
+		cur.DueNoticedKind, cur.DueNoticedAt = fresh.DueNoticedKind, fresh.DueNoticedAt
+		cur.DueAckKind, cur.DueAckAt, cur.DueDoneAt = fresh.DueAckKind, fresh.DueAckAt, fresh.DueDoneAt
 	} else if !errors.Is(gerr, ErrNotFound) {
 		return gerr
 	}

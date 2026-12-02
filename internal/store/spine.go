@@ -136,7 +136,7 @@ func (s *Store) scrollAllPoints(ctx context.Context, collection string, filter *
 // both this file and store.go for exactly that reason.
 func expiredFilter(before time.Time) *qdrant.Filter {
 	return &qdrant.Filter{Must: []*qdrant.Condition{
-		qdrant.NewRange("not_after", &qdrant.Range{Lt: qdrant.PtrOf(float64(before.Unix()))}),
+		notAfterLapsed(before),
 		// Exclude archived records from the naturally-expired population
 		// (D-12, plan 03-06): an operator reaching for `archive` deliberately
 		// chose the reversible state over letting the record lapse, so
@@ -144,7 +144,7 @@ func expiredFilter(before time.Time) *qdrant.Filter {
 		// not_after also happens to be in the past. This never changes the
 		// not_after predicate above — it is a sibling condition, exactly like
 		// the four recall-site archived_at IsEmpty additions in store.go.
-		qdrant.NewIsEmpty("archived_at"),
+		notArchivedCondition(),
 	}}
 }
 
