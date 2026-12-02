@@ -15,7 +15,7 @@
 - [x] 2.4 Add `Store.ListDue` as design D8 describes. Add `TestListDue` with one subtest per scenario of the covered requirements, each titled by its scenario, including "The expiry instant is expired", "The reveal instant is revealed" and "An anonymous caller". Verify with `go test -v ./internal/store -run TestListDue` and its `--- PASS: TestListDue` line. Covers: A windowed record becomes due in one of three kinds; Only the owner sees a due record; The due read follows each derived state; The due read spans the caller's scopes
 - [x] 2.5 Add the five due keys to `store.Memory`, `payload()` and `fromPayload`, as `ArchivedAt` is, and extend the payload round-trip tests in `internal/store/store_test.go` with them. Add the store writes for acknowledge, snooze and done. Each goes through the owner write gate under `s.locker.Lock`. Acknowledge and done write a partial `SetPayload` with only the keys of design D7. Snooze writes `not_before` and removes the four mark keys with `DeletePayload`. Verify with `go test ./internal/store`. Covers: none
 - [x] 2.6 Add the five keys to docs-site `reference/memory-record.md` as server-set fields, and state that due is not a derived state. Verify with `task lint:markdown`. Covers: none
-- [ ] 2.7 Measure the latency of the due job scan and of `ListDue` at production shape, as design Risks names. Measure an empty result and a result of 1000 due records. Record the numbers in a comment on #1078. Verify with `gh issue view 1078 --comments`. Covers: none
+- [x] 2.7 Measure the latency of the due job scan and of `ListDue` at production shape, as design Risks names. Measure an empty result and a result of 1000 due records. Record the numbers in a comment on #1078. Verify with `gh issue view 1078 --comments`. Covers: none
 
 ## 3. Server: list_due, mark_due and the Connect lane
 
@@ -51,7 +51,7 @@
 ## 7. Integration
 
 - [ ] 7.1 Enable the worker and turn `worker.due` on in a dev deployment. Make sure that a scheduled test record carries `due_noticed_kind` within one interval of its `not_before`. Make sure that `engram prime` in another repository shows the due line. Record the result in a comment on #1078. Verify with `gh issue view 1078 --comments`. Covers: none
-- [ ] 7.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none
+- [x] 7.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none
 
 ## Workflow follow-up
 
