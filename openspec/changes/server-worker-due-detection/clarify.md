@@ -21,3 +21,11 @@ gave this direction on 2026-12-01, relayed in the planning brief.
 
 **Answer:** Snooze moves the reveal time. It sets `not_before` to the snooze time. The requester
 stated this in the task for this change.
+
+### Q4: Which worker settings are configuration, and which are a feature flag?
+
+**Answer:** `ENGRAM_WORKER_JOBS`, `ENGRAM_WORKER_LISTEN_ADDR`, `ENGRAM_DUE_INTERVAL` and
+`ENGRAM_DUE_EXPIRY_LEAD` stay in the configuration registry. `ENGRAM_WORKER_JOBS` is wiring: it
+names the jobs that one worker process can run. A new bool flag `worker.due` is the rollout switch
+and the kill switch of the due job. Its default is off. The due job runs only if both are on. The
+owner chose this split in the session of 2026-12-02.

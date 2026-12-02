@@ -15,7 +15,7 @@ SHALL exit 2 before any store call. Its stderr SHALL name `ENGRAM_WORKER_JOBS`.
 
 #### Scenario: The due job is enabled
 
-- **GIVEN** `ENGRAM_WORKER_JOBS` is `due`
+- **GIVEN** `ENGRAM_WORKER_JOBS` is `due` and `worker.due` is on
 - **WHEN** `engram worker` starts and the store is reachable
 - **THEN** the worker runs the due detection job on its interval
 
@@ -29,13 +29,32 @@ SHALL exit 2 before any store call. Its stderr SHALL name `ENGRAM_WORKER_JOBS`.
 - **WHEN** `engram worker` starts with `ENGRAM_WORKER_JOBS` equal to `due,revalidate`
 - **THEN** the command exits 2 and its stderr names `ENGRAM_WORKER_JOBS` and `revalidate`
 
+### Requirement: A named job runs only while its flag is on
+
+A job that `ENGRAM_WORKER_JOBS` names SHALL run only while its feature flag resolves to on. The
+flag of the due job is `worker.due`, with the default off. The worker SHALL read the flag at the
+start of each run. WHILE the flag resolves to off, a run SHALL make no store call. The worker
+SHALL count that run with the outcome `disabled` and SHALL keep running.
+
+#### Scenario: The flag is off by default
+
+- **GIVEN** `ENGRAM_WORKER_JOBS` is `due`, `ENGRAM_FLAGS` is empty, and a record of a caller is due and not noticed
+- **WHEN** the worker runs for three intervals
+- **THEN** the record carries no `due_noticed_kind` key, the worker still answers `GET /livez` with HTTP 200, and each run counts with the outcome `disabled`
+
+#### Scenario: The flag turns off while the worker runs
+
+- **GIVEN** the due job runs with `worker.due` on
+- **WHEN** the flag provider turns `worker.due` off
+- **THEN** the next run makes no store call, and the process keeps running
+
 ### Requirement: The server role runs no job
 
 `engram serve` SHALL run no worker job, whatever the value of `ENGRAM_WORKER_JOBS`.
 
 #### Scenario: Serve ignores the job setting
 
-- **GIVEN** `ENGRAM_WORKER_JOBS` is `due` and a record of the caller became due
+- **GIVEN** `ENGRAM_WORKER_JOBS` is `due`, `worker.due` is on, and a record of the caller became due
 - **WHEN** `engram serve` runs for longer than one `ENGRAM_DUE_INTERVAL` and no worker runs
 - **THEN** the record carries no `due_noticed_kind` key
 
@@ -44,7 +63,8 @@ SHALL exit 2 before any store call. Its stderr SHALL name `ENGRAM_WORKER_JOBS`.
 A job SHALL write only the keys of its own allowlist. The allowlist of the due job is
 `due_noticed_kind` and `due_noticed_at`. A job SHALL NOT change any other payload key, such as
 `content`, `summary`, `tags`, `not_before` or `not_after`. A job SHALL NOT create, supersede,
-archive, restore or delete a record.
+archive, restore or delete a record. This limit SHALL hold for every value of every setting and
+every feature flag.
 
 #### Scenario: A due job run leaves every other key as it was
 
@@ -89,7 +109,7 @@ SHALL exit 0 after every run succeeds. IF a run cannot reach the store, THEN it 
 
 #### Scenario: One pass for a cron schedule
 
-- **GIVEN** `ENGRAM_WORKER_JOBS` is `due` and two records are due and not yet noticed
+- **GIVEN** `ENGRAM_WORKER_JOBS` is `due`, `worker.due` is on, and two records are due and not yet noticed
 - **WHEN** `engram worker --once` runs
 - **THEN** both records carry `due_noticed_kind`, and the command exits 0
 
@@ -147,6 +167,11 @@ and `engram serve` SHALL exit 2 before any store call. Stderr SHALL name the key
 - **WHEN** `engram serve` starts with `ENGRAM_DUE_EXPIRY_LEAD` equal to `721h`
 - **THEN** the command exits 2 and its stderr names `ENGRAM_DUE_EXPIRY_LEAD`
 
+#### Scenario: A bad flag configuration stops the worker
+
+- **WHEN** `engram worker` starts with `ENGRAM_FLAGS` equal to `{"worker.content":{"default":"on"}}`
+- **THEN** the command exits 2 before any store call, and its stderr names `ENGRAM_FLAGS`
+
 #### Scenario: Bounds are accepted
 
 - **WHEN** `engram worker --once` starts with `ENGRAM_DUE_INTERVAL` equal to `10s` and `ENGRAM_DUE_EXPIRY_LEAD` equal to `720h`
@@ -170,3 +195,8 @@ false, the chart SHALL render no worker object.
 - **THEN** the output holds one worker Deployment with `replicas: 1` and strategy `Recreate`
 - **AND** its container runs `/engram worker` with `ENGRAM_WORKER_JOBS=due`
 - **AND** its liveness and readiness probes call `/livez` and `/readyz`
+
+#### Scenario: The flag value reaches the worker
+
+- **WHEN** the chart renders with `memory.worker.enabled=true` and `memory.flags` that turns `worker.due` on
+- **THEN** the worker container has `ENGRAM_FLAGS` with that value

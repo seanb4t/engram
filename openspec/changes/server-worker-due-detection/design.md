@@ -33,6 +33,17 @@ The current state, checked in the code on 2026-12-01:
 - `internal/migrate/registry.go` holds one step, v0 to v1 for `short_id`. `archived_at` and
   `access_count` arrived with no step. A record without them reads as unset by absence.
 
+A re-check on 2026-12-02 found each claim above still true on `main`. Two changes landed after
+2026-12-01:
+
+- Feature flags (#1125). `internal/flags` holds the flag registry `flags.Declared`, which is still
+  empty. `runServe` builds one flag client with `flags.New` after the global meter, and an invalid
+  `ENGRAM_FLAGS` value stops the start with exit 2. `flags.ServerContext()` is the evaluation
+  context of work that no request started. The chart renders `ENGRAM_FLAGS` from `memory.flags`
+  in `engram.containerEnv`, so every role that uses that helper gets it.
+- `fetch_source` (#1119). It adds an outbound fetch to the serve role. It does not touch the
+  recall gate, the window keys or the background queues, so no decision below changes.
+
 ### The in-flight change `mcp-events-memory-revealed`
 
 That change states that the store is the event log. A `memory.revealed` occurrence is a record
@@ -62,8 +73,8 @@ record id, `@`, and the `not_before` epoch seconds. D9 states how this change fi
 ### D1: The worker is a verb of the same binary
 
 `engram worker` is a new cobra verb in `cmd/engram/worker.go` (new). It loads the settings, builds
-the store with `server.StoreFromEnv`, starts the health routes and the scheduler, and waits for a
-signal. `engram serve` registers no job.
+the flag client as `runServe` does, builds the store with `server.StoreFromEnv`, starts the health
+routes and the scheduler, and waits for a signal. `engram serve` registers no job.
 
 - Alternative: run the jobs as goroutines inside `engram serve`. Rejected. The jobs then share
   the lifecycle and resources of request serving. A second serve replica then also runs every
@@ -106,6 +117,19 @@ The interface has no method that creates, upserts, supersedes, archives, restore
 record, so a job cannot call one. The allowlist is a constant per job. The due job allows
 `due_noticed_kind` and `due_noticed_at`. After the proposal store exists (#1083), a job that files
 proposals gets a proposal method on this interface. The due job files none.
+
+The allowlist is a Go constant. No setting and no flag reads into it, so no configuration can
+widen it. Two tests fail if the limit goes:
+
+- `TestJobStoreMethodSet` reads the method set of the job store interface by reflection and
+  compares it with the allowed set. A new create, upsert, supersede, archive, restore or delete
+  method fails the test.
+- `TestJobStoreAllowlist` calls `SetServerFields` of the due job with `content`, `summary`,
+  `tags`, `not_before`, `archived_at` and `superseded_by`, one subtest each. Each call must fail,
+  and the record must keep every key byte for byte. `archived_at` stands for an archive and
+  `superseded_by` for a supersession.
+
+The alternative considered:
 
 - Alternative: give jobs the full `*store.Store` and rely on review. Rejected. The limit is a
   requirement, and a type boundary makes a breach a compile error.
@@ -221,6 +245,8 @@ server and the credential.
 | `ENGRAM_DUE_INTERVAL` | `1m` | duration from `10s` to `1h` | `memory.worker.dueInterval` |
 | `ENGRAM_DUE_EXPIRY_LEAD` | `24h` | duration from `1m` to `720h` | `memory.dueExpiryLead` |
 
+D16 explains why these four are configuration and the on switch of the job is a flag.
+
 All four load through `internal/config` (`internal/config/registry.go`,
 `internal/config/validate.go`), env first with a `--flag` override. `ENGRAM_DUE_EXPIRY_LEAD`
 renders in `engram.containerEnv` (`charts/engram/templates/_helpers.tpl`), because serve and the
@@ -254,7 +280,8 @@ argument `worker`, and its probes call `/livez` and `/readyz` on port 8081. Valu
 
 ### D14: Metrics
 
-The worker records `engram.worker.job.runs` (attributes `job`, `outcome`),
+The worker records `engram.worker.job.runs` (attributes `job`, `outcome` of `ok`, `error` or
+`disabled`),
 `engram.worker.job.duration` (histogram) and `engram.due.noticed` (attribute `kind`). They follow
 the queue metrics in `internal/telemetry/metrics.go`.
 
@@ -263,14 +290,15 @@ the queue metrics in `internal/telemetry/metrics.go`.
 | Requirement | Test kind |
 |---|---|
 | The worker runs only the jobs that the operator enables | scenario, `cmd/engram` |
+| A named job runs only while its flag is on | `TestWorkerDueFlag`, scenario on a fake clock with a fake flag client |
 | The server role runs no job | scenario, `cmd/engram` |
-| A job writes only server-owned fields | `TestModelWorkerJobLimit` state machine, plus scenarios |
+| A job writes only server-owned fields | `TestModelWorkerJobLimit` state machine, plus `TestJobStoreMethodSet` and `TestJobStoreAllowlist` |
 | A job run never overlaps itself | scenario with a fake clock |
 | A failed run does not stop the worker | scenario with a failing fake store |
 | The worker runs once on request | scenario, `cmd/engram` |
 | The worker answers health probes | scenario, `cmd/engram` |
 | The worker stops cleanly | scenario with a fake clock and a blocking job |
-| Bad due settings stop the start | scenario, `internal/config` |
+| Bad due settings stop the start | scenario, `internal/config`, plus a `cmd/engram` scenario for `ENGRAM_FLAGS` |
 | The chart runs the worker only on request | `task chart:validate` plus a `helm template` check |
 | A windowed record becomes due in one of three kinds | `TestPropertyDueKind`, plus scenarios |
 | Only the owner sees a due record | scenario, one subtest per caller |
@@ -300,6 +328,48 @@ The model of `TestModelWorkerJobLimit` and `TestModelDueJob` is the same record 
 noticed kind. Its operations add "run the due job". After each run, each matching record carries
 its current kind, a repeat run writes nothing, and every key outside the allowlist is unchanged.
 
+### D16: The settings, the flag and the invariant each have one home
+
+The contributing page `feature-flags.md` sorts each concern into one home. The owner confirmed
+this split on 2026-12-02 (clarify Q4).
+
+| Concern | Home |
+|---|---|
+| `ENGRAM_WORKER_JOBS`: the jobs that one worker process can run | Configuration, wiring |
+| `ENGRAM_WORKER_LISTEN_ADDR` | Configuration, wiring |
+| `ENGRAM_DUE_INTERVAL` and `ENGRAM_DUE_EXPIRY_LEAD` | Configuration, limits |
+| The on switch of the due job, for rollout and as a kill switch | Flag `worker.due` |
+| A job never changes content, and never supersedes, archives or deletes a record | Code (D3). Never a flag |
+
+The declaration of `worker.due` in `internal/flags/registry.go`:
+
+| Field | Value |
+|---|---|
+| Key | `worker.due` |
+| Type | bool |
+| Variants | `off=false`, `on=true` |
+| Default | `off` |
+| Issue | #1078 |
+| Remove when | The chart turns the due job on by default for one release with no incident |
+
+The due job reads the flag at the start of each run, with `flags.ServerContext()`. `engram
+worker --once` reads it the same way. If the flag resolves to off, the run makes no store call,
+writes nothing, and counts in `engram.worker.job.runs` with the outcome `disabled`. The worker
+keeps running and serves its health routes. A flag evaluation never fails, so a flag service
+that is down gives the default, off.
+
+The due read, `mark_due` and the primer line have no flag. They compute the due state at read
+time and do not depend on the job (D4).
+
+- Alternative: drop `ENGRAM_WORKER_JOBS` and use the flag as the only switch. Rejected by the
+  owner. Then every worker process runs every job, and the revalidation job of #1094 cannot run
+  in its own Deployment with its own egress policy.
+- Alternative: keep the on switch in configuration only. Rejected. The contributing page puts a
+  rollout switch and a kill switch in a flag, and only a flag can stop the job without a restart.
+- Alternative: evaluate the flag per record owner. Rejected. The job runs across all owners, and
+  its stamp records detection only. The due read does not depend on it, so a per-owner rollout
+  gives the owner nothing.
+
 ## Risks / Trade-offs
 
 - [The nested `should` and `must_not` filter costs more than the plain recall gate.] →
@@ -313,7 +383,10 @@ its current kind, a repeat run writes nothing, and every key outside the allowli
 - [Two workers run by mistake.] → Each job is idempotent. Both write the same kind, and the later
   `due_noticed_at` wins. The chart uses `Recreate`.
 - [gocron brings `robfig/cron/v3` and `clockwork` as dependencies.] → Both are small. Renovate
-  tracks gocron.
+  tracks gocron. gocron is the maintained upstream: not archived, MIT, v2.23.2 released
+  2026-11-18, checked on 2026-12-02.
+- [An operator sets `ENGRAM_WORKER_JOBS=due` and forgets the flag.] → The job does not run, and
+  each run counts as `disabled`. The deploy guide names both steps.
 - [An operator changes `ENGRAM_DUE_EXPIRY_LEAD`.] → Records move between `revealed` and
   `expiring` at once. Each acknowledgement holds a kind, so it stays correct for that kind.
 
@@ -322,8 +395,9 @@ its current kind, a repeat run writes nothing, and every key outside the allowli
 | Requirement | Decision |
 |---|---|
 | The worker runs only the jobs that the operator enables | D1, D11 |
+| A named job runs only while its flag is on | D14, D16 |
 | The server role runs no job | D1 |
-| A job writes only server-owned fields | D3, D12 |
+| A job writes only server-owned fields | D3, D12, D16 |
 | A job run never overlaps itself | D2 |
 | A failed run does not stop the worker | D2, D14 |
 | The worker runs once on request | D2 |
@@ -385,6 +459,7 @@ its current kind, a repeat run writes nothing, and every key outside the allowli
 - I5: A due job run after a run with no record change writes nothing. Enforced: `internal/worker/due.go`. Test: `TestModelDueJob`.
 - I6: `mark_due` writes only the keys of its action. Enforced: `internal/server/due.go`. Test: `TestModelDue`.
 - I7: `engram serve` registers no job. Enforced: `cmd/engram/serve.go`. Test: `TestServeRunsNoJob`.
+- I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/due.go`. Test: `TestWorkerDueFlag`.
 
 ## Not covered
 
@@ -403,8 +478,10 @@ its current kind, a repeat run writes nothing, and every key outside the allowli
 ## Migration Plan
 
 No data migration. Deploy the server first, so that the new RPCs and indexes exist. Then set
-`memory.worker.enabled` to true. Roll back by setting it to false. The `due_*` keys stay on the
-records and nothing reads them.
+`memory.worker.enabled` to true and turn `worker.due` on in `memory.flags`. To stop the job, turn
+the flag off. With the remote provider, the next run sees the change. With `ENGRAM_FLAGS`, the
+worker reads the change at its next start. To roll back fully, set `memory.worker.enabled` to
+false. The `due_*` keys stay on the records and nothing reads them.
 
 ## Open Questions
 

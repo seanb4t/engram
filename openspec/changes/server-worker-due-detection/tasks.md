@@ -4,7 +4,8 @@
 
 - [ ] 1.1 Add `github.com/go-co-op/gocron/v2` to `go.mod` at the latest release, as design D2 names. Verify with `go mod tidy && go build ./...`. Covers: none
 - [ ] 1.2 Add `ENGRAM_WORKER_JOBS`, `ENGRAM_WORKER_LISTEN_ADDR`, `ENGRAM_DUE_INTERVAL` and `ENGRAM_DUE_EXPIRY_LEAD` to `internal/config` with registry rows and the range rules of design D11. Add `TestWorkerSettings` with one subtest per scenario of its requirement, plus `10s`, `1h`, `1m` and `720h` accepted and `1h1s` and `59s` rejected. Verify with `go test -v ./internal/config -run TestWorkerSettings` and its `--- PASS: TestWorkerSettings` line. Covers: Bad due settings stop the start
-- [ ] 1.3 Document the four settings in docs-site `guides/configure.md`. Verify with `task lint:markdown`. Covers: none
+- [ ] 1.3 Document the four settings in docs-site `guides/configure.md`, and state there that the due job also needs the flag `worker.due`. Verify with `task lint:markdown`. Covers: none
+- [ ] 1.4 Declare `worker.due` in `internal/flags/registry.go` with the fields of design D16, and add its row to docs-site `reference/flags.md`. Verify with `go test -v ./internal/flags -run 'TestFlagsReferenceDoc|TestDeclared'` and its `--- PASS: TestFlagsReferenceDoc` line. Covers: none
 
 ## 2. Store: the due state
 
@@ -27,13 +28,13 @@
 
 ## 4. Worker role and the due job
 
-- [ ] 4.1 Add `internal/worker/worker.go` on gocron and `internal/worker/jobstore.go` with the allowlist of design D3. Add `TestWorkerScheduler` on a fake clock, with one subtest per scenario of the covered requirements. Add `TestJobStoreAllowlist` for a rejected key. Verify with `go test -v ./internal/worker -run 'TestWorkerScheduler|TestJobStoreAllowlist'` and its `--- PASS: TestWorkerScheduler` and `--- PASS: TestJobStoreAllowlist` lines. Covers: A job run never overlaps itself; A failed run does not stop the worker
-- [ ] 4.2 Add the due job in `internal/worker/due.go` as design D6 describes, with the metrics of design D14. Add `TestDueJob` with one subtest per scenario of its requirement. Verify with `go test -v ./internal/worker -run TestDueJob$` and its `--- PASS: TestDueJob` line. Covers: The due job notices each due record once per kind
+- [ ] 4.1 Add `internal/worker/worker.go` on gocron and `internal/worker/jobstore.go` with the allowlist of design D3. Add `TestWorkerScheduler` on a fake clock, with one subtest per scenario of the covered requirements. Add `TestJobStoreAllowlist` with one subtest per rejected key of design D3, and `TestJobStoreMethodSet`. Make sure that each limit test fails when its limit is removed: add a `Delete` method to the interface, or `content` to the allowlist, run the test, and revert. Verify with `go test -v ./internal/worker -run 'TestWorkerScheduler|TestJobStoreAllowlist|TestJobStoreMethodSet'` and its `--- PASS: TestWorkerScheduler`, `--- PASS: TestJobStoreAllowlist` and `--- PASS: TestJobStoreMethodSet` lines. Covers: A job run never overlaps itself; A failed run does not stop the worker
+- [ ] 4.2 Add the due job in `internal/worker/due.go` as design D6 describes, with the metrics of design D14. Add `TestDueJob` with one subtest per scenario of its requirement. Add `TestWorkerDueFlag` on a fake clock with a fake flag client and a fake store that counts calls, with the subtests "The flag is off by default" and "The flag turns off while the worker runs". Verify with `go test -v ./internal/worker -run 'TestDueJob$|TestWorkerDueFlag'` and its `--- PASS: TestDueJob` and `--- PASS: TestWorkerDueFlag` lines. Covers: The due job notices each due record once per kind; A named job runs only while its flag is on
 - [ ] 4.3 Add `TestModelWorkerJobLimit` and `TestModelDueJob`, rapid state machines against the real store with the model of design D15. Verify with `go test -v ./internal/worker -run 'TestModelWorkerJobLimit|TestModelDueJob'` and its `--- PASS: TestModelWorkerJobLimit` and `--- PASS: TestModelDueJob` lines. Covers: A job writes only server-owned fields; The due job notices each due record once per kind
-- [ ] 4.4 Add `engram worker` in `cmd/engram/worker.go` with `--once`, the health routes and the signal handling of design D1 and D2. Add `TestWorkerCommand` with one subtest per scenario of the covered requirements. Verify with `go test -v ./cmd/engram -run TestWorkerCommand` and its `--- PASS: TestWorkerCommand` line. Covers: The worker runs only the jobs that the operator enables; The worker runs once on request; The worker answers health probes; The worker stops cleanly
+- [ ] 4.4 Add `engram worker` in `cmd/engram/worker.go` with `--once`, the flag client, the health routes and the signal handling of design D1, D2 and D16. Include the scenario "A bad flag configuration stops the worker". Add `TestWorkerCommand` with one subtest per scenario of the covered requirements. Verify with `go test -v ./cmd/engram -run TestWorkerCommand` and its `--- PASS: TestWorkerCommand` line. Covers: The worker runs only the jobs that the operator enables; The worker runs once on request; The worker answers health probes; The worker stops cleanly
 - [ ] 4.5 Add `TestServeRunsNoJob` for the scenario of its requirement. Verify with `go test -v ./cmd/engram -run TestServeRunsNoJob` and its `--- PASS: TestServeRunsNoJob` line. Covers: The server role runs no job
-- [ ] 4.6 Add `charts/engram/templates/worker.yaml` and the `memory.worker.*` and `memory.dueExpiryLead` values, as design D11 and D13 describe. Render `ENGRAM_DUE_EXPIRY_LEAD` in `engram.containerEnv`. Verify with `task chart:validate && helm template charts/engram | rg -c 'memory-mcp-worker'` printing nothing, and `helm template charts/engram --set memory.worker.enabled=true | rg 'memory-mcp-worker|Recreate|ENGRAM_WORKER_JOBS|/readyz'`. Covers: The chart runs the worker only on request
-- [ ] 4.7 Document the worker in docs-site `guides/deploy.md`: the chart values, one replica, the `--once` path for a CronJob or a systemd timer, and the job limit. Verify with `task lint:markdown`. Covers: none
+- [ ] 4.6 Add `charts/engram/templates/worker.yaml` and the `memory.worker.*` and `memory.dueExpiryLead` values, as design D11 and D13 describe. Render `ENGRAM_DUE_EXPIRY_LEAD` in `engram.containerEnv`. Verify with `task chart:validate && helm template charts/engram | rg -c 'memory-mcp-worker'` printing nothing, and `helm template charts/engram --set memory.worker.enabled=true --set-json 'memory.flags={"worker.due":{"default":"on"}}' | rg 'memory-mcp-worker|Recreate|ENGRAM_WORKER_JOBS|ENGRAM_FLAGS|/readyz'`. Covers: The chart runs the worker only on request
+- [ ] 4.7 Document the worker in docs-site `guides/deploy.md`: the chart values, one replica, the `--once` path for a CronJob or a systemd timer, the two steps that turn the due job on (`ENGRAM_WORKER_JOBS` and the flag `worker.due`), the kill switch, and the job limit. Verify with `task lint:markdown`. Covers: none
 
 ## 5. CLI and the primer
 
@@ -45,11 +46,11 @@
 ## 6. Guidance
 
 - [ ] 6.1 Add a section on due records to the `curating-memory` skill. Read `list_due` on request. Acknowledge or snooze only on the user's word. Mark a handoff done after the next session picks it up. Never delete a record only because it is due. Re-vendor the skill. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
-- [ ] 6.2 Add the due read, `mark_due`, the worker role and the job limit to the CLAUDE.md memory contract, in one paragraph. Verify with `task lint:markdown`. Covers: none
+- [ ] 6.2 Add the due read, `mark_due`, the worker role, the flag `worker.due` and the job limit to the CLAUDE.md memory contract, in one paragraph. Verify with `task lint:markdown`. Covers: none
 
 ## 7. Integration
 
-- [ ] 7.1 Enable the worker in a dev deployment. Make sure that a scheduled test record carries `due_noticed_kind` within one interval of its `not_before`. Make sure that `engram prime` in another repository shows the due line. Record the result in a comment on #1078. Verify with `gh issue view 1078 --comments`. Covers: none
+- [ ] 7.1 Enable the worker and turn `worker.due` on in a dev deployment. Make sure that a scheduled test record carries `due_noticed_kind` within one interval of its `not_before`. Make sure that `engram prime` in another repository shows the due line. Record the result in a comment on #1078. Verify with `gh issue view 1078 --comments`. Covers: none
 - [ ] 7.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none
 
 ## Workflow follow-up
