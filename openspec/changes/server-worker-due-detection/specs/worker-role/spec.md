@@ -142,14 +142,22 @@ other route SHALL answer HTTP 404.
 
 ### Requirement: The worker stops cleanly
 
-WHEN the worker receives SIGTERM or SIGINT, it SHALL start no new run. It SHALL wait up to 15
-seconds for each run in progress. It SHALL then exit 0.
+WHEN the worker receives SIGTERM or SIGINT, it SHALL start no new run and SHALL cancel the
+context of each run in progress. It SHALL wait up to 15 seconds for those runs. It SHALL then
+exit 0. IF a run is still in progress after the wait, THEN the worker SHALL log the job name and
+the timeout, and SHALL still exit 0.
 
 #### Scenario: Signal during a run
 
 - **GIVEN** a due job run is in progress
 - **WHEN** the worker receives SIGTERM
-- **THEN** the run ends within 15 seconds, no new run starts, and the process exits 0
+- **THEN** the run stops at its next page, no new run starts, and the process exits 0
+
+#### Scenario: A run outlives the wait
+
+- **GIVEN** a run that does not return within the wait
+- **WHEN** the worker receives SIGTERM
+- **THEN** the worker logs the job name and the timeout, and the process exits 0
 
 ### Requirement: Bad due settings stop the start
 

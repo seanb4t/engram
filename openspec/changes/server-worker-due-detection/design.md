@@ -109,9 +109,11 @@ Kubernetes, or one who prefers a CronJob or a systemd timer, can run it on any s
 `internal/worker/jobstore.go` (new) defines the only store surface that a job gets:
 
 - read methods for the scan that the job needs, and
-- `SetServerFields(ctx, id, fields)`. If a key is outside the allowlist of the job, it rejects
-  the whole call before any write. It writes with a partial `SetPayload`, as
-  `Store.IncrementAccess` does.
+- `SetServerFields(ctx, id, match, fields)`. If a key is outside the allowlist of the job, it
+  rejects the whole call before any write. It writes with a partial `SetPayload` whose points
+  selector is a filter: the id, plus the `match` clause that made the record a candidate. The
+  write lands only while the record still matches. So a stamp that races a snooze, a done or an
+  archive writes nothing, and the next run decides again.
 
 The interface has no method that creates, upserts, supersedes, archives, restores or deletes a
 record, so a job cannot call one. The allowlist is a constant per job. The due job allows
@@ -125,8 +127,11 @@ widen it. Two tests fail if the limit goes:
   compares it with the allowed set. A new create, upsert, supersede, archive, restore or delete
   method fails the test.
 - `TestJobStoreAllowlist` calls `SetServerFields` of the due job with `content`, `summary`,
-  `tags`, `not_before`, `archived_at` and `superseded_by`, one subtest each. Each call must fail,
-  and the record must keep every key byte for byte. `archived_at` stands for an archive and
+  `tags`, `owner`, `scope`, `visibility`, `not_before`, `not_after`, `archived_at`,
+  `superseded_by`, `due_ack_kind`, `due_ack_at` and `due_done_at`, one subtest each. A last
+  subtest sends `due_noticed_kind` with `due_done_at` in one call. Each call must fail, and the
+  record must keep every key byte for byte. The `due_*` keys are the nearest neighbours of the
+  allowlist, so a prefix rule fails the test. `archived_at` stands for an archive and
   `superseded_by` for a supersession.
 
 The alternative considered:
@@ -153,6 +158,9 @@ Qdrant cannot compare two payload keys of one record. So the acknowledged and no
 the kind, not a time. `due_ack_kind` and `due_noticed_kind` are keyword keys. "Acknowledged" means
 that `due_ack_kind` equals the current kind. The filter for one kind K is: the window clause of
 K, and `must_not` `due_ack_kind` equal to K. The due read is a `should` over the three kinds.
+The window clause of `expired` is the `not_after` range of `expiredFilter`
+(`internal/store/spine.go`), split out as one condition constructor, so that `prune-expired` and
+the due state agree on the lapse instant.
 
 This is exact because, for a fixed window, the kind only moves forward: `revealed`, then
 `expiring`, then `expired`. Only snooze moves the window, and snooze clears both marks. A
@@ -169,13 +177,17 @@ One run of the due job reads, across all owners, the records that match:
 - no `archived_at`, no `superseded_by` and no `due_done_at`, and
 - a `should` over the three kinds K, each with `must_not` `due_noticed_kind` equal to K.
 
-It reads 256 records per page, ordered by id, and stamps each with `SetServerFields`. It stops
-at an empty page, or at the end of its interval. The next run picks up the rest. A record
-that carries its current kind does not match, so a second run writes nothing.
+It reads with `scrollAllPoints` (`internal/store/spine.go`), the cross-owner sweep that
+`prune-expired` and `summarize-missing` use, and stamps each record with `SetServerFields` and
+the clause of its kind. The job checks its context and its interval between pages. When the
+context ends or the interval passes, it stops, and the next run picks up the rest. A record that
+carries its current kind does not match, so a second run writes nothing.
 
 The job runs as a server-internal principal across all owners, as `prune-expired` does. It
 reads no `content` and returns nothing to a client. The D3 allowlist bounds what it writes.
 
+- Alternative: a new paging loop of 256 records ordered by id. Rejected. `scrollAllPoints`
+  already pages a cross-owner filter, and #1094 reads the same primitive.
 - Alternative: a watermark of the last run time. Rejected. It needs state outside the records.
 - Alternative: scan every windowed record and compare in Go. Rejected. The cost grows with every
   reminder ever stored.
@@ -195,6 +207,14 @@ Each action writes only its own keys:
 | acknowledge | due now | `due_ack_kind`, `due_ack_at` |
 | snooze | has a window, not done, `until` before `not_after` | `not_before`, and clears the four mark keys |
 | done | has a window | `due_done_at` |
+
+Each action reads and writes under `s.locker.Lock(ctx, id)`, the per-record lock that
+`ArchiveAs` and `Update` take. Acknowledge and done write with a partial `SetPayload`. Snooze
+writes `not_before` and removes the four mark keys with `DeletePayload`. The five keys are also
+fields of `store.Memory`, read by `fromPayload` and written by `payload()`, as `ArchivedAt` is.
+So the whole-payload `Upsert` of `Store.Update` keeps them, and `update_memory` cannot erase a
+mark. The due job does not take the lock. A stamp that `Update` overwrites is lost, and the
+next run stamps again.
 
 No action asks for consent through elicitation. None deletes or overwrites content, and each
 outcome is visible in the result. The CLI verbs are not destructive, so they do not preview.
@@ -227,6 +247,9 @@ The two soft-hide conditions move into one helper, `softHideConditions()`, in
 `internal/store/store.go`. `recallGateConditions(now)` is the window plus that helper, as
 mcp-events D3 plans. The due read and the due job use `softHideConditions()` with their own
 window clauses. Whichever change lands first extracts both helpers. The other change reuses them.
+The four existing sites in `internal/store/store.go` call `softHideConditions()` too: `Search`,
+`SearchDiscovery`, `List` and `ListScheduled`. The sites that relax a condition for an
+`Include*` option keep that relaxation, and append only the condition that still applies.
 
 ### D10: The primer makes one due call
 
@@ -274,7 +297,12 @@ With `memory.worker.enabled` true, `charts/engram/templates/worker.yaml` (new) r
 Deployment named `memory-mcp-worker`. It has one replica and the `Recreate` strategy, so a rollout
 never runs two workers. It reuses the image, the security context, `engram.containerEnv` and the
 CA bundle mount of `charts/engram/templates/memory-mcp.yaml`. Its command is `/engram` with the
-argument `worker`, and its probes call `/livez` and `/readyz` on port 8081. Values:
+argument `worker`, and its probes call `/livez` and `/readyz` on port 8081. `task
+chart:validate` gains checks in the style of its CronJob checks. The default render holds no
+`memory-mcp-worker`. In an enabled render, the worker Deployment document holds `replicas: 1`,
+`type: Recreate`, the argument `worker`, `ENGRAM_WORKER_JOBS` with the value `due`, the
+`ENGRAM_FLAGS` value that the test sets, and both probes. `ENGRAM_DUE_EXPIRY_LEAD` joins
+`engram.containerEnv`, so the change updates the checksum of that block in the same target. Values:
 `memory.worker.enabled` (false), `memory.worker.jobs`, `memory.worker.dueInterval` and
 `memory.worker.resources`.
 
@@ -316,12 +344,16 @@ the queue metrics in `internal/telemetry/metrics.go`.
 | CLI and primer requirements | scenario, `cmd/engram` against a fake Connect server |
 
 `TestPropertyDueKind` checks the pure kind function against a reference written from the spec
-table, for drawn `not_before`, `not_after`, `now` and lead values.
+table. It draws `now` with a sub-second part. It draws `not_before`, `not_after` and `now` plus
+the lead as `now` plus an offset, and the offsets include 0, -1s and +1s, so that each equality
+edge is drawn often.
 
 The model of `TestModelDue` is an in-memory list of records with owner, visibility, scope, tags,
-window, archived, superseded, the acknowledged kind and the done flag. Its operations are store,
-schedule, archive, supersede, acknowledge, snooze, done, advance the clock and read the due list
-as each of two callers. After each step, the due list of each caller equals the model's list.
+window, archived, superseded, the acknowledged kind and the done flag. The model derives the kind
+of a record from the kind table at the model clock, never from the last action. Its operations
+are store, schedule, archive, supersede, update content and tags, acknowledge, snooze, done,
+advance the clock and read the due list as each of two callers. One caller is the anonymous
+bucket. After each step, the due list of each caller equals the model's list.
 Every key outside the action's write set is unchanged.
 
 The model of `TestModelWorkerJobLimit` and `TestModelDueJob` is the same record list plus the
@@ -433,7 +465,10 @@ time and do not depend on the job (D4).
 - `internal/worker/worker.go` (new) wraps `github.com/go-co-op/gocron/v2`.
 - `internal/worker/jobstore.go` (new) follows the partial `SetPayload` write of
   `Store.IncrementAccess` in `internal/store/store.go`.
-- `internal/worker/due.go` (new) is the due job.
+- `internal/worker/due.go` (new) is the due job. It scans with `scrollAllPoints` in
+  `internal/store/spine.go`.
+- The `expired` clause reuses the `not_after` range of `expiredFilter` in `internal/store/spine.go`.
+- The `mark_due` writes take `s.locker.Lock`, as `ArchiveAs` in `internal/store/spine.go` does.
 - `internal/store/due.go` (new) follows `Store.ListScheduled`, `scheduledStateCondition`,
   `ownerOnlyCondition` and `collectOrderedPages` in `internal/store/store.go`.
 - `internal/server/due.go` (new) follows the batch core of `internal/server/archive.go`.
@@ -460,11 +495,13 @@ time and do not depend on the job (D4).
 - I6: `mark_due` writes only the keys of its action. Enforced: `internal/server/due.go`. Test: `TestModelDue`.
 - I7: `engram serve` registers no job. Enforced: `cmd/engram/serve.go`. Test: `TestServeRunsNoJob`.
 - I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/due.go`. Test: `TestWorkerDueFlag`.
+- I9: A `mark_due` mark survives `update_memory`. Enforced: `internal/store/store.go` (`payload()` and `fromPayload`). Test: `TestModelDue`.
 
 ## Not covered
 
 - A worker that is down for longer than one interval stamps late. `due_noticed_at` is then the
   time that the server noticed, not the time of the transition. The due read is not affected.
+- A stamp that a concurrent `update_memory` overwrites is lost until the next run.
 - A record that becomes due and stops being due between two runs is never stamped. An example is
   a snooze inside one interval. The due read is correct at each read.
 - Clock skew between serve and the worker can make the two disagree on a kind for the size of
