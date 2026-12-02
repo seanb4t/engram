@@ -497,9 +497,9 @@ time and do not depend on the job (D4).
 - I4: For any window, clock and lead, the stored filter and the kind function agree on the kind. Enforced: `internal/store/due.go`. Test: `TestPropertyDueKind`.
 - I5: A due job run after a run with no record change writes nothing. Enforced: `internal/store/due.go` (`ScanDueUnnoticed` and `DueUnnoticedMatch`). Test: `TestModelDueJob`.
 - I6: `mark_due` writes only the keys of its action. Enforced: `internal/store/due.go` (`Store.MarkDue`). Test: `TestModelDue`.
-- I7: `engram serve` registers no job. Enforced: `cmd/engram/serve.go`. Test: `TestServeRunsNoJob`.
-- I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/due.go`. Test: `TestWorkerDueFlag`.
-- I9: A `mark_due` mark survives `update_memory`. Enforced: `internal/store/store.go` (`payload()` and `fromPayload`). Test: `TestModelDue`.
+- I7: `engram serve` registers no job. Enforced: `cmd/engram/worker.go`, the one importer of `internal/worker` in the module. Test: `TestServeRunsNoJob`.
+- I8: While `worker.due` resolves to off, a due job run makes no store call. Enforced: `internal/worker/worker.go` (`run`). Test: `TestWorkerDueFlag`.
+- I9: A `mark_due` mark survives `update_memory`. Enforced: `internal/store/store.go` (`Store.Update`, which re-reads the marks under the record lock, with `payload()` and `fromPayload`). Test: `TestModelDue`.
 
 ## Not covered
 
