@@ -52,6 +52,18 @@ func FuzzFetchSourceArgs(f *testing.F) {
 // and usage queues are unstarted, so any enqueue stays in the channel.
 func TestPropertyFetchWritesNothing(t *testing.T) {
 	model := newScriptedModel(t, "answer")
+	downModel := newScriptedModel(t, "answer")
+	downModel.mu.Lock()
+	downModel.down = true
+	downModel.mu.Unlock()
+	rejected := []fetchSourceArgs{
+		{URL: "", Question: "q"},
+		{URL: "https://pkg.go.dev/", Question: " \t "},
+		{URL: "https://pkg.go.dev/", Question: strings.Repeat("q", maxFetchQuestionBytes+1)},
+		{URL: "http://pkg.go.dev/", Question: "q"},
+		{URL: "https://example.com/", Question: "q"},
+		{URL: "https://pkg.go.dev/" + strings.Repeat("a", egress.MaxURLBytes), Question: "q"},
+	}
 	classes := []egress.Class{"", egress.ClassBlockedAddress, egress.ClassRedirectBlocked, egress.ClassTooLarge,
 		egress.ClassTimeout, egress.ClassHTTPError, egress.ClassNetwork}
 	rapid.Check(t, func(rt *rapid.T) {
@@ -64,20 +76,35 @@ func TestPropertyFetchWritesNothing(t *testing.T) {
 		if rapid.Bool().Draw(rt, "pdf") {
 			prov.page.Media, prov.page.Text = egress.MediaPDF, ""
 		}
-		red := summarize.New(model.srv.URL, "k", "m", 2000)
+		modelURL := model.srv.URL
+		if rapid.Bool().Draw(rt, "model down") {
+			modelURL = downModel.srv.URL
+		}
+		red := summarize.New(modelURL, "k", "m", 2000)
 		d := &deps{
 			st: struct{ memStore }{}, summaryQueue: sq, usageQueue: uq, receipts: testReceiptSigner(t),
 			fetch: &fetcher{provider: prov, reducer: red, allow: egress.TestAllowlist("pkg.go.dev"), inputChars: 1000},
 		}
 		path := rapid.StringMatching(`[a-z0-9/]{0,40}`).Draw(rt, "path")
 		question := rapid.StringMatching(`[ -~]{1,200}`).Filter(func(s string) bool { return strings.TrimSpace(s) != "" }).Draw(rt, "question")
+		args := fetchSourceArgs{URL: "https://pkg.go.dev/" + path, Question: question}
+		reject := rapid.Bool().Draw(rt, "rejected input")
+		if reject {
+			args = rapid.SampledFrom(rejected).Draw(rt, "rejected")
+		}
 		func() {
 			defer func() {
 				if p := recover(); p != nil {
 					rt.Fatalf("fetchSource touched the store: %v", p)
 				}
 			}()
-			res, err := d.fetchSource(context.Background(), alice, fetchSourceArgs{URL: "https://pkg.go.dev/" + path, Question: question})
+			res, err := d.fetchSource(context.Background(), alice, args)
+			if reject {
+				if _, ok := errors.AsType[*argError](err); !ok {
+					rt.Fatalf("fetchSource(%+v) = %v, want an argument error", args, err)
+				}
+				return
+			}
 			if err != nil || !utf8.ValidString(res.Answer) {
 				rt.Fatalf("fetchSource = %+v, %v", res, err)
 			}

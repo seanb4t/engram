@@ -97,6 +97,18 @@ type fetcher struct {
 // fetcherFromConfig builds the fetch feature, or nil while
 // ENGRAM_FETCH_PROVIDER is empty. Config.Validate already checked every key.
 func fetcherFromConfig(cfg *config.Config) (*fetcher, error) {
+	return buildFetcher(cfg, nil)
+}
+
+// egressSeam is the test seam of buildFetcher: an allowlist with no entry
+// rules and the egress test options, so that a test reaches a loopback TLS
+// server through the production wiring. No configuration key sets it.
+type egressSeam struct {
+	allow egress.Allowlist
+	opts  egress.Options
+}
+
+func buildFetcher(cfg *config.Config, seam *egressSeam) (*fetcher, error) {
 	if cfg.Fetch.Provider == "" {
 		return nil, nil
 	}
@@ -127,7 +139,11 @@ func fetcherFromConfig(cfg *config.Config) (*fetcher, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ENGRAM_FETCH_REDUCE_TIMEOUT: %w", err)
 	}
-	client := egress.New(allow, timeout, int64(maxBytes), fetchUserAgent, egress.Options{})
+	var opts egress.Options
+	if seam != nil {
+		allow, opts = seam.allow, seam.opts
+	}
+	client := egress.New(allow, timeout, int64(maxBytes), fetchUserAgent, opts)
 	red := summarize.New(cmp.Or(cfg.OpenAI.ChatBaseURL, cfg.OpenAI.BaseURL), cmp.Or(cfg.OpenAI.ChatAPIKey, cfg.OpenAI.APIKey),
 		cfg.Summarize.Model, answerChars,
 		summarize.WithHTTPTransport(otelhttp.NewTransport(http.DefaultTransport)),
@@ -135,7 +151,7 @@ func fetcherFromConfig(cfg *config.Config) (*fetcher, error) {
 		summarize.WithTimeout(reduceTimeout),
 		summarize.WithDrainBytes(summaryDrainBytes(cfg)),
 		summarize.WithDrainTimeout(summaryDrainTimeout(cfg)))
-	return &fetcher{provider: fetch.NewBuiltin(client, nil), reducer: red, allow: allow, inputChars: inputChars}, nil
+	return &fetcher{provider: fetch.NewBuiltin(client, nil), reducer: red, allow: allow, ports: opts.TestPorts, inputChars: inputChars}, nil
 }
 
 // fetchEnabled is the one read point of the switch (design D13). When the
