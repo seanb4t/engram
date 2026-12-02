@@ -39,7 +39,7 @@ import (
 type deps struct {
 	// ping is the Qdrant health check behind serve's readiness route.
 	ping func(context.Context) error
-	// flags evaluates feature flags (#1108). Nil resolves every flag to its
+	// flags evaluates feature flags. Nil resolves every flag to its
 	// declared default.
 	flags *flags.Client
 	// st is the narrow memStore interface (not the concrete *store.Store) so a

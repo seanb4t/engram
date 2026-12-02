@@ -279,7 +279,7 @@ type DecisionsConfig struct {
 	VerdictStateChars string `koanf:"verdict_state_chars"`
 }
 
-// FlagsConfig selects the feature-flag provider (#1108). internal/flags
+// FlagsConfig selects the feature-flag provider. internal/flags
 // parses Rules against the declared flags when the server starts.
 type FlagsConfig struct {
 	// Rules is ENGRAM_FLAGS: a JSON object of flag key to configuration.

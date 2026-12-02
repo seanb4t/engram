@@ -161,8 +161,8 @@ func TestFlagsReferenceDoc(t *testing.T) {
 const featureFlagsPagePath = "../../docs-site/src/content/docs/contributing/feature-flags.md"
 
 // TestFeatureFlagsPage covers the scenario "The rule is written down": the
-// contributing page places each concern of #1108 in one home and names the
-// three invariants that are never a flag.
+// contributing page gives each concern of a feature flag one home in its
+// table and names the three invariants that are never a flag.
 func TestFeatureFlagsPage(t *testing.T) {
 	raw, err := os.ReadFile(featureFlagsPagePath)
 	if err != nil {

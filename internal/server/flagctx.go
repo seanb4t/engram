@@ -33,7 +33,8 @@ func flagContextMCP(ctx context.Context, req *mcp.CallToolRequest, scope string)
 }
 
 // flagContextConnect builds the flag evaluation context of a Connect request.
-// The cookie lane is the console and the bearer lane is the CLI.
+// A cookie-lane caller counts as the console, and every bearer-lane caller as
+// the CLI. Any other lane, for example with auth turned off, is unknown.
 func flagContextConnect(ctx context.Context, scope string) flags.Context {
 	client := flags.ClientUnknown
 	switch laneFromConnectContext(ctx) {

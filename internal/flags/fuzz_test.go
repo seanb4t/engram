@@ -5,10 +5,11 @@ package flags
 
 import "testing"
 
-// FuzzParseRules holds invariant I2 for any input: an accepted value names
-// only declared flags and variants, each accepted rule holds a non-empty list
-// and exactly one of a variant or a split, and each accepted split has weights
-// from 0 to 100 that sum to 100.
+// FuzzParseRules checks for any input that an accepted value names only
+// declared flags and variants, that each accepted rule holds at least one
+// list, every list non-empty with no empty entry, and exactly one of a
+// variant or a split, and that each accepted split has weights from 0 to 100
+// that sum to 100.
 func FuzzParseRules(f *testing.F) {
 	for _, tc := range invalidRules {
 		f.Add(tc.raw)

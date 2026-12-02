@@ -60,7 +60,7 @@ func rulesJSON(t *rapid.T, key, def string, rules []Rule) string {
 	return string(raw)
 }
 
-// TestPropertyFirstMatch holds invariant I4: the first matching rule decides,
+// TestPropertyFirstMatch checks that the first matching rule decides,
 // else the configured default.
 func TestPropertyFirstMatch(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
@@ -85,7 +85,7 @@ func TestPropertyFirstMatch(t *testing.T) {
 	})
 }
 
-// TestPropertySplitStable holds invariant I3: two clients built from one
+// TestPropertySplitStable checks that two clients built from one
 // configuration give an owner the same variant, and it has a positive weight.
 func TestPropertySplitStable(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {

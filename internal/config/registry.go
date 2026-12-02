@@ -169,7 +169,7 @@ var registry = []field{
 	{Key: "search.understanding", Env: "ENGRAM_SEARCH_UNDERSTANDING"},
 	{Key: "search.understanding_timeout", Env: "ENGRAM_SEARCH_UNDERSTANDING_TIMEOUT", Default: "2s"},
 	{Key: "search.understanding_audit", Env: "ENGRAM_SEARCH_UNDERSTANDING_AUDIT", Default: "false"},
-	// flags.* (#1108): env-only deployment keys, no Legacy value and no
+	// flags.*: env-only deployment keys, no Legacy value and no
 	// Flag. flags.rules holds the ENGRAM_FLAGS JSON that internal/flags
 	// parses against the declared flags. flags.ofrep_token is a secret.
 	{Key: "flags.rules", Env: "ENGRAM_FLAGS"},
