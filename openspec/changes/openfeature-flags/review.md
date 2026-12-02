@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-02T16:28:52+00:00
-head: dadba066f0b42fcc467b35d33f22b1ed1473710e
-round: 6
+reviewed_at: 2026-12-02T16:32:55+00:00
+head: 752aa98236176e3b5ccd0056767189f578b70e10
+round: 7
 next_id: 27
 lenses:
   spec-lint: not-applicable
@@ -19,8 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-25 | verify | blocker | in-change | I5 names internal/flags/telemetry.go as its enforcement, but telemetry.go only hides the evaluation context from the traces hook. The parts of I5 that keep a provider's flag metadata contextId, value, variant and error message out of the span event and the error counter live in internal/flags/guard.go (declaredProvider), which I5 does not name. Without guard.go, the contrib traces hook still sets feature_flag.context.id from an OFREP metadata contextId, and the metrics hook records the provider error text as error.message. | design.md > Invariants — "I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/te" | Change the Enforced: path of I5 in design.md to name both internal/flags/telemetry.go (redactingTracesHook) and internal/flags/guard.go (declaredProvider). |  | severity? should-fix 0.73 | wrong-behaviour |
-| R-26 | verify | blocker | in-change | I1 names internal/flags/flags.go as its enforcement, but flags.go returns the provider value unchecked when the SDK reports no error. The check that an answer of the right type is a declared variant value lives in internal/flags/guard.go (variantName turns it into TYPE_MISMATCH). D1 still says the client compares the value after the SDK call, which the code does not do there. | design.md > Invariants — "I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. En" | Change the Enforced: path of I1 to name internal/flags/flags.go and internal/flags/guard.go, and make the D1 sentence say that declaredProvider performs the declared-value check. |  | severity? should-fix 0.69 | wrong-behaviour |
 
 ## Repeats
 
@@ -42,10 +40,11 @@ None.
 | 4 | implementation | retry | 4547c1e9af4034141a4244530f585f3f4b1bcdc1 | fef9620f7d728331fbefdc077b2b83d5a83068bcb5b87b14f43fabd82e632a55 | 257bc227dde7 | changes-requested | 0 | 1 | 1 | 8 |  |
 | 5 | implementation | retry | befc833722ac588e8f6b147ff89e6f65a5633960 | 9b7e393c8a7d44c61ea16eb83d969868a2d239a26d4a28c4b60fdce20dd59c14 | 257bc227dde7 | approve-with-notes | 0 | 1 | 0 | 1 |  |
 | 6 | implementation | pass | dadba066f0b42fcc467b35d33f22b1ed1473710e | bff68d933785b0b7f43fb3580d70ccbe46fdc09454f7c99718cfdfa924eba7b5 | 257bc227dde7 | changes-requested | 2 | 0 | 0 | 0 | suite-review fixes changed 24 reviewed files after round 5 |
+| 7 | implementation | retry | 752aa98236176e3b5ccd0056767189f578b70e10 | a17dbb3cd0f58abafbf4ba19d2970e131dc0a8d407fd7eb14743bd957e8f0dad | 257bc227dde7 | approve | 0 | 0 | 0 | 2 |  |
 
 ## Judge
 
-judge: 4 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -217,13 +216,9 @@ None.
 
 ## Lens notes
 
-- verify: unlisted-edge: ENGRAM_FLAGS with the same flag key twice, such as two example.behavior entries, decodes through map[string]json.RawMessage in ParseRules (internal/flags/config.go:49), so the last entry wins with no error. No scenario and no Not covered line names it; no stated scenario gives a wrong result on it.
-- verify: TestPropertyFirstMatch (internal/flags/property_test.go:79) computes the expected variant of a matching split rule with the production splitVariant. The property it checks is which rule decides, which the reference refFirstMatch computes independently, and TestConfigRules asserts each scenario with literal variants, so this is no finding.
-- verify: verification-runs.txt records exit codes only. internal/e2e launchServer calls storetest.SkipOrFailNoQdrant (internal/e2e/harness_test.go:298), so exit 0 of TestServeOFREPWithEmptyRules does not show whether it ran or skipped. OFREP with an empty object stays covered by TestFlagsProviderSettings on the same RulesEmpty check that flags.New uses.
-- verify: The value check of I1 lives in declaredProvider (internal/flags/guard.go:46), which New in internal/flags/flags.go:107 installs; D9 records guard.go, so the Enforced path of I1 holds through that wiring.
-- verify: The verification runs record only exit codes. TestServeReadyWithoutFlagService reaches serve through launchServer, which skips without Qdrant unless ENGRAM_REQUIRE_QDRANT is set, so the exit 0 of run 74 does not by itself show that the test ran rather than skipped.
-- verify: The metrics hook still records error.message on the error counter, now with the fixed text of guard.go; R-19 is resolved on that basis, so it is not raised again.
-- verify: The flag client is wired only into server.WithFlags, not into the startup gate or health loop (cmd/engram/serve.go:213), so readiness has no flag input, as D14 states.
+- verify: R-25 is gone at head: design.md Invariants I5 now names internal/flags/telemetry.go and internal/flags/guard.go as its enforcement. flags.go line 107 wraps every provider in declaredProvider, guard.go guardResolution drops metadata, keeps a known reason and replaces the error message with a fixed one, and TestFlagTelemetry (telemetry_test.go line 85) has passing subtests for OFREP contextId metadata, an OFREP error message and an OFREP value or variant.
+- verify: R-26 is gone at head: design.md Invariants I1 now names internal/flags/flags.go and internal/flags/guard.go, and D1 places the declared-value check in declaredProvider in guard.go, which variantName enforces by returning TYPE_MISMATCH. TestEvaluateFailure (flags_test.go line 52) asserts the declared default a for the undeclared OFREP value banana, and its verification run passed.
+- verify: retry requirements: none, so no requirement is graded and no matrix row is written in this retry. apply.json lists all 19 tasks done.
 
 ## Ledger
 
@@ -253,8 +248,8 @@ None.
 | R-22 | 3 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"Invalid provider configuration stops the start"] | resolved | resolved in round 5 from fixed fcbb0df9999a898be5d0f530b5dcda00f7750e45 | 4 |  |  | the requirement 'Invalid provider configuration stops the start' is PARTIAL: Serve runs flags.New before Config.Validate. With ofrep and a non-empty ENGRAM_FLAGS, flags.New fails on the undeclared key first and its error never names ENGRAM_FLAGS_PROVIDER (ver-1). The URL scheme check runs only after the listeners bind (ver-2). TestFlagsProviderSettings tests Config.Validate alone, so it cannot see either. |
 | R-23 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A flag evaluation never fails a request"] | resolved | resolved in round 4 from fixed bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A flag evaluation never fails a request' is PARTIAL: Three scenarios hold, and tests assert them. For 'Ready without the service', the code reading supports the THEN: flags.New is the only flag step before listen, and the flag client reaches only server.WithFlags, not the startup gate. But no test starts serve with the OFREP service down and asserts GET /readyz 200. The subtest with that title asserts only that New returns (ver-2). |
 | R-24 | 3 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A design invariant is never a flag"] | resolved | resolved in round 4 from fixed bb41438f5d595ef220c5ab90e1d686bc97e2708c | 3 |  |  | the requirement 'A design invariant is never a flag' is PARTIAL: 'Configuration cannot turn off consent' holds and is tested. 'The rule is written down' holds at head: the page has the table of #1108 and names the three invariants. No test asserts that, because design D14 makes it a review step. Under the grading rule, a scenario with no asserting test is below MET. The operator can accept the review step or ask for a docs-content test. |
-| R-25 | 6 | 6 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/telemetry.go`. Test: `TestFlagTelemetry`."] | fixed | a5035146dd75063a1f50b193f8d92e2337b50810 | 6 |  | severity? should-fix 0.73 | I5 names internal/flags/telemetry.go as its enforcement, but telemetry.go only hides the evaluation context from the traces hook. The parts of I5 that keep a provider's flag metadata contextId, value, variant and error message out of the span event and the error counter live in internal/flags/guard.go (declaredProvider), which I5 does not name. Without guard.go, the contrib traces hook still sets feature_flag.context.id from an OFREP metadata contextId, and the metrics hook records the provider error text as error.message. |
-| R-26 | 6 | 6 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. Enforced: `internal/flags/flags.go`. Test: `TestEvaluateFailure`."] | fixed | a5035146dd75063a1f50b193f8d92e2337b50810 | 6 |  | severity? should-fix 0.69 | I1 names internal/flags/flags.go as its enforcement, but flags.go returns the provider value unchecked when the SDK reports no error. The check that an answer of the right type is a declared variant value lives in internal/flags/guard.go (variantName turns it into TYPE_MISMATCH). D1 still says the client compares the value after the SDK call, which the code does not do there. |
+| R-25 | 6 | 7 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I5: No telemetry attribute carries the owner, client or scope value, under either provider. Enforced: `internal/flags/telemetry.go`. Test: `TestFlagTelemetry`."] | resolved | resolved in round 7 from fixed a5035146dd75063a1f50b193f8d92e2337b50810 | 6 |  | severity? should-fix 0.73 | I5 names internal/flags/telemetry.go as its enforcement, but telemetry.go only hides the evaluation context from the traces hook. The parts of I5 that keep a provider's flag metadata contextId, value, variant and error message out of the span event and the error counter live in internal/flags/guard.go (declaredProvider), which I5 does not name. Without guard.go, the contrib traces hook still sets feature_flag.context.id from an OFREP metadata contextId, and the metrics hook records the provider error text as error.message. |
+| R-26 | 6 | 7 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I1: Every evaluation returns a declared variant value of its flag, whatever the configuration or the provider answer. Enforced: `internal/flags/flags.go`. Test: `TestEvaluateFailure`."] | resolved | resolved in round 7 from fixed a5035146dd75063a1f50b193f8d92e2337b50810 | 6 |  | severity? should-fix 0.69 | I1 names internal/flags/flags.go as its enforcement, but flags.go returns the provider value unchecked when the SDK reports no error. The check that an answer of the right type is a declared variant value lives in internal/flags/guard.go (variantName turns it into TYPE_MISMATCH). D1 still says the client compares the value after the SDK call, which the code does not do there. |
 
 ## Reviewed files
 
@@ -299,7 +294,7 @@ None.
 | internal/server/tools.go | 7e352c75374f8368e76619292ea6f4a85d25b1e2 |
 | openspec/changes/openfeature-flags/.openspec.yaml | cd23f1115d1f5453050854107939d5500aab047c |
 | openspec/changes/openfeature-flags/clarify.md | d0f1f6e8880dd2ee934b6a539099759f58ffadfb |
-| openspec/changes/openfeature-flags/design.md | 170f2fa68b157833a5dae12eb5c8b3a9b3e723a9 |
+| openspec/changes/openfeature-flags/design.md | f5a3baab2e5f93f1a3c43c2744e05fad4723a220 |
 | openspec/changes/openfeature-flags/proposal.md | 897d9d5fd136829cbe03fe7f5abcedbcd809e580 |
 | openspec/changes/openfeature-flags/specs/feature-flags/spec.md | c3b873e6f6af1fe739765a98147af28e9fd110d0 |
 | openspec/changes/openfeature-flags/tasks.md | sha256:927c8712dd8f237906c0acaa6eda5f279e3f08b92b4d7e2ac9a3c2cec420d785 |
