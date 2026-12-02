@@ -357,6 +357,17 @@ var operations = []Operation{
 		Class: Class{ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
 	},
 	{
+		// engram worker (#1078). ReadOnly: false, because the due job stamps
+		// the due_noticed keys. Destructive: false, because its job store
+		// (internal/worker/jobstore.go) has no create, supersede, archive,
+		// restore or delete method, and its allowlist holds only those two
+		// server-owned keys. Idempotent: false for the reason of serve
+		// above: a second worker on the same ENGRAM_WORKER_LISTEN_ADDR fails
+		// to bind.
+		MCPTool: "", CLICommand: "worker",
+		Class: Class{ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
+	},
+	{
 		// Same missing-row discovery as "serve" above: migrateSetOwnerCmd
 		// (migrate.go) is a live, non-Hidden rootCmd.AddCommand registration
 		// — cobra's Deprecated field only prints a warning, it does not hide

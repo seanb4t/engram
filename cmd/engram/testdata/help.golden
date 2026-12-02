@@ -44,6 +44,7 @@ Available Commands:
   tui                 Open the read-only terminal console for browsing memories
   update              Replace a memory's content, summary, tags or visibility in place: preview by default, write under --apply
   version             Print the engram version
+  worker              Run the background jobs that ENGRAM_WORKER_JOBS names
 
 Flags:
   -h, --help[=true|false]      help for engram
@@ -1038,4 +1039,17 @@ Flags:
       --expect string       after printing, exit 7 unless this binary's version is exactly this value (no v-prefix normalisation)
   -h, --help[=true|false]   help for version
       --output string       output format: "json" or "text" (default: text, always — unlike every other --output flag in this binary, this one never auto-detects from stdout) (default "text")
+```
+
+## engram worker
+
+```
+Run the background jobs that ENGRAM_WORKER_JOBS names
+
+Usage:
+  engram worker [flags]
+
+Flags:
+  -h, --help[=true|false]   help for worker
+      --once[=true|false]   run each enabled job one time, serve no route, and exit
 ```

@@ -1,0 +1,381 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Sean Brandt
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jonboulle/clockwork"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/seanb4t/engram/internal/store"
+	"github.com/seanb4t/engram/internal/worker"
+)
+
+const workerFlagsOn = `{"worker.due":{"default":"on"}}`
+
+// fakeWorkerStore is the store of engram worker in these tests. It counts
+// scans, hands out its candidates and records each stamp.
+type fakeWorkerStore struct {
+	cands     []store.DueCandidate
+	scanErr   error
+	healthErr error
+	// block, when set, holds each scan until it closes, or until the run's
+	// context ends unless ignoreCtx is set.
+	block     chan struct{}
+	ignoreCtx bool
+
+	scans   atomic.Int32
+	scanned chan struct{}
+	mu      sync.Mutex
+	stamps  map[string]map[string]any
+}
+
+func newFakeWorkerStore() *fakeWorkerStore {
+	return &fakeWorkerStore{scanned: make(chan struct{}, 100), stamps: map[string]map[string]any{}}
+}
+
+func (f *fakeWorkerStore) ScanDueUnnoticed(ctx context.Context, _ time.Time, _ time.Duration, fn func(store.DueCandidate) error) error {
+	f.scans.Add(1)
+	f.scanned <- struct{}{}
+	if f.block != nil {
+		if f.ignoreCtx {
+			<-f.block
+		} else {
+			select {
+			case <-f.block:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+	}
+	if f.scanErr != nil {
+		return f.scanErr
+	}
+	for _, c := range f.cands {
+		if err := fn(c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f *fakeWorkerStore) SetServerFields(_ context.Context, id string, _ store.Match, fields map[string]any) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stamps[id] = fields
+	return nil
+}
+
+func (f *fakeWorkerStore) HealthCheck(context.Context) error { return f.healthErr }
+
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// workerHarness swaps the seams of engram worker for one test.
+type workerHarness struct {
+	t          *testing.T
+	fake       *fakeWorkerStore
+	storeCalls atomic.Int32
+	logs       *lockedBuffer
+	stop       context.CancelFunc
+	addr       chan net.Addr
+	checked    chan struct{}
+	done       chan error
+}
+
+func newWorkerHarness(t *testing.T, env map[string]string) *workerHarness {
+	t.Helper()
+	resetClientFlags(t)
+	resetEveryCommandFlagState(t, rootCmd)
+	t.Setenv("ENGRAM_WORKER_JOBS", "due")
+	t.Setenv("ENGRAM_WORKER_LISTEN_ADDR", "127.0.0.1:0")
+	t.Setenv("ENGRAM_FLAGS", "")
+	for k, v := range env {
+		t.Setenv(k, v)
+	}
+	h := &workerHarness{
+		t: t, fake: newFakeWorkerStore(), logs: &lockedBuffer{},
+		addr: make(chan net.Addr, 1), checked: make(chan struct{}, 100),
+	}
+	prev := struct {
+		newStore func() (workerBackend, error)
+		clock    clockwork.Clock
+		wait     time.Duration
+		signals  func(context.Context) (context.Context, context.CancelFunc)
+		logger   *slog.Logger
+		listen   func(net.Addr)
+		checked  func()
+	}{workerNewStore, workerClock, workerStopWait, workerSignals, workerLogger, workerListening, workerHealthChecked}
+	t.Cleanup(func() {
+		workerNewStore, workerClock, workerStopWait, workerSignals = prev.newStore, prev.clock, prev.wait, prev.signals
+		workerLogger, workerListening, workerHealthChecked = prev.logger, prev.listen, prev.checked
+	})
+	workerNewStore = func() (workerBackend, error) {
+		h.storeCalls.Add(1)
+		return h.fake, nil
+	}
+	workerSignals = func(ctx context.Context) (context.Context, context.CancelFunc) {
+		ctx, cancel := context.WithCancel(ctx)
+		h.stop = cancel
+		return ctx, cancel
+	}
+	workerLogger = slog.New(slog.NewTextHandler(h.logs, nil))
+	workerListening = func(a net.Addr) { h.addr <- a }
+	workerHealthChecked = func() { h.checked <- struct{}{} }
+	return h
+}
+
+// start runs engram worker until the test stops it, and returns the base
+// URL of its health listener.
+func (h *workerHarness) start() string {
+	h.t.Helper()
+	h.done = make(chan error, 1)
+	go func() {
+		_, _, err := runClient(h.t, "worker")
+		h.done <- err
+	}()
+	h.t.Cleanup(func() {
+		if h.stop != nil {
+			h.stop()
+		}
+		<-h.done
+	})
+	select {
+	case a := <-h.addr:
+		return "http://" + a.String()
+	case err := <-h.done:
+		h.t.Fatalf("worker exited before it listened: %v", err)
+		return ""
+	}
+}
+
+// shutdown sends the stop signal and returns the exit error.
+func (h *workerHarness) shutdown() error {
+	h.t.Helper()
+	h.stop()
+	err := <-h.done
+	h.done <- err
+	return err
+}
+
+func httpStatus(t *testing.T, method, url string) int {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, url, err)
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}
+
+func wantUsage(t *testing.T, err error, names ...string) {
+	t.Helper()
+	if got := exitCodeFromError(err); got != exitUsage {
+		t.Fatalf("exit = %d, want %d; err=%v", got, exitUsage, err)
+	}
+	for _, n := range names {
+		if !strings.Contains(err.Error(), n) {
+			t.Fatalf("error %q does not name %q", err, n)
+		}
+	}
+}
+
+func TestWorkerCommand(t *testing.T) {
+	t.Run("The due job is enabled", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": workerFlagsOn, "ENGRAM_DUE_INTERVAL": "1m"})
+		fc := clockwork.NewFakeClock()
+		workerClock = fc
+		h.start()
+		<-h.fake.scanned
+		for i := 0; ; i++ {
+			select {
+			case <-h.fake.scanned:
+				return
+			default:
+			}
+			if i == 1000 {
+				t.Fatal("no second run after 1000 intervals")
+			}
+			if err := fc.BlockUntilContext(t.Context(), 1); err != nil {
+				t.Fatal(err)
+			}
+			fc.Advance(time.Minute)
+			runtime.Gosched()
+		}
+	})
+
+	t.Run("No job is enabled", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_WORKER_JOBS": ""})
+		_, _, err := runClient(t, "worker")
+		wantUsage(t, err, "ENGRAM_WORKER_JOBS")
+		if h.storeCalls.Load() != 0 {
+			t.Fatal("the worker opened the store")
+		}
+	})
+
+	t.Run("An unknown job name", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_WORKER_JOBS": "due,revalidate"})
+		_, _, err := runClient(t, "worker")
+		wantUsage(t, err, "ENGRAM_WORKER_JOBS", "revalidate")
+		if h.storeCalls.Load() != 0 {
+			t.Fatal("the worker opened the store")
+		}
+	})
+
+	t.Run("One pass for a cron schedule", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": workerFlagsOn})
+		h.fake.cands = []store.DueCandidate{{ID: "a", Kind: store.DueRevealed}, {ID: "b", Kind: store.DueExpired}}
+		if _, _, err := runClient(t, "worker", "--once"); err != nil {
+			t.Fatalf("worker --once: %v", err)
+		}
+		for _, c := range h.fake.cands {
+			if got := h.fake.stamps[c.ID][store.DueNoticedKindKey]; got != string(c.Kind) {
+				t.Fatalf("%s: due_noticed_kind = %v, want %s", c.ID, got, c.Kind)
+			}
+		}
+	})
+
+	t.Run("Store unreachable on a single pass", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": workerFlagsOn})
+		h.fake.scanErr = status.Error(codes.Unavailable, "connection refused")
+		_, _, err := runClient(t, "worker", "--once")
+		if got := exitCodeFromError(err); got != exitUnavailable {
+			t.Fatalf("exit = %d, want %d; err=%v", got, exitUnavailable, err)
+		}
+	})
+
+	t.Run("Ready after the store is up", func(t *testing.T) {
+		h := newWorkerHarness(t, nil)
+		base := h.start()
+		<-h.checked
+		if got := httpStatus(t, http.MethodGet, base+"/readyz"); got != http.StatusOK {
+			t.Fatalf("GET /readyz = %d, want 200", got)
+		}
+	})
+
+	t.Run("Not ready while the store is down", func(t *testing.T) {
+		h := newWorkerHarness(t, nil)
+		h.fake.healthErr = errors.New("connection refused")
+		base := h.start()
+		<-h.checked
+		if got := httpStatus(t, http.MethodGet, base+"/readyz"); got != http.StatusServiceUnavailable {
+			t.Fatalf("GET /readyz = %d, want 503", got)
+		}
+		if got := httpStatus(t, http.MethodGet, base+"/livez"); got != http.StatusOK {
+			t.Fatalf("GET /livez = %d, want 200", got)
+		}
+	})
+
+	t.Run("No other route", func(t *testing.T) {
+		h := newWorkerHarness(t, nil)
+		base := h.start()
+		if got := httpStatus(t, http.MethodPost, base+"/mcp"); got != http.StatusNotFound {
+			t.Fatalf("POST /mcp = %d, want 404", got)
+		}
+	})
+
+	t.Run("The flag is off by default", func(t *testing.T) {
+		h := newWorkerHarness(t, nil)
+		base := h.start()
+		if got := httpStatus(t, http.MethodGet, base+"/livez"); got != http.StatusOK {
+			t.Fatalf("GET /livez = %d, want 200", got)
+		}
+		if err := h.shutdown(); err != nil {
+			t.Fatalf("exit: %v", err)
+		}
+		if got := h.fake.scans.Load(); got != 0 {
+			t.Fatalf("scans with the flag off = %d, want 0", got)
+		}
+	})
+
+	t.Run("Signal during a run", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": workerFlagsOn})
+		h.fake.block = make(chan struct{})
+		workerStopWait = 10 * time.Second
+		h.start()
+		<-h.fake.scanned
+		if err := h.shutdown(); err != nil {
+			t.Fatalf("exit: %v", err)
+		}
+		if got := h.fake.scans.Load(); got != 1 {
+			t.Fatalf("scans = %d, want 1: no run starts after the signal", got)
+		}
+		if out := h.logs.String(); strings.Contains(out, "did not stop within the wait") {
+			t.Fatalf("log = %q: the run did not stop when its context ended", out)
+		}
+	})
+
+	t.Run("A run outlives the wait", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": workerFlagsOn})
+		h.fake.block, h.fake.ignoreCtx = make(chan struct{}), true
+		t.Cleanup(func() { close(h.fake.block) })
+		workerStopWait = 10 * time.Millisecond
+		h.start()
+		<-h.fake.scanned
+		if err := h.shutdown(); err != nil {
+			t.Fatalf("exit: %v", err)
+		}
+		if out := h.logs.String(); !strings.Contains(out, "job=due") || !strings.Contains(out, "timeout=10ms") {
+			t.Fatalf("log = %q, want the job name and the timeout", out)
+		}
+	})
+
+	t.Run("A bad flag configuration stops the worker", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_FLAGS": `{"worker.content":{"default":"on"}}`})
+		_, _, err := runClient(t, "worker")
+		wantUsage(t, err, "ENGRAM_FLAGS")
+		if h.storeCalls.Load() != 0 {
+			t.Fatal("the worker opened the store")
+		}
+	})
+
+	t.Run("Interval below the floor", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_DUE_INTERVAL": "9s"})
+		_, _, err := runClient(t, "worker")
+		wantUsage(t, err, "ENGRAM_DUE_INTERVAL")
+		if h.storeCalls.Load() != 0 {
+			t.Fatal("the worker opened the store")
+		}
+	})
+
+	t.Run("Bounds are accepted", func(t *testing.T) {
+		newWorkerHarness(t, map[string]string{"ENGRAM_DUE_INTERVAL": "10s", "ENGRAM_DUE_EXPIRY_LEAD": "720h"})
+		if _, _, err := runClient(t, "worker", "--once"); err != nil {
+			t.Fatalf("worker --once: %v", err)
+		}
+	})
+}
+
+var _ worker.JobStore = (*fakeWorkerStore)(nil)

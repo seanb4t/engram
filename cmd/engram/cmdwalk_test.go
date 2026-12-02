@@ -157,7 +157,7 @@ func commandKeySet(cmds []*cobra.Command) map[string]bool {
 //  1. operatorCommands()'s commandKey set equals the hand-known expected
 //     set over the live tree, in both directions — a command silently
 //     dropped from (or added to) the predicate is caught either way.
-//  2. The named exclusion set is EXACTLY {"serve", "version", "catalog"},
+//  2. The named exclusion set is EXACTLY {"serve", "version", "catalog", "worker"},
 //     and every name resolves to a live command in the tree — a future command
 //     added to the exclusion set without also existing in the tree (or a
 //     stale entry left behind after a rename) is caught.
@@ -175,7 +175,7 @@ func TestOperatorCommands(t *testing.T) {
 		}
 	}
 
-	wantExclusions := map[string]bool{"serve": true, "version": true, "catalog": true}
+	wantExclusions := map[string]bool{"serve": true, "version": true, "catalog": true, "worker": true}
 	if len(operatorCommandExclusions) != len(wantExclusions) {
 		t.Fatalf("operatorCommandExclusions has %d entries, want %d: %v", len(operatorCommandExclusions), len(wantExclusions), operatorCommandExclusions)
 	}

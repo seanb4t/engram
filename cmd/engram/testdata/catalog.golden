@@ -2417,6 +2417,24 @@
         "idempotent": true,
         "open_world": false
       }
+    },
+    {
+      "name": "worker",
+      "summary": "Run the background jobs that ENGRAM_WORKER_JOBS names",
+      "flags": [
+        {
+          "name": "once",
+          "type": "bool",
+          "default": "false",
+          "usage": "run each enabled job one time, serve no route, and exit"
+        }
+      ],
+      "blast_radius": {
+        "read_only": false,
+        "destructive": false,
+        "idempotent": false,
+        "open_world": false
+      }
     }
   ],
   "exit_codes": [

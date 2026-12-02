@@ -126,7 +126,8 @@ func (w *Worker) Start() { w.s.Start() }
 // process can still exit 0.
 func (w *Worker) Shutdown() error {
 	err := w.s.Shutdown()
-	if errors.Is(err, gocron.ErrStopSchedulerTimedOut) {
+	if errors.Is(err, gocron.ErrStopJobsTimedOut) || errors.Is(err, gocron.ErrStopExecutorTimedOut) ||
+		errors.Is(err, gocron.ErrStopSchedulerTimedOut) {
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		for name, n := range w.running {
