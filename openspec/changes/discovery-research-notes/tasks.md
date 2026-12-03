@@ -47,7 +47,7 @@
 
 ## 6. Connect and CLI lanes
 
-- [ ] 6.1 Add the request and output fields to `proto/engram/v1/engram.proto` with the field numbers of design.md D16. Widen the `kind` rule. Drop `min_items` on `StoreDiscoveryRequest.citations`. Regenerate. Verify with `task proto:lint && task proto:gen && task ui:build`. Covers: none
+- [x] 6.1 Add the request and output fields to `proto/engram/v1/engram.proto` with the field numbers of design.md D16. Widen the `kind` rule. Drop `min_items` on `StoreDiscoveryRequest.citations`. Regenerate. Verify with `task proto:lint && task proto:gen && task ui:build`. Covers: none
 - [x] 6.2 Map the new fields in `internal/server/protoconv.go` and `internal/server/connectapi.go`. Add `TestConnectDiscoveryResearch` with one subtest per Connect scenario of the lane requirement and of the notice requirement. Add the Connect rejections of tasks 4.3, 4.8, 4.11, 5.3 and 5.4 to it. Verify with `go test -v ./internal/server -run TestConnectDiscoveryResearch` and its `--- PASS` line. Covers: Every lane applies the same discovery rules
 - [x] 6.3 Add `--not-after`, `--query`, `--provider` and `--supersedes` to `engram store-discovery`, `--url` to `engram search-discovery` and `--add-query` to `engram update`. Print the notice before an external record. Add `TestCLIDiscoveryResearch` in `cmd/engram` with one subtest per flag, the negative store without a citation, the URL lookup and the notice. Verify with `go test -v ./cmd/engram -run TestCLIDiscoveryResearch` and its `--- PASS` line. Covers: Every lane applies the same discovery rules
 
@@ -60,6 +60,6 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Measure recall of a set of research notes with and without the queries part on the production embedder, as design.md Risks names. Record the numbers in a comment on #1093. Verify with `gh issue view 1093 -R seanb4t/engram --comments`. Covers: none
+- [x] 8.1 Measure recall of a set of research notes with and without the queries part on the production embedder, as design.md Risks names. Record the numbers in a comment on #1093. Verify with `gh issue view 1093 -R seanb4t/engram --comments`. Covers: none
 - [ ] 8.2 Run `/sb:openspec-review discovery-research-notes implementation` and fix each blocker. Verify with the verdict line of `review.md`, which is not `changes-requested`. Covers: none
-- [ ] 8.3 Run the full gates. Verify with `task && task chart:validate && task ui:build`. Covers: none
+- [x] 8.3 Run the full gates. Verify with `task && task chart:validate && task ui:build`. Covers: none
