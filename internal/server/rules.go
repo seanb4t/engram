@@ -141,7 +141,7 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		}
 	}
 
-	vec, err := d.em.Embed(ctx, store.EmbedText(a.Content, a.Tags))
+	vec, err := d.em.Embed(ctx, store.EmbedText(a.Content, a.Tags, nil))
 	if err != nil {
 		return "", "", err
 	}

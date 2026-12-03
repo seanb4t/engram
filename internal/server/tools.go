@@ -1681,7 +1681,7 @@ func (d *deps) storeMemory(ctx context.Context, c caller, a storeArgs) (string, 
 		m.ID = pointID
 		m.IdempotencyFingerprint = contentFingerprint(a)
 	}
-	vec, err := d.em.Embed(ctx, store.EmbedText(m.Content, m.Tags))
+	vec, err := d.em.Embed(ctx, store.EmbedText(m.Content, m.Tags, m.Queries))
 	if err != nil {
 		return "", "", err // embed first: on error we never touch the store
 	}
@@ -1782,7 +1782,7 @@ func (d *deps) scheduleMemory(ctx context.Context, c caller, a scheduleArgs) (st
 		m.ID = pointID
 		m.IdempotencyFingerprint = contentFingerprint(a.storeArgs)
 	}
-	vec, err := d.em.Embed(ctx, store.EmbedText(m.Content, m.Tags))
+	vec, err := d.em.Embed(ctx, store.EmbedText(m.Content, m.Tags, m.Queries))
 	if err != nil {
 		return "", "", err // embed first: on error we never touch the store
 	}
@@ -1827,7 +1827,7 @@ func (d *deps) storeDiscovery(ctx context.Context, c caller, a storeDiscoveryArg
 		}
 	}
 
-	vec, err := d.em.Embed(ctx, store.EmbedText(a.Content, a.Tags))
+	vec, err := d.em.Embed(ctx, store.EmbedText(a.Content, a.Tags, nil))
 	if err != nil {
 		return "", "", err
 	}
@@ -2452,7 +2452,7 @@ func (d *deps) updateMemory(ctx context.Context, c caller, a updateArgs) (mutati
 	if a.Tags != nil {
 		tags = *a.Tags
 	}
-	vec, err := d.em.Embed(ctx, store.EmbedText(contentToStore, tags))
+	vec, err := d.em.Embed(ctx, store.EmbedText(contentToStore, tags, cur.Queries))
 	if err != nil {
 		return mutationResult{}, err
 	}
@@ -2859,7 +2859,7 @@ func (d *deps) supersedeMemory(ctx context.Context, c caller, a supersedeArgs) (
 		m.ID = pointID
 		m.IdempotencyFingerprint = mergeFingerprint(a.storeArgs, targetIDs)
 	}
-	vec, err := d.em.Embed(ctx, store.EmbedText(m.Content, m.Tags))
+	vec, err := d.em.Embed(ctx, store.EmbedText(m.Content, m.Tags, m.Queries))
 	if err != nil {
 		return "", "", err // embed first: on error we never touch the store
 	}

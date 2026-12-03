@@ -212,10 +212,9 @@ func compatRowHexTag(rowName string) string {
 // The five recall paths do NOT share recall semantics:
 //   - Search/SearchReranked/List apply activeWindowConditions (store.go);
 //     the pending "windowed" record fails that gate.
-//   - SearchDiscovery applies NO temporal gate at all (store.go:1181-1200),
-//     so the pending record is visible there while hidden from
-//     Search/List — not a contradiction, the direct consequence of that
-//     path's filter shape.
+//   - SearchDiscovery applies the full recall gate as of
+//     discovery-research-notes (design D6), so the pending record is hidden
+//     there, as it is from Search/List.
 //   - ListScheduled applies the INVERSE window clause (pending or
 //     expired): the active record, having no window, never matches it.
 var schemaVersionCompatMatrix = []struct {
@@ -226,13 +225,13 @@ var schemaVersionCompatMatrix = []struct {
 }{
 	{compatActive, "Search", true, "active record has no temporal window (or a currently-valid one): activeWindowConditions passes"},
 	{compatActive, "SearchReranked", true, "wraps Search; same active-window gate, same result"},
-	{compatActive, "SearchDiscovery", true, "category=discovery; SearchDiscovery applies no temporal gate at all"},
+	{compatActive, "SearchDiscovery", true, "category=discovery; the active record passes the recall gate"},
 	{compatActive, "List", true, "active record has no temporal window (or a currently-valid one): activeWindowConditions passes"},
 	{compatActive, "ListScheduled", false, "ListScheduled selects only pending/expired records; the active record is neither"},
 
 	{compatWindowed, "Search", false, "pending (not_before in the future): excluded by activeWindowConditions"},
 	{compatWindowed, "SearchReranked", false, "wraps Search; same active-window gate excludes the pending record"},
-	{compatWindowed, "SearchDiscovery", true, "SearchDiscovery applies no temporal gate at all (store.go:1181-1200)"},
+	{compatWindowed, "SearchDiscovery", false, "pending (not_before in the future): excluded by recallGateConditions"},
 	{compatWindowed, "List", false, "pending (not_before in the future): excluded by activeWindowConditions"},
 	{compatWindowed, "ListScheduled", true, "pending (now < not_before): selected by scheduledStateCondition"},
 }
