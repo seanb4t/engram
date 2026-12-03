@@ -1,12 +1,12 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: plan
-reviewed_at: 2026-12-03T15:26:29+00:00
-head: 5151826d86127706f2f12356d42bfbe97a0642d9
-round: 2
+reviewed_at: 2026-12-03T15:26:42+00:00
+head: 61521d677a7998c82738f758bad6e9f0631617ba
+round: 3
 next_id: 22
 lenses:
-  spec-lint: blocked
+  spec-lint: ok
   plan-approach: ok
   plan-fit: ok
   plan-edges: ok
@@ -40,9 +40,6 @@ None.
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-19 | spec-lint | blocker | in-change | spec_check.py: covers tasks.md 6.2 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", which is no requirement of the change | review > spec-check — "covers tasks.md 6.2 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", " | fix the artifact so that the rule covers passes |  |  | unmet-requirement |
-| R-20 | spec-lint | blocker | in-change | spec_check.py: covers tasks.md 6.3 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", which is no requirement of the change | review > spec-check — "covers tasks.md 6.3 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", " | fix the artifact so that the rule covers passes |  |  | unmet-requirement |
-| R-21 | spec-lint | blocker | in-change | spec_check.py: untasked tasks.md "Every lane applies the same discovery rules" no task covers the requirement | review > spec-check — "untasked tasks.md "Every lane applies the same discovery rules" no task covers the requirement" | fix the artifact so that the rule untasked passes |  |  | unmet-requirement |
 
 ## Repeats
 
@@ -58,6 +55,7 @@ None.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | plan | pass | eef426f14360e95801b63cae4bf6910576cd6862 | 4f3838f882c5ba76c7364a56be7ba4d6d886ef18012fc14b113c978b05f1abb1 | 310eef2e4f1f | changes-requested | 18 | 0 | 0 | 0 |  |
 | 2 | plan | check | 5151826d86127706f2f12356d42bfbe97a0642d9 | 9b838da2b3173999f8b6cc51ad52e3435601483818fde930380f8f90a622a493 | 0ef440f70136 | changes-requested | 3 | 0 | 0 | 0 |  |
+| 3 | plan | check | 61521d677a7998c82738f758bad6e9f0631617ba | 8becd66552d015ec7e1ce2dc98ed3abef1cea7ef1a56267ddecb66cee5d7f9cf | 0ef440f70136 | approve | 0 | 0 | 0 | 3 |  |
 
 ## Judge
 
@@ -102,6 +100,6 @@ None.
 | R-16 | 1 | 1 | suggestion | in-change |  | ["artifact",["design.md","D6: The recall gate covers discoveries"],"If the sibling change `mcp-events-memory-revealed` lands first with its extracted"] | fixed | 5151826d86127706f2f12356d42bfbe97a0642d9 | 1 |  | severity? should-fix 0.69 | D6 makes recallGateConditions conditional on a sibling change, but the helper already exists at head, and SearchDiscoveryReranked already reads through SearchDiscovery, so the gate belongs in SearchDiscovery alone. |
 | R-17 | 1 | 1 | suggestion | in-change |  | ["artifact",["design.md","Risks / Trade-offs"],"its promotion, and the skill tells the agent to treat a note as data."] | fixed | 5151826d86127706f2f12356d42bfbe97a0642d9 | 1 |  | severity? should-fix 0.64 | The prompt-injection risk relies on the skill telling the agent to treat a note as data, but task 8.1 does not add that step to the discovering skill. |
 | R-18 | 1 | 1 | suggestion | in-change |  | ["artifact",["design.md","Risks / Trade-offs"],"The skill tells the agent to store the canonical URL. Normalization can come later."] | fixed | 5151826d86127706f2f12356d42bfbe97a0642d9 | 1 |  | severity? should-fix 0.87 | The exact-URL risk relies on the skill telling the agent to store the canonical URL, but no task adds that guidance. |
-| R-19 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","spec-check"],"covers tasks.md 6.2 Covers: names \\"Every lane applies the same discovery rules, A read marks external content as data\\", which is no requirement of the change"] | fixed | 270a5cfe6c66718f716289cba4f9e993d9be47a3 | 2 |  |  | spec_check.py: covers tasks.md 6.2 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", which is no requirement of the change |
-| R-20 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","spec-check"],"covers tasks.md 6.3 Covers: names \\"Every lane applies the same discovery rules, A read marks external content as data\\", which is no requirement of the change"] | fixed | 270a5cfe6c66718f716289cba4f9e993d9be47a3 | 2 |  |  | spec_check.py: covers tasks.md 6.3 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", which is no requirement of the change |
-| R-21 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","spec-check"],"untasked tasks.md \\"Every lane applies the same discovery rules\\" no task covers the requirement"] | fixed | 270a5cfe6c66718f716289cba4f9e993d9be47a3 | 2 |  |  | spec_check.py: untasked tasks.md "Every lane applies the same discovery rules" no task covers the requirement |
+| R-19 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","spec-check"],"covers tasks.md 6.2 Covers: names \\"Every lane applies the same discovery rules, A read marks external content as data\\", which is no requirement of the change"] | resolved | resolved in round 3 from fixed 270a5cfe6c66718f716289cba4f9e993d9be47a3 | 2 |  |  | spec_check.py: covers tasks.md 6.2 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", which is no requirement of the change |
+| R-20 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","spec-check"],"covers tasks.md 6.3 Covers: names \\"Every lane applies the same discovery rules, A read marks external content as data\\", which is no requirement of the change"] | resolved | resolved in round 3 from fixed 270a5cfe6c66718f716289cba4f9e993d9be47a3 | 2 |  |  | spec_check.py: covers tasks.md 6.3 Covers: names "Every lane applies the same discovery rules, A read marks external content as data", which is no requirement of the change |
+| R-21 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","spec-check"],"untasked tasks.md \\"Every lane applies the same discovery rules\\" no task covers the requirement"] | resolved | resolved in round 3 from fixed 270a5cfe6c66718f716289cba4f9e993d9be47a3 | 2 |  |  | spec_check.py: untasked tasks.md "Every lane applies the same discovery rules" no task covers the requirement |
