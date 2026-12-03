@@ -240,7 +240,7 @@ func TestStoreOrigin(t *testing.T) {
 }
 
 // mcpStructured calls one MCP tool and returns its structured result.
-func mcpStructured(t *testing.T, ctx context.Context, cs *mcp.ClientSession, tool string, args map[string]any) map[string]any {
+func mcpStructured(ctx context.Context, t *testing.T, cs *mcp.ClientSession, tool string, args map[string]any) map[string]any {
 	t.Helper()
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
@@ -298,7 +298,7 @@ func TestExternalNotice(t *testing.T) {
 
 	t.Run("search_discovery marks a source note", func(t *testing.T) {
 		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
-		got := mcpStructured(t, ctx, cs, "search_discovery", map[string]any{"query": "a note about a public doc", "scope": disc})
+		got := mcpStructured(ctx, t, cs, "search_discovery", map[string]any{"query": "a note about a public doc", "scope": disc})
 		wantWireOrigin(t, "search_discovery", findRecord(t, got["discoveries"], id), true)
 	})
 
@@ -306,16 +306,16 @@ func TestExternalNotice(t *testing.T) {
 		id, _ := mustStoreDiscovery(t, d, o.c, storeDiscoveryArgs{
 			Content: "a map", Kind: "map", Scope: disc, Citations: []citationArg{originFileCite},
 		})
-		wantWireOrigin(t, "get_memory", mcpStructured(t, ctx, cs, "get_memory", map[string]any{"id": id}), false)
+		wantWireOrigin(t, "get_memory", mcpStructured(ctx, t, cs, "get_memory", map[string]any{"id": id}), false)
 	})
 
 	// Design D18: the compact recallView of search_memory and list_memory
 	// carries both fields too.
 	t.Run("search_memory and list_memory mark a url-cited record", func(t *testing.T) {
 		id, _ := mustStoreDecision(t, d, o.c, repo, originURLCite)
-		search := mcpStructured(t, ctx, cs, "search_memory", map[string]any{"query": "a decision", "scope": repo})
+		search := mcpStructured(ctx, t, cs, "search_memory", map[string]any{"query": "a decision", "scope": repo})
 		wantWireOrigin(t, "search_memory", findRecord(t, search["memories"], id), true)
-		list := mcpStructured(t, ctx, cs, "list_memory", map[string]any{"scope": repo})
+		list := mcpStructured(ctx, t, cs, "list_memory", map[string]any{"scope": repo})
 		wantWireOrigin(t, "list_memory", findRecord(t, list["memories"], id), true)
 	})
 }
@@ -342,7 +342,7 @@ func TestStoreDiscoverySupersedes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("searchDiscovery: %v", err)
 		}
-		var ids []string
+		ids := make([]string, 0, len(hits))
 		for _, h := range hits {
 			ids = append(ids, h.ID)
 		}

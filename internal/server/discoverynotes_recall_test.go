@@ -107,7 +107,7 @@ func (e *notesEnv) put(c caller, a storeDiscoveryArgs) (id, shortID string) {
 	return id, sid
 }
 
-func (e *notesEnv) source(c caller, s, u string, queries ...string) storeDiscoveryArgs {
+func (e *notesEnv) source(_ caller, s, u string, queries ...string) storeDiscoveryArgs {
 	return storeDiscoveryArgs{
 		Content: "a note about a source", Kind: "source", Scope: s,
 		Citations: []citationArg{{Kind: "url", Ref: u}}, Queries: queries,
@@ -444,7 +444,7 @@ func TestDiscoveryRecallGate(t *testing.T) {
 
 // mcpCall calls one tool on an MCP session and reduces the answer to its
 // outcome.
-func mcpCall(t *testing.T, ctx context.Context, cs *mcp.ClientSession, tool string, args map[string]any) outcome {
+func mcpCall(ctx context.Context, t *testing.T, cs *mcp.ClientSession, tool string, args map[string]any) outcome {
 	t.Helper()
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
@@ -489,7 +489,7 @@ func TestUpdateMemoryAddQueries(t *testing.T) {
 	addQueries := func(t *testing.T, e *notesEnv, id string, add ...string) outcome {
 		t.Helper()
 		ctx, cs := session(e)
-		return mcpCall(t, ctx, cs, "update_memory", map[string]any{"id": id, "add_queries": anySlice(add...)})
+		return mcpCall(ctx, t, cs, "update_memory", map[string]any{"id": id, "add_queries": anySlice(add...)})
 	}
 	wantQueries := func(t *testing.T, e *notesEnv, id string, want []string) {
 		t.Helper()

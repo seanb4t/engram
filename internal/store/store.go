@@ -1692,14 +1692,16 @@ func (s *Store) SearchDiscoveryByURL(ctx context.Context, url string, subj Subje
 	if err := rejectOverMaximum("k", k); err != nil {
 		return nil, err
 	}
-	must := []*qdrant.Condition{
+	gate := recallGateConditions(s.now())
+	must := make([]*qdrant.Condition, 0, 3+len(gate))
+	must = append(must,
 		qdrant.NewMatch("category", "discovery"),
 		qdrant.NewNestedFilter("citations", &qdrant.Filter{
 			Must: []*qdrant.Condition{qdrant.NewMatch("kind", "url"), qdrant.NewMatch("ref", url)},
 		}),
 		s.ownerOrSharedCondition(ctx, subj),
-	}
-	must = append(must, recallGateConditions(s.now())...)
+	)
+	must = append(must, gate...)
 	f := &qdrant.Filter{Must: must}
 	pts, err := s.client.Scroll(ctx, &qdrant.ScrollPoints{
 		CollectionName: s.collection,
