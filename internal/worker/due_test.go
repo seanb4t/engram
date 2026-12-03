@@ -367,3 +367,32 @@ func runOutcomes(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64 
 	}
 	return out
 }
+
+// TestDiscoveryNeverDue proves that the due job never stamps a discovery,
+// whatever its window (discovery-research-notes D19).
+func TestDiscoveryNeverDue(t *testing.T) {
+	t.Run("An expired negative note is not due", func(t *testing.T) {
+		e := newDueEnv(t)
+		v := e.now().Add(-time.Minute)
+		note := store.Memory{
+			ID: uuid.NewString(), Content: "searched, not found", Scope: "discovery:repo:a",
+			Category: "discovery", Kind: "negative", Source: "agent-inferred",
+			Owner: "alice", Actor: "alice", CreatedAt: e.now().Add(-time.Hour), NotAfter: &v,
+		}
+		if err := e.st.Upsert(context.Background(), note, []float32{0.1, 0.2, 0.3}); err != nil {
+			t.Fatalf("Upsert: %v", err)
+		}
+		memo := e.put("alice", nil, dur(-time.Minute))
+		counting := &countingStore{DueStore: e.st}
+		e.run(counting)
+		if got := counting.stamps.Load(); got != 1 {
+			t.Fatalf("the due job stamped %d records, want 1 (the memory only)", got)
+		}
+		if got := e.get(note.ID).DueNoticedKind; got != "" {
+			t.Fatalf("discovery due_noticed_kind = %q, want none", got)
+		}
+		if got := e.get(memo).DueNoticedKind; got != string(store.DueExpired) {
+			t.Fatalf("memory due_noticed_kind = %q, want expired", got)
+		}
+	})
+}
