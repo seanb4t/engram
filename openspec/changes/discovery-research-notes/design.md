@@ -269,9 +269,13 @@ same handler. The owner chose this on 2026-12-03 (clarify Q7). A declared rule c
 The surface gate needs the rule sentence on each commented proto field named `id`. One of those
 fields is `Rule.id` in the imported `buf/validate` proto.
 
-- Not proven: whether the MCP `store_memory` and `supersede_memory` handlers accept
-  `category=rule`. `validateStoreArgs` checks only that `category` is not empty, and the Connect
-  lane has an allowlist. Task 5.4 finds out and closes any such path for an external record.
+- Finding of task 5.5: the MCP `store_memory`, `schedule_memory` and `supersede_memory`
+  handlers accept `category=rule`. On Connect, `StoreMemoryRequest` and `ScheduleMemoryRequest`
+  have a category allowlist without `rule`. `SupersedeMemoryRequest` has no allowlist, and it
+  uses the same core as MCP. So `validateStoreArgs` rejects `category=rule` with a `url` citation
+  on the store, schedule and supersede paths. If any target has external origin,
+  `supersedeMemory` rejects `category=rule`. Both rejections use `errExternalOriginRule`, and Connect returns
+  `failed_precondition`. `TestExternalOriginRulePaths` covers each path.
 
 ### D13: Payload keys, with no migration step
 
