@@ -147,10 +147,10 @@ func newDueFixture(t *testing.T) (*Store, func(*testing.T) *dueFixture) {
 type dueRec struct {
 	scope    string
 	category string
-	anon   bool
-	shared bool
-	tags   []string
-	nb, na *time.Duration
+	anon     bool
+	shared   bool
+	tags     []string
+	nb, na   *time.Duration
 }
 
 func at(d time.Duration) *time.Duration { return &d }
