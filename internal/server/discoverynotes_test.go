@@ -101,13 +101,13 @@ func urlCites() []citationArg {
 }
 
 // wantEnvelope fails unless err carries the field=/hint= envelope.
-func wantEnvelope(t *testing.T, err error, field, hint string) {
+func wantEnvelope[H ~string](t *testing.T, err error, field string, hint H) {
 	t.Helper()
 	if err == nil {
 		t.Fatalf("err = nil, want field=%s hint=%s", field, hint)
 	}
 	o := outcomeOf(err.Error())
-	if o.field != field || o.hint != hint {
+	if o.field != field || o.hint != string(hint) {
 		t.Fatalf("err = %v, want field=%s hint=%s", err, field, hint)
 	}
 }

@@ -169,6 +169,26 @@ func TestConnectDiscoveryResearch(t *testing.T) {
 		}
 	})
 
+	t.Run("A URL lookup takes the same default k on each lane", func(t *testing.T) {
+		const u = "https://example.com/default-k"
+		for range 10 {
+			seedDisc(t, owner, storeDiscoveryArgs{
+				Content: "a note", Kind: "source", Scope: scope, Citations: []citationArg{{Kind: "url", Ref: u}},
+			})
+		}
+		core, err := l.conn.searchDiscovery(ctx, owner, searchDiscoveryArgs{URL: u})
+		if err != nil {
+			t.Fatalf("core searchDiscovery: %v", err)
+		}
+		resp, err := l.wire.SearchDiscoveries(ctx, wireRequest(&engramv1.SearchDiscoveriesRequest{Url: u}))
+		if err != nil {
+			t.Fatalf("SearchDiscoveries: %v", err)
+		}
+		if got, want := len(resp.Msg.GetDiscoveries()), len(core); got != want || want != 8 {
+			t.Errorf("Connect returned %d, the core returned %d, want 8 on both", got, want)
+		}
+	})
+
 	t.Run("Both query and url are rejected", func(t *testing.T) {
 		_, err := l.wire.SearchDiscoveries(ctx, wireRequest(&engramv1.SearchDiscoveriesRequest{Query: "caps", Url: "https://example.com/caps"}))
 		wantConnectRejection(t, err, connect.CodeInvalidArgument, "url", HintMutuallyExclusive)

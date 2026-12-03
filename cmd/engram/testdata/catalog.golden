@@ -1455,7 +1455,7 @@
           "name": "k",
           "type": "uint64",
           "default": "0",
-          "usage": "max results; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected"
+          "usage": "max results; 0 resolves to the default, 20 for --query and 8 for --url; a value above the maximum, 1000, is rejected"
         },
         {
           "name": "output",

@@ -347,6 +347,11 @@ func resetClientFlags(t *testing.T) {
 		storeDiscoveryCitations = nil
 		storeDiscoveryTags = nil
 		storeRuleTags = nil
+		// discovery-research-notes: the research-note list flags.
+		storeDiscoveryQueries = nil
+		storeDiscoveryProviders = nil
+		storeDiscoverySupersedes = nil
+		updateQueries = nil
 	})
 }
 
@@ -381,7 +386,7 @@ func resetCommandFlagState(t *testing.T, cmd *cobra.Command) {
 	t.Helper()
 	resetOne := func(f *pflag.Flag) {
 		f.Changed = false
-		if f.Value.Type() == "stringSlice" {
+		if t := f.Value.Type(); t == "stringSlice" || t == "stringArray" {
 			return
 		}
 		_ = f.Value.Set(f.DefValue)

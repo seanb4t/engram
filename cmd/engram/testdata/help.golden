@@ -617,7 +617,7 @@ Usage:
 Flags:
   -h, --help[=true|false]       help for search-discovery
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --k uint                  max results; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected
+      --k uint                  max results; 0 resolves to the default, 20 for --query and 8 for --url; a value above the maximum, 1000, is rejected
       --output string           output format: "json" or "text" (default: detect from stdout)
       --query string            search query; required unless --url
       --scope string            discovery scope (discovery:repo:<repo>); omit to span every discovery scope you can read

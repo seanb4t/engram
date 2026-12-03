@@ -67,6 +67,6 @@ func init() {
 	queryOrURL, _ := surfaces.RuleByID(surfaces.RuleSearchDiscoveryQueryOrURL)
 	searchDiscoveryCmd.Flags().StringVar(&searchDiscoveryURL, "url", "", "look up discoveries cited to this exact URL in every discovery scope you can read; "+queryOrURL.Sentence)
 	searchDiscoveryCmd.Flags().StringVar(&searchDiscoveryScope, "scope", "", "discovery scope (discovery:repo:<repo>); omit to span every discovery scope you can read")
-	searchDiscoveryCmd.Flags().Uint64Var(&searchDiscoveryK, "k", 0, "max results; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected")
+	searchDiscoveryCmd.Flags().Uint64Var(&searchDiscoveryK, "k", 0, "max results; 0 resolves to the default, 20 for --query and 8 for --url; a value above the maximum, 1000, is rejected")
 	rootCmd.AddCommand(searchDiscoveryCmd)
 }

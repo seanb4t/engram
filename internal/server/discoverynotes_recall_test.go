@@ -193,17 +193,6 @@ func (e *notesEnv) rawPoint(id string) *qdrant.RetrievedPoint {
 }
 
 // wantEnvelope fails unless err is the rejection field=<field> hint=<hint>.
-func wantEnvelope(t *testing.T, err error, field string, hint HintCode) {
-	t.Helper()
-	if err == nil {
-		t.Fatalf("got no error, want field=%s hint=%s", field, hint)
-	}
-	o := outcomeOf(err.Error())
-	if o.field != field || o.hint != string(hint) {
-		t.Fatalf("error %q: got field=%q hint=%q, want field=%s hint=%s", err, o.field, o.hint, field, hint)
-	}
-}
-
 func wantIDs(t *testing.T, got []string, want ...string) {
 	t.Helper()
 	slices.Sort(got)
