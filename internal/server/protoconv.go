@@ -71,6 +71,9 @@ func updateMemoryRequestToArgs(req *engramv1.UpdateMemoryRequest) updateArgs {
 		s := req.GetSummary()
 		a.Summary = &s
 	}
+	if slices.Contains(paths, "add_queries") {
+		a.AddQueries = req.GetAddQueries()
+	}
 	return a
 }
 
@@ -111,13 +114,17 @@ func storeMemoryRequestToArgs(req *engramv1.StoreMemoryRequest) storeArgs {
 
 func storeDiscoveryRequestToArgs(req *engramv1.StoreDiscoveryRequest) storeDiscoveryArgs {
 	return storeDiscoveryArgs{
-		Content:   req.GetContent(),
-		Kind:      req.GetKind(),
-		Citations: citationsToArgs(req.GetCitations()),
-		Scope:     req.GetScope(),
-		Tags:      req.GetTags(),
-		Summary:   req.GetSummary(),
-		ID:        req.GetId(),
+		Content:    req.GetContent(),
+		Kind:       req.GetKind(),
+		Citations:  citationsToArgs(req.GetCitations()),
+		Scope:      req.GetScope(),
+		Tags:       req.GetTags(),
+		Summary:    req.GetSummary(),
+		ID:         req.GetId(),
+		Queries:    req.GetQueries(),
+		Providers:  req.GetProviders(),
+		NotAfter:   windowBoundCeil(req.GetNotAfter()),
+		Supersedes: req.GetSupersedes(),
 	}
 }
 

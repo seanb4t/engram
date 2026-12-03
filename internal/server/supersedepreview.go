@@ -74,7 +74,7 @@ func (d *deps) validateSupersede(ctx context.Context, c caller, a supersedeArgs)
 	if err != nil {
 		return supersedeOutcome{}, err
 	}
-	if err := d.validateSupersedeTargetState(ctx, c, targets); err != nil {
+	if err := d.validateSupersedeTargetState(ctx, c, targets, false); err != nil {
 		return supersedeOutcome{}, err
 	}
 	ids := make([]string, len(targets))

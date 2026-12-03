@@ -135,6 +135,12 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 			return "", "", err
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
+			// A record with external origin never becomes a rule
+			// (discovery-research-notes D12). The owner gate above already
+			// passed, so naming the reason leaks nothing.
+			if existing.Origin == store.OriginExternal {
+				return "", "", errExternalOriginRule
+			}
 			carriedShortID = existing.ShortID
 		} else if !errors.Is(gerr, store.ErrNotFound) {
 			return "", "", gerr

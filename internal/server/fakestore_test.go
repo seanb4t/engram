@@ -727,6 +727,29 @@ func (s *spyStore) SearchDiscovery(_ context.Context, scope, kind string, subj s
 	return matched, nil
 }
 
+// SearchDiscoveryByURL mirrors the URL lookup: every readable discovery
+// with a url citation whose ref equals url, newest first.
+func (s *spyStore) SearchDiscoveryByURL(_ context.Context, url string, subj store.Subject, k uint64) ([]store.Memory, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	owner := ownerOfSubject(subj)
+	s.record("SearchDiscoveryByURL", owner, "")
+	var matched []store.Memory
+	for _, m := range s.records {
+		if m.Category != "discovery" || !readableBy(m, owner) {
+			continue
+		}
+		if slices.ContainsFunc(m.Citations, func(c store.Citation) bool { return c.Kind == "url" && c.Ref == url }) {
+			matched = append(matched, m)
+		}
+	}
+	sort.Slice(matched, func(i, j int) bool { return matched[i].CreatedAt.After(matched[j].CreatedAt) })
+	if uint64(len(matched)) > k {
+		matched = matched[:k]
+	}
+	return matched, nil
+}
+
 // SearchDiscoveryReranked mirrors SearchDiscovery's filtering exactly — this
 // fake has no separate over-fetch/rank-hook concept, so it applies the hook
 // (when non-nil) as a no-op scoring pass and truncates to k, enough for

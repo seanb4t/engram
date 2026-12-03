@@ -119,7 +119,7 @@ A record in `user` is owner-only: no other caller can read it, even when it is
 Persist a memory with a temporal validity window.
 <!-- engram:rule:start schedule-window-at-least-one-bound -->schedule_memory requires not_before and/or not_after (use store_memory for unscheduled records)<!-- engram:rule:end schedule-window-at-least-one-bound -->.
 <!-- engram:rule:start window-not-before-before-not-after -->not_before must be strictly before not_after<!-- engram:rule:end window-not-before-before-not-after -->.
-<!-- engram:rule:start discovery-not-schedulable -->discovery is not schedulable; use store_discovery<!-- engram:rule:end discovery-not-schedulable -->.
+<!-- engram:rule:start discovery-not-schedulable -->discovery is not schedulable, use store_discovery with not_after<!-- engram:rule:end discovery-not-schedulable -->.
 A future `not_before` hides the record from recall until then;
 `not_after` drops it from recall at that time. Active windowed records surface
 normally via `search_memory`/`list_memory`.

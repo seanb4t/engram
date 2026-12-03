@@ -11,12 +11,12 @@ import (
 // The ranges of the research-note limits (design D15 of
 // discovery-research-notes).
 const (
-	DiscoveryNegativeMaxTTLFloor     = time.Hour
-	DiscoveryNegativeMaxTTLCeiling   = 168 * time.Hour
-	DiscoveryNoteMaxContentBytesMin  = 1024
-	DiscoveryNoteMaxContentBytesMax  = 65536
-	defaultDiscoveryNegativeMaxTTL   = 72 * time.Hour
-	defaultDiscoveryNoteContentBytes = 8192
+	DiscoveryNegativeMaxTTLFloor        = time.Hour
+	DiscoveryNegativeMaxTTLCeiling      = 168 * time.Hour
+	DiscoveryNoteMaxContentBytesMin     = 1024
+	DiscoveryNoteMaxContentBytesMax     = 65536
+	DefaultDiscoveryNegativeMaxTTL      = 72 * time.Hour
+	DefaultDiscoveryNoteMaxContentBytes = 8192
 )
 
 // DiscoveryConfig holds the limits of the research notes: the ceiling on the
@@ -30,7 +30,7 @@ type DiscoveryConfig struct {
 // in range. An empty value is the default.
 func (c *Config) DiscoveryNegativeMaxTTL() (time.Duration, error) {
 	if c.Discovery.NegativeMaxTTL == "" {
-		return defaultDiscoveryNegativeMaxTTL, nil
+		return DefaultDiscoveryNegativeMaxTTL, nil
 	}
 	d, err := ParseDurationRange(c.Discovery.NegativeMaxTTL, DiscoveryNegativeMaxTTLFloor, DiscoveryNegativeMaxTTLCeiling)
 	if err != nil {
@@ -43,7 +43,7 @@ func (c *Config) DiscoveryNegativeMaxTTL() (time.Duration, error) {
 // parsed and in range. An empty value is the default.
 func (c *Config) DiscoveryNoteMaxContentBytes() (int, error) {
 	if c.Discovery.NoteMaxContentBytes == "" {
-		return defaultDiscoveryNoteContentBytes, nil
+		return DefaultDiscoveryNoteMaxContentBytes, nil
 	}
 	n, err := ParseIntRange(c.Discovery.NoteMaxContentBytes, DiscoveryNoteMaxContentBytesMin, DiscoveryNoteMaxContentBytesMax)
 	if err != nil {

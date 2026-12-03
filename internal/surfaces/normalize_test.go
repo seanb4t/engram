@@ -5,6 +5,7 @@ package surfaces
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -97,11 +98,20 @@ var (
 	// cobraDestructiveFields/cobraVerifyFields/cobraPurgeFields get.
 	// protoUpdateMemoryFields mirrors UpdateMemoryRequest's declared fields
 	// (engram.proto): user-tier-not-shareable composes onto its shared field.
-	protoUpdateMemoryFields = []string{"id", "content", "shared", "tags", "summary", "update_mask"}
+	protoUpdateMemoryFields = []string{"id", "content", "shared", "tags", "summary", "update_mask", "add_queries"}
 	cobraSummarizeFields    = []string{"scope", "all-scopes", "dry-run", "older-than", "limit", "timeout", "output"}
 	// protoMarkDueFields mirrors MarkDueRequest's declared fields
 	// (engram.proto): the two mark_due rules resolve on it.
 	protoMarkDueFields = []string{"ids", "action", "until"}
+	// protoStoreDiscoveryFields mirrors StoreDiscoveryRequest's declared fields
+	// (proto/engram/v1/engram.proto).
+	protoStoreDiscoveryFields = []string{"content", "kind", "citations", "scope", "tags", "summary", "id", "queries", "providers", "not_after", "supersedes"}
+	// protoSearchDiscoveriesFields mirrors SearchDiscoveriesRequest's declared
+	// fields.
+	protoSearchDiscoveriesFields = []string{"query", "scope", "k", "url"}
+	// protoSupersedeMemoryFields mirrors the SupersedeMemoryRequest fields the
+	// discovery-target rule names.
+	protoSupersedeMemoryFields = []string{"supersedes", "validate_only"}
 )
 
 // exposedForTest builds a minimal but representative exposed map covering
@@ -117,7 +127,7 @@ func exposedForTest() map[Surface][]string {
 		// scan the WHOLE proto file (every message), not one message at a
 		// time, so a rule whose fields live only on ScheduleMemoryRequest
 		// still resolves here exactly as it does against the live tree.
-		SurfaceProtoComment: append(append(append(append([]string{}, protoListMemoriesFields...), protoScheduleMemoryFields...), protoUpdateMemoryFields...), protoMarkDueFields...),
+		SurfaceProtoComment: slices.Concat(protoListMemoriesFields, protoScheduleMemoryFields, protoUpdateMemoryFields, protoMarkDueFields, protoStoreDiscoveryFields, protoSearchDiscoveriesFields, protoSupersedeMemoryFields),
 	}
 }
 

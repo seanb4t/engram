@@ -434,7 +434,7 @@ the user never asked to keep — an explicit request to remember something
 by/until/after a time is itself durable (the ask is the signal), so schedule it
 rather than discarding it. Scheduling controls *when* a durable fact is active,
 not *whether* it is durable.
-<!-- engram:rule:start discovery-not-schedulable -->discovery is not schedulable; use store_discovery<!-- engram:rule:end discovery-not-schedulable -->.
+<!-- engram:rule:start discovery-not-schedulable -->discovery is not schedulable, use store_discovery with not_after<!-- engram:rule:end discovery-not-schedulable -->.
 
 A windowed record inside its active window surfaces normally through
 `search_memory` / `list_memory`. Outside that window the recall tools hide it,

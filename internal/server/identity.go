@@ -157,3 +157,10 @@ var errRuleImmutable = errors.New("a rule's visibility follows its tier")
 // The console supersede dialog parses its text (ui/src/lib/curation/
 // supersede-rejection.ts RULE_RE); change both together.
 var errRuleNotSupersedable = errors.New("rules cannot be superseded")
+
+// errExternalOriginRule is the typed sentinel for the store_rule rejection
+// of an id that names a record with external origin
+// (discovery-research-notes D12): outside text never becomes a
+// user-blessed rule. Connect maps it to failed_precondition, as it maps
+// errRuleImmutable.
+var errExternalOriginRule = errors.New("a record with external origin never becomes a rule")

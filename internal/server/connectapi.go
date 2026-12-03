@@ -116,6 +116,10 @@ func memoryToProto(m store.Memory) *engramv1.Memory {
 		DueAckKind:      optionalString(m.DueAckKind),
 		DueAckAt:        optionalTimestamp(m.DueAckAt),
 		DueDoneAt:       optionalTimestamp(m.DueDoneAt),
+		Queries:         m.Queries,
+		Providers:       m.Providers,
+		Origin:          m.Origin,
+		Notice:          m.Notice,
 	}
 }
 
@@ -460,6 +464,7 @@ func (a *engramAPI) SearchDiscoveries(ctx context.Context, req *connect.Request[
 	}
 	ms, err := a.d.searchDiscovery(ctx, c, searchDiscoveryArgs{
 		Query:      req.Msg.Query,
+		URL:        req.Msg.Url,
 		Scope:      req.Msg.Scope,
 		K:          k,
 		CrossSpine: req.Msg.Scope == "",

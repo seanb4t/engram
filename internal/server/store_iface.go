@@ -79,6 +79,7 @@ type memStore interface {
 	// decision cost and audit volume.
 	Search(ctx context.Context, scope string, subj store.Subject, vec []float32, k uint64, opts store.SearchOptions) ([]store.Memory, error)
 	SearchDiscovery(ctx context.Context, scope, kind string, subj store.Subject, vec []float32, k uint64) ([]store.Memory, error)
+	SearchDiscoveryByURL(ctx context.Context, url string, subj store.Subject, k uint64) ([]store.Memory, error)
 	SearchDiscoveryReranked(ctx context.Context, scope, kind string, subj store.Subject, query string, vec []float32, k uint64, hook store.RankHook, audit bool) ([]store.Memory, error)
 	SearchReranked(ctx context.Context, scope string, subj store.Subject, query string, vec []float32, k uint64, opts store.SearchOptions) ([]store.Memory, error)
 	SetVisibility(ctx context.Context, id string, subj store.Subject, shared bool) error
