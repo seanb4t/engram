@@ -452,7 +452,7 @@ func TestSchemaGeneratedRequiredExcludesRelaxedFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("jsonschema.For[searchDiscoveryArgs]: %v", err)
 	}
-	assertNotRequired(t, "searchDiscoveryArgs", searchDiscoverySchema.Required, "query")
+	assertNotRequired(t, "searchDiscoveryArgs", searchDiscoverySchema.Required, "query", "url")
 
 	setVisibilitySchema, err := jsonschema.For[setVisibilityArgs](nil)
 	if err != nil {
