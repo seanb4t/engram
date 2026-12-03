@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
+	"github.com/seanb4t/engram/internal/surfaces"
 )
 
 var (
@@ -105,8 +106,9 @@ var supersedeCmd = &cobra.Command{
 func init() {
 	addClientFlags(supersedeCmd)
 	addStoreFlags(supersedeCmd, &supersedeFields, "category: one of decision, preference, convention, gotcha")
+	noDiscovery, _ := surfaces.RuleByID(surfaces.RuleSupersedeMemoryNoDiscoveryTarget)
 	supersedeCmd.Flags().StringSliceVar(&supersedeTargets, "supersedes", nil,
-		"id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required)")
+		"id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required); "+noDiscovery.Sentence)
 	supersedeCmd.Flags().StringSliceVar(&supersedeCitations, "citation", nil,
 		"citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable")
 	supersedeCmd.Flags().StringVar(&supersedeIdempotencyKey, "idempotency-key", "",

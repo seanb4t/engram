@@ -74,6 +74,9 @@ var getCmd = &cobra.Command{
 			if err != nil {
 				return err
 			}
+			if err := writeExternalNotices(cmd.OutOrStdout(), []*engramv1.Memory{mem}); err != nil {
+				return err
+			}
 			return renderOperatorView(cmd.OutOrStdout(), getHeadline(mem, time.Now()), json.RawMessage(b))
 		}
 		// The MEMORY, not the response wrapper — both lanes must serialize

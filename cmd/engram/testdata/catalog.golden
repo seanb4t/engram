@@ -1137,7 +1137,7 @@
           "name": "category",
           "type": "string",
           "default": "",
-          "usage": "category: one of decision, preference, convention, gotcha; discovery is not schedulable; use store_discovery"
+          "usage": "category: one of decision, preference, convention, gotcha; discovery is not schedulable, use store_discovery with not_after"
         },
         {
           "name": "content",
@@ -1467,7 +1467,7 @@
           "name": "query",
           "type": "string",
           "default": "",
-          "usage": "search query (required)"
+          "usage": "search query; required unless --url"
         },
         {
           "name": "scope",
@@ -1492,6 +1492,12 @@
           "type": "string",
           "default": "",
           "usage": "path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)"
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "default": "",
+          "usage": "look up discoveries cited to this exact URL in every discovery scope you can read; query and url are mutually exclusive"
         }
       ],
       "blast_radius": {
@@ -2102,7 +2108,7 @@
           "name": "citation",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "citation as \u003ckind\u003e:\u003cref\u003e (kind: file, commit, url or repo); repeatable; at least one is required"
+          "usage": "citation as \u003ckind\u003e:\u003cref\u003e (kind: file, commit, url or repo); repeatable; at least one is required, except on a negative"
         },
         {
           "name": "content",
@@ -2126,13 +2132,31 @@
           "name": "kind",
           "type": "string",
           "default": "",
-          "usage": "discovery kind: \"map\" or \"fact\" (required)"
+          "usage": "discovery kind: \"map\", \"fact\", \"source\" or \"negative\" (required)"
+        },
+        {
+          "name": "not-after",
+          "type": "string",
+          "default": "",
+          "usage": "RFC3339 expiry; required on a negative, within the operator ceiling"
         },
         {
           "name": "output",
           "type": "string",
           "default": "",
           "usage": "output format: \"json\" or \"text\" (default: detect from stdout)"
+        },
+        {
+          "name": "provider",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "a tool that searched and found nothing; repeatable; at most 16; required on a negative and rejected on other kinds"
+        },
+        {
+          "name": "query",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "a question this discovery answers, embedded with the content; repeatable; at most 32; required on a negative"
         },
         {
           "name": "scope",
@@ -2151,6 +2175,12 @@
           "type": "string",
           "default": "",
           "usage": "client-authored summary"
+        },
+        {
+          "name": "supersedes",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "id of a discovery this one replaces with history; repeatable; not with --id"
         },
         {
           "name": "tags",
@@ -2384,7 +2414,7 @@
           "name": "supersedes",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required)"
+          "usage": "id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required); supersede_memory takes no discovery target, use store_discovery with supersedes"
         },
         {
           "name": "tags",
@@ -2536,6 +2566,12 @@
       "name": "update",
       "summary": "Replace a memory's content, summary, tags or visibility in place: preview by default, write under --apply",
       "flags": [
+        {
+          "name": "add-query",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "discovery only: a query to append, skipping one already present (re-embeds); repeatable"
+        },
         {
           "name": "apply",
           "type": "bool",

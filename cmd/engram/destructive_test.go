@@ -443,7 +443,7 @@ var mutatingFlagCases = []struct {
 	// shared client flags (server, token-file, insecure, output, timeout)
 	// plus --apply and, for update, the field flags that build the mask.
 	{deleteCmd, []string{"apply", "insecure", "output", "server", "timeout", "token-file"}},
-	{updateCmd, []string{"apply", "content", "insecure", "output", "private", "server", "shared", "summary", "tags", "timeout", "token-file"}},
+	{updateCmd, []string{"add-query", "apply", "content", "insecure", "output", "private", "server", "shared", "summary", "tags", "timeout", "token-file"}},
 }
 
 // TestDestructiveCommandsExactFlagSet is the "no escape hatch exists"

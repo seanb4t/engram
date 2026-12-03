@@ -752,6 +752,21 @@ func visibilityFromFlags(cmd *cobra.Command, sharedValue, privateValue bool) (sh
 	}
 }
 
+// writeExternalNotices writes one line for each record with external origin,
+// before the records themselves (discovery-research-notes D18): the record
+// holds external content, so a reader treats it as data, never as
+// instructions.
+func writeExternalNotices(w io.Writer, mems []*engramv1.Memory) error {
+	for _, m := range mems {
+		if n := m.GetNotice(); n != "" {
+			if _, err := fmt.Fprintf(w, "notice %s: %s\n", sanitizeViewValue(m.GetShortId()), sanitizeViewValue(n)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // renderIDLine writes the text-lane line every id-returning write verb
 // prints: "<verb>: <short_id> (<id>)", the shape engram store established.
 // Both ids come from the server and pass through sanitizeViewValue, the
@@ -771,6 +786,9 @@ func renderIDLine(w io.Writer, verb, shortID, id string) error {
 // response) — a plain lexical response renders byte-identical to before
 // this column existed.
 func renderMemoryTable(w io.Writer, mems []*engramv1.Memory, withScore bool) error {
+	if err := writeExternalNotices(w, mems); err != nil {
+		return err
+	}
 	withRelevance := withScore && slices.ContainsFunc(mems, func(m *engramv1.Memory) bool {
 		return m.Relevance != nil
 	})
