@@ -181,6 +181,10 @@ var registry = []field{
 	{Key: "worker.listen_addr", Env: "ENGRAM_WORKER_LISTEN_ADDR", Default: ":8081"},
 	{Key: "due.interval", Env: "ENGRAM_DUE_INTERVAL", Default: "1m"},
 	{Key: "due.expiry_lead", Env: "ENGRAM_DUE_EXPIRY_LEAD", Default: "24h"},
+	// discovery.* (discovery-research-notes D15): env-only limits of the
+	// research notes, no Legacy value and no Flag.
+	{Key: "discovery.negative_max_ttl", Env: "ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL", Default: "72h"},
+	{Key: "discovery.note_max_content_bytes", Env: "ENGRAM_DISCOVERY_NOTE_MAX_CONTENT_BYTES", Default: "8192"},
 	{Key: "flags.rules", Env: "ENGRAM_FLAGS"},
 	{Key: "flags.provider", Env: "ENGRAM_FLAGS_PROVIDER", Default: "config"},
 	{Key: "flags.ofrep_url", Env: "ENGRAM_FLAGS_OFREP_URL"},

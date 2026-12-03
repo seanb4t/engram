@@ -2,13 +2,13 @@
 
 ## 1. Measurements before the build
 
-- [ ] 1.1 Make sure that the user tier is on `main` and record its discovery scope in design.md D11. Verify with `gh issue view 1077 -R seanb4t/engram --json state` (CLOSED) and `rg -n 'DiscoveryUser = "discovery:user"' internal/scope/tier.go`. Covers: none
+- [x] 1.1 Make sure that the user tier is on `main` and record its discovery scope in design.md D11. Verify with `gh issue view 1077 -R seanb4t/engram --json state` (CLOSED) and `rg -n 'DiscoveryUser = "discovery:user"' internal/scope/tier.go`. Covers: none
 - [ ] 1.2 Measure a keyword index on `citations[].ref` against a Qdrant of the pinned version. Measure a nested `citations` filter on `kind` and `ref` there too. Record whether Qdrant accepts the index, whether the filter uses it, and the latency, in a comment on #1093. Verify with `gh issue view 1093 -R seanb4t/engram --comments`. Covers: none
 
 ## 2. Configuration keys
 
-- [ ] 2.1 Add the two keys of design.md D15 to `internal/config`, with registry rows, accessors and validation. Add `TestDiscoveryResearchConfig` with subtests for the defaults and both sides of each bound. Verify with `go test -v ./internal/config -run TestDiscoveryResearchConfig` and its `--- PASS: TestDiscoveryResearchConfig` line. Covers: none
-- [ ] 2.2 Add `memory.discoveryNegativeMaxTTL` and `memory.discoveryNoteMaxContentBytes` to `charts/engram/values.yaml`, and render a set value in `engram.containerEnv` in `charts/engram/templates/_helpers.tpl`. Verify with `task chart:validate && helm template charts/engram --set memory.discoveryNegativeMaxTTL=48h --set memory.discoveryNoteMaxContentBytes=4096 | rg 'ENGRAM_DISCOVERY_'`, which prints both variables. Covers: none
+- [x] 2.1 Add the two keys of design.md D15 to `internal/config`, with registry rows, accessors and validation. Add `TestDiscoveryResearchConfig` with subtests for the defaults and both sides of each bound. Verify with `go test -v ./internal/config -run TestDiscoveryResearchConfig` and its `--- PASS: TestDiscoveryResearchConfig` line. Covers: none
+- [x] 2.2 Add `memory.discoveryNegativeMaxTTL` and `memory.discoveryNoteMaxContentBytes` to `charts/engram/values.yaml`, and render a set value in `engram.containerEnv` in `charts/engram/templates/_helpers.tpl`. Verify with `task chart:validate && helm template charts/engram --set memory.discoveryNegativeMaxTTL=48h --set memory.discoveryNoteMaxContentBytes=4096 | rg 'ENGRAM_DISCOVERY_'`, which prints both variables. Covers: none
 
 ## 3. Store: payload, origin, embedding, recall gate, due and lookup
 
