@@ -42,3 +42,12 @@ is.
 citation meets the rule, the read reports external origin. No migration step is added. The owner
 decided this on 2026-12-03 (engram record `jq7wcn9fh6`). The plan review showed the reason: a
 step that adds the key to only some records fails the additive check of `internal/migrate`.
+
+### Q7: How does `store_rule` reject an external record?
+
+The plan named a declared rule with `field=id hint=not_applicable`. The code shows that it cannot
+bind. The surface gate needs the rule sentence on each commented proto field named `id`, and one
+of them is in the imported `buf/validate` proto.
+
+**Answer:** A typed sentinel, as the tier rejection of `store_rule` is. Connect maps it to
+`failed_precondition`. The owner decided this on 2026-12-03.

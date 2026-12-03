@@ -92,11 +92,12 @@ Out of scope:
   No migration step is added, and `CurrentVersion` stays 1.
 - Surface rules: `discovery-not-schedulable` keeps rejecting `category=discovery` on
   `schedule_memory`, and its text now points at `store_discovery` with `not_after`. New declared
-  rules join the catalog: `external-origin-never-rule`, `negative-requires-queries`,
+  rules join the catalog: `negative-requires-queries`,
   `negative-requires-providers`, `negative-requires-not-after`, `providers-negative-only`,
   `add-queries-discovery-only`, `search-discovery-query-or-url`,
   `store-discovery-id-or-supersedes`, `store-discovery-supersedes-discovery-only` and
-  `supersede-memory-no-discovery-target`.
+  `supersede-memory-no-discovery-target`. The external-origin bar on `store_rule` is a typed
+  error, as the tier rejection of `store_rule` is.
 - CLI: affected. `engram store-discovery` gains `--not-after`, `--query`, `--provider` and
   `--supersedes`. `engram search-discovery` gains `--url`. `engram update` gains `--add-query`.
   Each command that prints a record prints the notice before an external record.
