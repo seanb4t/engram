@@ -99,6 +99,10 @@ that produced it is live.
    case after a no, and do not attach the proposal to an unrelated interrupt.
    **A user who has to argue you down will disable the trigger, and then the
    store gets nothing.**
+   A record with external origin never becomes a rule. This covers a research
+   note and any record with a `url` citation. Do not propose such a record as
+   a rule. The server rejects `store_rule` on it, and rejects `category=rule`
+   on a write that carries external origin.
 4. On yes, call `store_rule` and cite the resulting `short_id`. On no, record
    the decline as below, then carry on with the `store_memory` you were about
    to make — the fact is still worth keeping as a `gotcha` or `convention`,
@@ -402,6 +406,10 @@ The two or three retry patterns that come up in practice:
    | Same fact, better wording — a clearer summary, an added caveat, a tag fix, no contradiction | `update_memory` | in-place refinement; nothing to preserve |
    | The record should never have existed — junk, transient state, a mistake | `delete_memory` | there is no history worth keeping |
 
+   To add a later question to a discovery, call `update_memory` with
+   `add_queries`. It appends in order, skips a query that is already present
+   and needs no `content`. <!-- engram:rule:start add-queries-discovery-only -->add_queries applies only to a discovery<!-- engram:rule:end add-queries-discovery-only -->.
+
    Reach for `update_memory` only when you are *sharpening* a fact, not when you
    are *reversing* one. Do **not** treat a spine fact and a divergent
    workspace-overlay fact as a contradiction — they are parallel truths by design.
@@ -530,6 +538,8 @@ Rules that will bite you if ignored:
 - **Rules can't be superseded.** `store_rule` records are normative ground truth;
   naming one anywhere in the set rejects the whole call, naming every rule
   target — delete the rule instead (same restriction as `set_visibility`).
+- **Discoveries are superseded through `store_discovery`.** <!-- engram:rule:start supersede-memory-no-discovery-target -->supersede_memory takes no discovery target, use store_discovery with supersedes<!-- engram:rule:end supersede-memory-no-discovery-target -->.
+  The rejection names every discovery in the set.
 - **Never automatic.** Do not supersede on a similarity hunch or as a write-through
   side effect, no matter how large the target set. Supersession is an explicit
   correction of *specific* records you identified and the user blessed — if
