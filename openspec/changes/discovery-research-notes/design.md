@@ -455,8 +455,9 @@ that change takes this rule at its archive, or this change states it first at it
   each record that supersedes it or replaces it by `id`. Enforced: `internal/server/tools.go`,
   `store.ExternalOrigin` in `fromPayload`. Test: `TestModelExternalOrigin`.
 - I2: No write produces a rule from a record with external origin. Enforced:
-  `internal/server/rules.go` and task 5.4. Test: `TestStoreRuleRejectsExternalOrigin`,
-  `TestExternalOriginRulePaths`.
+  `internal/server/rules.go` (`deps.storeRule`, task 5.6) and `internal/server/tools.go`
+  (`validateStoreArgs` and `deps.supersedeMemory`, task 5.5). Test:
+  `TestStoreRuleRejectsExternalOrigin`, `TestExternalOriginRulePaths`.
 - I3: A `negative` discovery always carries a `not_after` within the ceiling of its store
   instant. Enforced: `internal/server/tools.go`. `update_memory` takes no `not_after`. Test:
   `TestStoreDiscoveryNegativeCeiling`.
