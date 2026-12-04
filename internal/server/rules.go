@@ -177,7 +177,7 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		CreatedAt:        d.clock(),
 		EmbedderIdentity: d.embedderIdentity,
 	}
-	return m.ID, m.ShortID, d.st.Upsert(ctx, m, vec)
+	return m.ID, m.ShortID, d.st.UpsertRule(ctx, m, vec)
 }
 
 // ruleVisibility is the visibility a rule in scope s is stored with: a

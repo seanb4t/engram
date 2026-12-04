@@ -164,4 +164,4 @@ var errRuleNotSupersedable = errors.New("rules cannot be superseded")
 // supersedes a target with external origin. Outside text never becomes a
 // user-blessed rule. Connect maps it to failed_precondition, as it maps
 // errRuleImmutable.
-var errExternalOriginRule = errors.New("a record with external origin never becomes a rule")
+var errExternalOriginRule = store.ErrExternalOriginRule

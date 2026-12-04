@@ -272,6 +272,8 @@ source, so the agent chooses, and the skill states the rule: a public source goe
 `deps.storeRule` reads the record that `id` names after `OwnedOrAbsent`. If the record has
 external origin by D4, the call fails and writes nothing. The error is the typed sentinel
 `errExternalOriginRule`, with the text "a record with external origin never becomes a rule".
+The write goes through `Store.UpsertRule`, which reads the origin again under the per-record lock,
+so a concurrent replace that marks the record external cannot slip in between.
 Connect maps it to `failed_precondition`, as it maps `errRuleImmutable`, the tier rejection of the
 same handler. The owner chose this on 2026-12-03 (clarify Q7). A declared rule cannot bind here.
 The surface gate needs the rule sentence on each commented proto field named `id`. One of those
@@ -461,11 +463,14 @@ that change takes this rule at its archive, or this change states it first at it
 
 - I1: A record with external origin reads with `origin` `external` after any write, and so does
   each record that supersedes it or replaces it by `id`. Enforced: `internal/server/tools.go`,
-  `store.ExternalOrigin` in `fromPayload`. Test: `TestModelExternalOrigin`.
+  `store.ExternalOrigin` in `fromPayload`, and the in-lock reads of `Store.Replace`,
+  `Store.Update` and `Store.Supersede`. Test: `TestModelExternalOrigin`,
+  `TestStoreDiscoverySupersedes`.
 - I2: No write produces a rule from a record with external origin. Enforced:
   `internal/server/rules.go` (`deps.storeRule`, task 5.6) and `internal/server/tools.go`
-  (`validateStoreArgs` and `deps.supersedeMemory`, task 5.5). Test:
-  `TestStoreRuleRejectsExternalOrigin`, `TestExternalOriginRulePaths`.
+  (`validateStoreArgs` and `deps.supersedeMemory`, task 5.5), and under the per-record lock in
+  `Store.UpsertRule` and `Store.Supersede`. Test: `TestStoreRuleRejectsExternalOrigin`,
+  `TestExternalOriginRulePaths`, `TestStoreDiscoverySupersedes`.
 - I3: A `negative` discovery always carries a `not_after` within the ceiling of its store
   instant. Enforced: `internal/server/tools.go`. `update_memory` takes no `not_after`. Test:
   `TestStoreDiscoveryNegativeCeiling`.

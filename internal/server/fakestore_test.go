@@ -133,6 +133,16 @@ func (s *spyStore) Replace(ctx context.Context, m store.Memory, vec []float32) e
 	return s.Upsert(ctx, m, vec)
 }
 
+func (s *spyStore) UpsertRule(ctx context.Context, m store.Memory, vec []float32) error {
+	s.mu.Lock()
+	cur, ok := s.records[m.ID]
+	s.mu.Unlock()
+	if ok && cur.Origin == store.OriginExternal {
+		return store.ErrExternalOriginRule
+	}
+	return s.Upsert(ctx, m, vec)
+}
+
 func (s *spyStore) Upsert(_ context.Context, m store.Memory, _ []float32) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

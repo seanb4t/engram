@@ -87,6 +87,7 @@ type memStore interface {
 	Update(ctx context.Context, cur store.Memory, content string, shared *bool, tags *[]string, summary *string, vec []float32) error
 	UpdatePayload(ctx context.Context, cur store.Memory, shared *bool, summary *string) error
 	Replace(ctx context.Context, m store.Memory, vec []float32) error
+	UpsertRule(ctx context.Context, m store.Memory, vec []float32) error
 	Upsert(ctx context.Context, m store.Memory, vec []float32) error
 }
 

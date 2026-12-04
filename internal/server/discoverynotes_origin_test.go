@@ -390,11 +390,11 @@ func TestStoreDiscoverySupersedes(t *testing.T) {
 		}
 	})
 
-	t.Run("Replace keeps the stored external mark", func(t *testing.T) {
-		disc, _ := originScopes()
-		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
-		// The write that store_discovery would build from a stale read: a map
-		// with file citations and no origin.
+	// staleWrite is the record a writer builds from a read taken before a
+	// concurrent replace marked the stored record external: a map with file
+	// citations and no origin.
+	staleWrite := func(t *testing.T, id string) (store.Memory, []float32) {
+		t.Helper()
 		m, err := st.Get(ctx, id)
 		if err != nil {
 			t.Fatalf("Get: %v", err)
@@ -405,11 +405,66 @@ func TestStoreDiscoverySupersedes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Embed: %v", err)
 		}
+		return m, vec
+	}
+
+	t.Run("Replace keeps the stored external mark", func(t *testing.T) {
+		disc, _ := originScopes()
+		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		m, vec := staleWrite(t, id)
 		if err := st.Replace(ctx, m, vec); err != nil {
 			t.Fatalf("Replace: %v", err)
 		}
 		if got := getOrigin(t, d, o.c, id, true); got.Kind != "map" {
 			t.Errorf("kind = %q, want map", got.Kind)
+		}
+	})
+
+	t.Run("Update keeps the stored external mark", func(t *testing.T) {
+		disc, _ := originScopes()
+		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		m, vec := staleWrite(t, id)
+		if err := st.Update(ctx, m, m.Content, nil, nil, nil, vec); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		getOrigin(t, d, o.c, id, true)
+	})
+
+	t.Run("Supersede passes a stored external mark to the new record", func(t *testing.T) {
+		disc, _ := originScopes()
+		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		m, vec := staleWrite(t, id)
+		m.ID, m.ShortID, m.Supersedes, m.SupersededBy = uuid.NewString(), "", nil, nil
+		if err := st.Supersede(ctx, m, vec, []string{id}, o.c.Subj); err != nil {
+			t.Fatalf("Supersede: %v", err)
+		}
+		getOrigin(t, d, o.c, m.ID, true)
+	})
+
+	t.Run("Supersede refuses a rule over a stored external record", func(t *testing.T) {
+		disc, _ := originScopes()
+		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		m, vec := staleWrite(t, id)
+		m.ID, m.ShortID, m.Supersedes, m.SupersededBy = uuid.NewString(), "", nil, nil
+		m.Category = "rule"
+		if err := st.Supersede(ctx, m, vec, []string{id}, o.c.Subj); !errors.Is(err, errExternalOriginRule) {
+			t.Fatalf("Supersede err = %v, want errExternalOriginRule", err)
+		}
+		if _, err := st.Get(ctx, m.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("Get of the refused record err = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("UpsertRule refuses a stored external record", func(t *testing.T) {
+		disc, _ := originScopes()
+		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		m, vec := staleWrite(t, id)
+		m.Category = "rule"
+		if err := st.UpsertRule(ctx, m, vec); !errors.Is(err, errExternalOriginRule) {
+			t.Fatalf("UpsertRule err = %v, want errExternalOriginRule", err)
+		}
+		if got := getOrigin(t, d, o.c, id, true); got.Category != "discovery" || got.Kind != "source" {
+			t.Errorf("record = %s/%s, want discovery/source unchanged", got.Category, got.Kind)
 		}
 	})
 

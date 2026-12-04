@@ -342,6 +342,10 @@ var fullWriteClassification = []writeClassification{
 		justification: "return s.Upsert(ctx, m, vec) — it copies the stored supersession links onto m and transmits nothing itself; it routes through Store.Upsert and therefore through payload().",
 	},
 	{
+		enclosingFunc: "Store.UpsertRule", receiver: "s", disposition: conformingDelegation,
+		justification: "return s.Upsert(ctx, m, vec) — it checks the stored origin under the per-record lock and transmits nothing itself; it routes through Store.Upsert and therefore through payload().",
+	},
+	{
 		enclosingFunc: "Store.Update", receiver: "s", disposition: conformingDelegation,
 		justification: "return s.Upsert(ctx, cur, vec) — it transmits nothing itself; it routes through Store.Upsert and therefore through payload(), exactly as D-01 states.",
 	},
