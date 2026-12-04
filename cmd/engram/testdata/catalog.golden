@@ -2162,7 +2162,7 @@
           "name": "scope",
           "type": "string",
           "default": "",
-          "usage": "discovery scope (discovery:repo:\u003crepo\u003e) (required)"
+          "usage": "discovery scope: discovery:repo:\u003crepo\u003e, or discovery:user for your own (required)"
         },
         {
           "name": "server",

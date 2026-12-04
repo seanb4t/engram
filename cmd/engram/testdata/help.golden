@@ -976,7 +976,7 @@ Flags:
       --output string           output format: "json" or "text" (default: detect from stdout)
       --provider stringArray    a tool that searched and found nothing; repeatable; at most 16; required on a negative and rejected on other kinds
       --query stringArray       a question this discovery answers, embedded with the content; repeatable; at most 32; required on a negative
-      --scope string            discovery scope (discovery:repo:<repo>) (required)
+      --scope string            discovery scope: discovery:repo:<repo>, or discovery:user for your own (required)
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
       --summary string          client-authored summary
       --supersedes strings      id of a discovery this one replaces with history; repeatable; not with --id

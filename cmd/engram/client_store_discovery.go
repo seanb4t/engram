@@ -30,8 +30,8 @@ var (
 // the StoreDiscovery RPC: a citation-backed discovery in a discovery:*
 // scope, the same write the store_discovery MCP tool makes. --id replaces
 // an existing discovery in place. Every rejection (missing citations, a
-// kind outside map/fact, a non-discovery scope) comes from the shared
-// server-side core with its field=/hint= envelope.
+// kind outside map, fact, source and negative, a non-discovery scope)
+// comes from the shared server-side core with its field=/hint= envelope.
 var storeDiscoveryCmd = &cobra.Command{
 	Use:   "store-discovery",
 	Short: "Store a citation-backed discovery in a discovery scope",
@@ -91,7 +91,7 @@ func init() {
 		"RFC3339 expiry; required on a negative, within the operator ceiling")
 	storeDiscoveryCmd.Flags().StringSliceVar(&storeDiscoverySupersedes, "supersedes", nil,
 		"id of a discovery this one replaces with history; repeatable; not with --id")
-	storeDiscoveryCmd.Flags().StringVar(&storeDiscoveryScope, "scope", "", "discovery scope (discovery:repo:<repo>) (required)")
+	storeDiscoveryCmd.Flags().StringVar(&storeDiscoveryScope, "scope", "", "discovery scope: discovery:repo:<repo>, or discovery:user for your own (required)")
 	storeDiscoveryCmd.Flags().StringSliceVar(&storeDiscoveryTags, "tags", nil, "tags to attach to the discovery")
 	storeDiscoveryCmd.Flags().StringVar(&storeDiscoverySummary, "summary", "", "client-authored summary")
 	storeDiscoveryCmd.Flags().StringVar(&storeDiscoveryID, "id", "", "id (full UUID or short id) of an existing discovery to replace in place; omit to create")
