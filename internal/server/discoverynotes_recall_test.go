@@ -330,6 +330,13 @@ func TestSearchDiscoveryURL(t *testing.T) {
 		wantEnvelope(t, err, "url", HintMutuallyExclusive)
 	})
 
+	t.Run("A URL longer than 2048 bytes is rejected", func(t *testing.T) {
+		e := h(t)
+		u := e.url(strings.Repeat("a", 2048))
+		_, err := e.d.searchDiscovery(e.ctx, e.me(), searchDiscoveryArgs{URL: u})
+		wantEnvelope(t, err, "url", HintTooLong)
+	})
+
 	t.Run("A URL lookup with kind is rejected", func(t *testing.T) {
 		e := h(t)
 		_, err := e.d.searchDiscovery(e.ctx, e.me(), searchDiscoveryArgs{URL: e.url("a"), Kind: "source"})

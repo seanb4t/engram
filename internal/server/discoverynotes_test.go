@@ -421,6 +421,20 @@ func TestStoreDiscoveryNoteScope(t *testing.T) {
 		_, err := f.store(storeDiscoveryArgs{Content: "x", Kind: "source", Scope: "discovery:project:x", Citations: urlCites()})
 		wantEnvelope(t, err, "scope", "prefix")
 	})
+	t.Run("A repository scope with no repository is rejected", func(t *testing.T) {
+		f := newNoteFixture(t)
+		_, err := f.store(storeDiscoveryArgs{Content: "x", Kind: "negative", Scope: "discovery:repo:",
+			Queries: []string{"q"}, Providers: []string{"web"}, NotAfter: f.d.clock().Add(time.Hour).Format(time.RFC3339)})
+		wantEnvelope(t, err, "scope", "prefix")
+	})
+	t.Run("A map in a project scope is still accepted", func(t *testing.T) {
+		f := newNoteFixture(t)
+		f.scope = "discovery:project:x"
+		id, err := f.store(storeDiscoveryArgs{Content: "x", Kind: "map", Citations: fileCites()})
+		if err != nil || id == "" {
+			t.Fatalf("store: id=%q err=%v", id, err)
+		}
+	})
 	t.Run("A repository scope is accepted", func(t *testing.T) {
 		f := newNoteFixture(t)
 		f.scope = "discovery:repo:x"

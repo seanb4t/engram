@@ -240,9 +240,9 @@ func TestCLIDiscoveryResearch(t *testing.T) {
 	})
 }
 
-// TestCLINoticeOnEachTextLane covers the text lanes that print a record
-// outside list, search, get and search-discovery: each prints the notice
-// line of a record with external origin before the record.
+// TestCLINoticeOnEachTextLane checks that each text lane that prints a
+// record prints the notice line of a record with external origin before the
+// record.
 func TestCLINoticeOnEachTextLane(t *testing.T) {
 	note := func() *engramv1.Memory {
 		return &engramv1.Memory{Id: "id-note", ShortId: "NOTE000001", Kind: "source", Origin: "external", Notice: researchNotice}
@@ -254,6 +254,12 @@ func TestCLINoticeOnEachTextLane(t *testing.T) {
 		svc  *stubEngramService
 		args []string
 	}{
+		{"get", getCmd, &stubEngramService{getFn: func(context.Context, *engramv1.GetMemoryRequest) (*engramv1.GetMemoryResponse, error) {
+			return &engramv1.GetMemoryResponse{Memory: note()}, nil
+		}}, []string{"get", "NOTE000001"}},
+		{"list", listCmd, &stubEngramService{listFn: func(context.Context, *engramv1.ListMemoriesRequest) (*engramv1.ListMemoriesResponse, error) {
+			return &engramv1.ListMemoriesResponse{Memories: []*engramv1.Memory{internal, note()}}, nil
+		}}, []string{"list", "--scope", "repo:a"}},
 		{"due", dueCmd, &stubEngramService{listDueFn: func(context.Context, *engramv1.ListDueRequest) (*engramv1.ListDueResponse, error) {
 			return &engramv1.ListDueResponse{Records: []*engramv1.DueRecord{{Memory: internal}, {Memory: note()}}}, nil
 		}}, []string{"due"}},
