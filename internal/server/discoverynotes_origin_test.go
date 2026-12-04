@@ -223,7 +223,9 @@ func TestStoreOrigin(t *testing.T) {
 		if replaced != id {
 			t.Fatalf("replace returned %s, want %s", replaced, id)
 		}
-		getOrigin(t, d, o.c, id, true)
+		if got := getOrigin(t, d, o.c, id, true); got.Kind != "map" || got.Content != "a map now" {
+			t.Errorf("replaced record = kind %q content %q, want kind map content %q", got.Kind, got.Content, "a map now")
+		}
 	})
 
 	t.Run("supersede_memory takes the mark of a target", func(t *testing.T) {
@@ -826,6 +828,13 @@ func TestModelExternalOrigin(t *testing.T) {
 						ID: id, Content: "model replaced", Kind: "map", Scope: m.disc, Citations: []citationArg{originFileCite},
 					}); err != nil {
 						t.Fatalf("replace %s: %v", id, err)
+					}
+					got, err := d.getMemory(ctx, m.c, idArgs{ID: id})
+					if err != nil {
+						t.Fatalf("getMemory %s: %v", id, err)
+					}
+					if got.Kind != "map" || got.Content != "model replaced" {
+						t.Fatalf("replace %s left kind %q content %q", id, got.Kind, got.Content)
 					}
 				},
 				"supersede_discovery": func(t *rapid.T) {
