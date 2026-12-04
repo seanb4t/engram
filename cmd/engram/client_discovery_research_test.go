@@ -80,6 +80,20 @@ func TestCLIDiscoveryResearch(t *testing.T) {
 		}
 	})
 
+	t.Run("An empty --content is rejected", func(t *testing.T) {
+		resetClientFlags(t)
+		resetResearchFlags(t, storeDiscoveryCmd)
+		var got *engramv1.StoreDiscoveryRequest
+		url := startStubServer(t, storeDiscoveryStub(&got))
+		_, _, err := runClient(t, "store-discovery", "--server", url, "--kind", "source", "--scope", "discovery:user",
+			"--citation", "url:https://example.com/a")
+		assertExitCode(t, err, exitUsage)
+		assertEnvelopePassthrough(t, err, "field=content hint=required")
+		if got != nil {
+			t.Error("a request was sent with an empty --content")
+		}
+	})
+
 	t.Run("--not-after", func(t *testing.T) {
 		resetClientFlags(t)
 		resetResearchFlags(t, storeDiscoveryCmd)

@@ -476,8 +476,8 @@ that change takes this rule at its archive, or this change states it first at it
 - I6: Recall of a discovery hides the same derived states as recall of any other record.
   Enforced: `internal/store/store.go`. Test: `TestDiscoveryRecallGate`.
 - I7: Each read lane marks a record with external origin with the notice. Enforced:
-  `internal/server/summary.go`, `internal/server/protoconv.go`, `cmd/engram`. Test:
-  `TestExternalNotice`.
+  `internal/server/summary.go`, `internal/server/connectapi.go` (`memoryToProto`), `cmd/engram`.
+  Tests: `TestExternalNotice`, `TestConnectDiscoveryResearch`, `TestCLIDiscoveryResearch`.
 - I8: A discovery is never due. Enforced: `internal/store/due.go`. Test: `TestDiscoveryNeverDue`.
 - I9: The `content` of a `source` or `negative` stays within the note cap after any write.
   Enforced: `validateStoreDiscovery` and `deps.updateMemory`. Test: `TestStoreDiscoveryNoteCap`.

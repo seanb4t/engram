@@ -38,7 +38,7 @@ var storeDiscoveryCmd = &cobra.Command{
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		if storeDiscoveryContent == "" {
-			return usageErrorf("--content is required")
+			return usageErrorf("field=content hint=required: --content is required")
 		}
 		citations, err := parseCitationFlags(storeDiscoveryCitations)
 		if err != nil {
