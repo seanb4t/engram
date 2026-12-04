@@ -390,6 +390,29 @@ func TestStoreDiscoverySupersedes(t *testing.T) {
 		}
 	})
 
+	t.Run("Replace keeps the stored external mark", func(t *testing.T) {
+		disc, _ := originScopes()
+		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		// The write that store_discovery would build from a stale read: a map
+		// with file citations and no origin.
+		m, err := st.Get(ctx, id)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		m.Kind, m.Content, m.Origin = "map", "an internal map", ""
+		m.Citations = []store.Citation{{Kind: "file", Ref: "a.go"}}
+		vec, err := d.em.Embed(ctx, store.EmbedText(m.Content, m.Tags, m.Queries))
+		if err != nil {
+			t.Fatalf("Embed: %v", err)
+		}
+		if err := st.Replace(ctx, m, vec); err != nil {
+			t.Fatalf("Replace: %v", err)
+		}
+		if got := getOrigin(t, d, o.c, id, true); got.Kind != "map" {
+			t.Errorf("kind = %q, want map", got.Kind)
+		}
+	})
+
 	t.Run("A superseded target is rejected", func(t *testing.T) {
 		disc, _ := originScopes()
 		n1, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))

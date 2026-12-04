@@ -1060,8 +1060,9 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 
 // Replace writes m over the record with the same id, as Upsert does, but
 // keeps the stored supersession links, so a replace by id never breaks a
-// chain. It takes the per-record lock that Update and Supersede take, so a
-// link that lands before the write survives it.
+// chain, and keeps an external origin, so the mark never reverts. It takes
+// the per-record lock that Update and Supersede take, so a link or a mark
+// that lands before the write survives it.
 func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 	unlock, err := s.locker.Lock(ctx, m.ID)
 	if err != nil {
@@ -1070,6 +1071,9 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 	defer unlock()
 	if fresh, gerr := s.Get(ctx, m.ID); gerr == nil {
 		m.Supersedes, m.SupersededBy = fresh.Supersedes, fresh.SupersededBy
+		if fresh.Origin == OriginExternal {
+			m.Origin = OriginExternal
+		}
 	} else if !errors.Is(gerr, ErrNotFound) {
 		return gerr
 	}
