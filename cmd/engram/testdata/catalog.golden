@@ -2106,7 +2106,7 @@
       "flags": [
         {
           "name": "citation",
-          "type": "stringSlice",
+          "type": "stringArray",
           "default": "[]",
           "usage": "citation as \u003ckind\u003e:\u003cref\u003e (kind: file, commit, url or repo); repeatable; at least one is required, except on a negative"
         },
@@ -2352,7 +2352,7 @@
         },
         {
           "name": "citation",
-          "type": "stringSlice",
+          "type": "stringArray",
           "default": "[]",
           "usage": "citation as \u003ckind\u003e:\u003cref\u003e (kind: file, commit, url or repo); repeatable"
         },

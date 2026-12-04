@@ -81,7 +81,7 @@ func init() {
 	addClientFlags(storeDiscoveryCmd)
 	storeDiscoveryCmd.Flags().StringVar(&storeDiscoveryContent, "content", "", "discovery content (required)")
 	storeDiscoveryCmd.Flags().StringVar(&storeDiscoveryKind, "kind", "", `discovery kind: "map", "fact", "source" or "negative" (required)`)
-	storeDiscoveryCmd.Flags().StringSliceVar(&storeDiscoveryCitations, "citation", nil,
+	storeDiscoveryCmd.Flags().StringArrayVar(&storeDiscoveryCitations, "citation", nil,
 		"citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable; at least one is required, except on a negative")
 	storeDiscoveryCmd.Flags().StringArrayVar(&storeDiscoveryQueries, "query", nil,
 		"a question this discovery answers, embedded with the content; repeatable; at most 32; required on a negative")

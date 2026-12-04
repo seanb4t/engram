@@ -966,7 +966,7 @@ Usage:
   engram store-discovery [flags]
 
 Flags:
-      --citation strings        citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable; at least one is required, except on a negative
+      --citation stringArray    citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable; at least one is required, except on a negative
       --content string          discovery content (required)
   -h, --help[=true|false]       help for store-discovery
       --id string               id (full UUID or short id) of an existing discovery to replace in place; omit to create
@@ -1037,7 +1037,7 @@ Usage:
 Flags:
       --base-dir string              base directory
       --category string              category: one of decision, preference, convention, gotcha
-      --citation strings             citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable
+      --citation stringArray         citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable
       --content string               memory content (required)
   -h, --help[=true|false]            help for supersede
       --idempotency-key string       owner-scoped replay-safety key over content and the target set: a repeat with the same key replays instead of duplicating; never generated for you

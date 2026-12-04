@@ -94,6 +94,22 @@ func TestCLIDiscoveryResearch(t *testing.T) {
 		}
 	})
 
+	t.Run("A url citation with a comma stays one citation", func(t *testing.T) {
+		resetClientFlags(t)
+		resetResearchFlags(t, storeDiscoveryCmd)
+		var got *engramv1.StoreDiscoveryRequest
+		url := startStubServer(t, storeDiscoveryStub(&got))
+		const ref = "https://en.wikipedia.org/wiki/Washington,_D.C."
+		_, _, err := runClient(t, "store-discovery", "--server", url, "--content", "c", "--kind", "source", "--scope", "discovery:user",
+			"--citation", "url:"+ref)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cites := got.GetCitations(); len(cites) != 1 || cites[0].GetRef() != ref {
+			t.Errorf("citations = %v, want one url citation %q", cites, ref)
+		}
+	})
+
 	t.Run("--not-after", func(t *testing.T) {
 		resetClientFlags(t)
 		resetResearchFlags(t, storeDiscoveryCmd)

@@ -112,7 +112,7 @@ func init() {
 	noDiscovery, _ := surfaces.RuleByID(surfaces.RuleSupersedeMemoryNoDiscoveryTarget)
 	supersedeCmd.Flags().StringSliceVar(&supersedeTargets, "supersedes", nil,
 		"id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required); "+noDiscovery.Sentence)
-	supersedeCmd.Flags().StringSliceVar(&supersedeCitations, "citation", nil,
+	supersedeCmd.Flags().StringArrayVar(&supersedeCitations, "citation", nil,
 		"citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable")
 	supersedeCmd.Flags().StringVar(&supersedeIdempotencyKey, "idempotency-key", "",
 		"owner-scoped replay-safety key over content and the target set: a repeat with the same key replays instead of duplicating; never generated for you")
