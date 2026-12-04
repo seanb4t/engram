@@ -65,9 +65,10 @@ type recallView struct {
 	// AccessCount, this must be explicitly added here AND populated in
 	// toRecallView to surface on the compact list/search shape.
 	Relevance *float64 `json:"relevance,omitempty"`
-	// Origin and Notice mark external content on the compact shape too
-	// (discovery-research-notes D18): a summary of a note is still outside
-	// text, so the reader gets the same notice as on the full record.
+	// Origin and Notice mark external content on the compact shape too: a
+	// summary of a note is still outside text. The compact read loads no
+	// citations, so a legacy record that is external only by a url citation
+	// and has no stored origin shows no mark here (design "Not covered").
 	Origin string `json:"origin,omitempty"`
 	Notice string `json:"notice,omitempty"`
 }

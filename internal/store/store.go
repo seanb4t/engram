@@ -283,7 +283,9 @@ type Memory struct {
 	// Origin is OriginExternal when the record holds external content. The
 	// server sets it, and no client value reaches it. fromPayload derives it
 	// for a record without the key (ExternalOrigin), so a legacy record with
-	// a url citation reads as external with no migration.
+	// a url citation reads as external with no migration. A read that loads
+	// no citations, such as the compact recall shape, derives it from the
+	// kind alone.
 	Origin string `json:"origin,omitempty"`
 	// Notice is ExternalNotice on a record with external origin and empty
 	// otherwise. It is transient: fromPayload sets it from Origin, and

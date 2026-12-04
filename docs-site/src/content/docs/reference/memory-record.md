@@ -300,7 +300,9 @@ The server sets `origin` to `external` on each write whose record holds
 external content. A client cannot set or clear it. The mark carries forward:
 a replace by `id`, a supersession and an update of an external record keep it.
 No migration step stamps a legacy record. If the key is absent, a read derives
-the mark from the kind and the citations. Each read lane that returns a
+the mark from the kind and the citations. The compact recall shape loads no
+citations, so there a legacy record with a `url` citation and no stored mark
+shows no `notice`. The full record shows it. Each read lane that returns a
 record with external origin also returns `notice`. A record with external
 origin never becomes a rule.
 
