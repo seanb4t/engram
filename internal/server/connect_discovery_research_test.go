@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
@@ -211,6 +212,13 @@ func TestConnectDiscoveryResearch(t *testing.T) {
 	t.Run("Neither query nor url is rejected", func(t *testing.T) {
 		_, err := l.wire.SearchDiscoveries(ctx, wireRequest(&engramv1.SearchDiscoveriesRequest{}))
 		wantConnectRejection(t, err, connect.CodeInvalidArgument, "query", HintRequired)
+	})
+
+	t.Run("An add_queries mask with no query is rejected", func(t *testing.T) {
+		id, _ := seedDisc(t, owner, factArgs(scope))
+		req := &engramv1.UpdateMemoryRequest{Id: id, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"add_queries"}}}
+		_, err := l.wire.UpdateMemory(ctx, wireRequest(req))
+		wantConnectRejection(t, err, connect.CodeInvalidArgument, "add_queries", HintRequired)
 	})
 
 	t.Run("Both id and supersedes are rejected", func(t *testing.T) {

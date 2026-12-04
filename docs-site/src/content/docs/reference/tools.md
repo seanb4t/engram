@@ -457,7 +457,7 @@ summary), or clear it (empty `summary`) — or the update is rejected.
 | `shared` | bool | no | `true` = shared, `false` = private; omit to keep current visibility. A user-tier record stays private: `true` on a record in `user`, `rule:user` or `discovery:user` is rejected with `field=shared hint=not_applicable`. On a rule, a value that disagrees with the rule's tier is rejected. |
 | `tags` | string[] | no | Replaces the full tag set; an empty array clears all tags. Omit to keep the current tags. At most `ENGRAM_MEMORY_MAX_TAGS` tags (default 128) of at most `ENGRAM_MEMORY_MAX_TAG_BYTES` bytes each (default 128); enforced when the tag set changes. |
 | `summary` | string | no | Replace the summary; empty string clears it. Omit to keep the current summary. When changing `content`, must be addressed if `summary_source=client`. Max `ENGRAM_MEMORY_MAX_SUMMARY_BYTES` bytes (default 512). |
-| `add_queries` | string[] | no | Append queries to a discovery, in order, and skip an entry that is already present. The record is re-embedded. With `add_queries`, `content` can be omitted. The merged list holds at most 32 entries (`field=add_queries hint=too_many`) |
+| `add_queries` | string[] | no | Append queries to a discovery, in order, and skip an entry that is already present. The record is re-embedded. With `add_queries`, `content` can be omitted. The merged list holds at most 32 entries (`field=add_queries hint=too_many`). On Connect, if `update_mask` names `add_queries`, an empty list fails with `field=add_queries hint=required` |
 
 <!-- engram:rule:start add-queries-discovery-only -->add_queries applies only to a discovery<!-- engram:rule:end add-queries-discovery-only -->.
 A content change of a `source` or `negative` discovery has the note cap,

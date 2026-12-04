@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"buf.build/go/protovalidate"
@@ -565,6 +566,12 @@ func (a *engramAPI) UpdateMemory(ctx context.Context, req *connect.Request[engra
 	c, err := callerFromConnectContext(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	// MCP has no mask: an empty add_queries there is simply absent. On
+	// Connect the mask names the path, so an empty list is a mistake, not a
+	// no-op that would skip the discovery-only rule.
+	if slices.Contains(req.Msg.GetUpdateMask().GetPaths(), "add_queries") && len(req.Msg.GetAddQueries()) == 0 {
+		return nil, connectError(ctx, argErrf(classMalformed, HintRequired, "add_queries", "add_queries is in update_mask, so it needs at least one query"))
 	}
 	res, err := a.d.updateMemory(ctx, c, updateMemoryRequestToArgs(req.Msg))
 	if err != nil {
