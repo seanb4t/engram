@@ -5204,6 +5204,8 @@ func TestBuildDepsFromEnvLoadsConfigOnce(t *testing.T) {
 	// ranker is the documented off default, and this test asserts
 	// d.rankHook is nil on that path.
 	t.Setenv("ENGRAM_SEARCH_RANKER", "")
+	t.Setenv("ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL", "36h")
+	t.Setenv("ENGRAM_DISCOVERY_NOTE_MAX_CONTENT_BYTES", "4096")
 
 	loads := 0
 	orig := configLoad
@@ -5238,6 +5240,10 @@ func TestBuildDepsFromEnvLoadsConfigOnce(t *testing.T) {
 	}
 	if d.rankHook != nil {
 		t.Error("buildDepsFromEnv with ENGRAM_SEARCH_RANKER unset built a non-nil d.rankHook, want nil (D-01)")
+	}
+	if d.discoveryNegativeMaxTTL != 36*time.Hour || d.discoveryNoteMaxContentBytes != 4096 {
+		t.Errorf("discovery settings = %v, %d bytes, want the env values 36h and 4096",
+			d.discoveryNegativeMaxTTL, d.discoveryNoteMaxContentBytes)
 	}
 }
 

@@ -391,6 +391,24 @@ func TestStoreDiscoverySupersedes(t *testing.T) {
 		}
 	})
 
+	t.Run("A superseded target is rejected", func(t *testing.T) {
+		disc, _ := originScopes()
+		n1, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		a := sourceNote(disc)
+		a.Content, a.Supersedes = "the changed doc", []string{n1}
+		mustStoreDiscovery(t, d, o.c, a)
+		before := recordIDs(t, st, disc, o.name)
+		again := sourceNote(disc)
+		again.Content, again.Supersedes = "a second change", []string{n1}
+		_, _, err := d.storeDiscovery(ctx, o.c, again)
+		if !errors.Is(err, store.ErrAlreadySuperseded) {
+			t.Fatalf("err = %v, want ErrAlreadySuperseded", err)
+		}
+		if after := recordIDs(t, st, disc, o.name); !slices.Equal(after, before) {
+			t.Fatalf("records %v, want %v unchanged", after, before)
+		}
+	})
+
 	t.Run("Both id and supersedes are rejected", func(t *testing.T) {
 		disc, _ := originScopes()
 		n1, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))

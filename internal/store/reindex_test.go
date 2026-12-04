@@ -543,6 +543,12 @@ func TestReindexResumeTags(t *testing.T) {
 		if q := stringsFromPayload(got[fullID].payload["queries"]); !slices.Equal(q, withQueries.Queries) {
 			t.Errorf("target queries: want %v, got %v", withQueries.Queries, q)
 		}
+		wantVec := l2normalize(embed4Vec(EmbedText(withQueries.Content, withQueries.Tags, withQueries.Queries)))
+		for i := range wantVec {
+			if i >= len(got[fullID].vec) || math.Abs(float64(got[fullID].vec[i]-wantVec[i])) > 1e-4 {
+				t.Fatalf("target vector = %v, want ~%v, the embedding of the content, tags and queries", got[fullID].vec, wantVec)
+			}
+		}
 	})
 }
 

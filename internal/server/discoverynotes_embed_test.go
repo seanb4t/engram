@@ -128,6 +128,29 @@ func TestDiscoveryQueriesEmbedded(t *testing.T) {
 			})
 		}
 	})
+	t.Run("An add_queries update re-embeds with the new query", func(t *testing.T) {
+		f := newNoteFixture(t)
+		rec := &textRecorder{}
+		f.d.em = rec
+		id, err := f.store(storeDiscoveryArgs{
+			Content: "the page says x", Kind: "source", Citations: urlCites(), Queries: []string{"why x"},
+		})
+		if err != nil {
+			t.Fatalf("store: %v", err)
+		}
+		embeds := func() int { rec.mu.Lock(); defer rec.mu.Unlock(); return len(rec.texts) }
+		stored := embeds()
+		if _, err := f.d.updateMemory(f.ctx, f.c, updateArgs{ID: id, AddQueries: []string{"how y"}}); err != nil {
+			t.Fatalf("update: %v", err)
+		}
+		if embeds() == stored {
+			t.Fatal("the update embedded nothing, want a re-embed")
+		}
+		const want = "the page says x\n\nqueries: why x; how y"
+		if got := rec.last(t); got != want {
+			t.Fatalf("embedded text = %q, want %q", got, want)
+		}
+	})
 }
 
 func ptr[T any](v T) *T { return &v }

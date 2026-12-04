@@ -289,6 +289,41 @@ func TestSearchDiscoveryURL(t *testing.T) {
 		wantIDs(t, e.byURL(e.me(), u+"/"))
 	})
 
+	t.Run("The newest note comes first", func(t *testing.T) {
+		e := h(t)
+		u := e.url("order")
+		var want []string
+		for range 3 {
+			id, _ := e.put(e.me(), e.source(e.me(), e.repo, u))
+			want = append([]string{id}, want...)
+			e.advance(time.Minute)
+		}
+		if got := e.byURL(e.me(), u); !slices.Equal(got, want) {
+			t.Fatalf("order = %v, want newest first %v", got, want)
+		}
+	})
+
+	t.Run("Only a discovery with a url citation to the address matches", func(t *testing.T) {
+		e := h(t)
+		u, other := e.url("match"), e.url("other")
+		note, _ := e.put(e.me(), e.source(e.me(), e.repo, u))
+		fileCited := e.fact(e.repo, u, "")
+		fileCited.Citations = []citationArg{{Kind: "file", Ref: u}}
+		e.put(e.me(), fileCited)
+		split := e.fact(e.repo, other, "")
+		split.Citations = append(split.Citations, citationArg{Kind: "file", Ref: u})
+		e.put(e.me(), split)
+		curatedScope := "repo:notes/" + e.urlTag
+		t.Cleanup(func() { _ = e.st.DeleteAll(context.Background(), curatedScope, store.Authenticated(e.owner)) })
+		if _, _, err := e.d.storeMemory(e.ctx, e.me(), storeArgs{
+			Content: "a decision cited to the page", Scope: curatedScope, Source: "user-said", Category: "decision",
+			Citations: []citationArg{{Kind: "url", Ref: u}},
+		}); err != nil {
+			t.Fatalf("storeMemory: %v", err)
+		}
+		wantIDs(t, e.byURL(e.me(), u), note)
+	})
+
 	t.Run("Both query and url are rejected", func(t *testing.T) {
 		e := h(t)
 		_, err := e.d.searchDiscovery(e.ctx, e.me(), searchDiscoveryArgs{Query: "q", URL: e.url("a")})
