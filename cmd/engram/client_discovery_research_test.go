@@ -141,6 +141,7 @@ func TestCLIDiscoveryResearch(t *testing.T) {
 		got = nil
 		_, _, err := runClient(t, "search-discovery", "--server", url)
 		assertExitCode(t, err, exitUsage)
+		assertEnvelopePassthrough(t, err, "field=query hint=required")
 		if got != nil {
 			t.Error("a request was sent with neither --query nor --url")
 		}

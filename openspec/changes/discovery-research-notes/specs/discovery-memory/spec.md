@@ -523,13 +523,19 @@ A `map` or `fact` SHALL keep its current cap.
 ### Requirement: A research note goes to the user tier or one repository
 
 The `scope` of a `source` or `negative` discovery SHALL be `discovery:user` or a
-`discovery:repo:` scope with a tail. Any other scope SHALL fail with `field=scope hint=prefix`.
-A note in `discovery:user` SHALL follow the read rule of the user tier.
+`discovery:repo:` scope with a tail. A user-tier scope with a tail SHALL fail as the user-tier
+rule states, with `field=scope hint=format`. Any other scope SHALL fail with
+`field=scope hint=prefix`. A note in `discovery:user` SHALL follow the read rule of the user tier.
 
 #### Scenario: A project scope is rejected for a source note
 
 - **WHEN** the caller stores a `source` discovery in `discovery:project:x`
 - **THEN** the call fails with `field=scope hint=prefix`
+
+#### Scenario: A tailed user-tier scope is rejected for a source note
+
+- **WHEN** the caller stores a `source` discovery in `discovery:user:x`
+- **THEN** the call fails with `field=scope hint=format`, as the user-tier rule states
 
 #### Scenario: A repository scope is accepted
 

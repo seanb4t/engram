@@ -421,6 +421,11 @@ func TestStoreDiscoveryNoteScope(t *testing.T) {
 		_, err := f.store(storeDiscoveryArgs{Content: "x", Kind: "source", Scope: "discovery:project:x", Citations: urlCites()})
 		wantEnvelope(t, err, "scope", "prefix")
 	})
+	t.Run("A tailed user-tier scope is rejected for a source note", func(t *testing.T) {
+		f := newNoteFixture(t)
+		_, err := f.store(storeDiscoveryArgs{Content: "x", Kind: "source", Scope: "discovery:user:x", Citations: urlCites()})
+		wantEnvelope(t, err, "scope", "format")
+	})
 	t.Run("A repository scope with no repository is rejected", func(t *testing.T) {
 		f := newNoteFixture(t)
 		_, err := f.store(storeDiscoveryArgs{Content: "x", Kind: "negative", Scope: "discovery:repo:",

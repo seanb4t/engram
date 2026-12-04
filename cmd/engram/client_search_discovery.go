@@ -33,7 +33,7 @@ var searchDiscoveryCmd = &cobra.Command{
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		if searchDiscoveryQuery == "" && searchDiscoveryURL == "" {
-			return usageErrorf("--query or --url is required")
+			return usageErrorf("field=query hint=required: --query or --url is required")
 		}
 		client, format, timeout, err := clientFromFlags(cmd)
 		if err != nil {

@@ -259,7 +259,9 @@ rule.
 ### D11: Scope of a research note
 
 A `source` or `negative` must be in `discovery:user` or in a `discovery:repo:` scope with a
-non-empty tail. Any other scope fails with `hint=prefix`. The server cannot know who can read a
+non-empty tail. A user-tier scope with a tail, such as `discovery:user:x`, fails first with the
+user-tier rule, `hint=format`, as every write does. Any other scope fails with `hint=prefix`. The
+server cannot know who can read a
 source, so the agent chooses, and the skill states the rule: a public source goes to
 `discovery:user`, and a source private to one repository stays in that repository. A note in
 `discovery:user` follows the user-tier read rule unchanged: it is owner-only and never becomes
