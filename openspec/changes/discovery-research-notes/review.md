@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-04T02:53:56+00:00
-head: 0429bc432ce0f6bad27747bb05828a41d8a78e0a
-round: 7
+reviewed_at: 2026-12-04T03:17:07+00:00
+head: 3021249262eb9330cbad973321fada5d63a999b1
+round: 8
 next_id: 196
 lenses:
   spec-lint: not-applicable
@@ -19,9 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-193 | verify | blocker | in-change | I7 names internal/server/protoconv.go as an Enforced path of the Connect notice, but protoconv.go maps no origin or notice. The Connect lane sets both in memoryToProto in internal/server/connectapi.go. | design.md > Invariants — "I7: Each read lane marks a record with external origin with the notice. Enforced:" | In design.md I7, replace internal/server/protoconv.go with internal/server/connectapi.go (memoryToProto), and name TestConnectDiscoveryResearch and TestCLIDiscoveryResearch beside TestExternalNotice for the Connect and CLI lanes. |  | severity? should-fix 0.73 | wrong-behaviour |
-| R-194 | verify | should-fix | in-change | engram store-discovery with an empty --content fails locally with a plain usage message that has no field= or hint=. store_discovery and StoreDiscovery reject the same input with field=content hint=required. The requirement asks the CLI lane to reject the same inputs with the same field and hint. This is the same kind of gap as R-108, which the search-discovery fix closed. | cmd/engram/client_store_discovery.go:41 — "return usageErrorf("--content is required")" | Return usageErrorf("field=content hint=required: --content is required"), as client_search_discovery.go does for --query, and assert the envelope with assertEnvelopePassthrough in TestCLIDiscoveryResearch. |  |  | wrong-behaviour |
-| R-195 | verify | should-fix | in-change | covered row 'The CLI looks up by URL' has no verification run | review > not-run — "The CLI looks up by URL" | run the covering test and record it in verification-runs.txt |  |  | unmet-requirement |
 
 ## Repeats
 
@@ -42,10 +39,11 @@ None.
 | 5 | implementation | retry | e834c5081d9faae38d17066072bb18df4172cc71 | ce7ef86bc637ad8b7f61227e949f44e11ef597118cd7b6d0acda60ccaba33b18 | 752bf8304bd6 | approve | 0 | 0 | 0 | 22 |  |
 | 6 | implementation | pass | 04857d57bfe5306e8c9a51237d1b985f8a8ca8d3 | c62f8f7981944093fd7fa2e573e327e0124afa540480df2ef50038969ec6a42d | b96761366738 | changes-requested | 2 | 0 | 0 | 0 |  |
 | 7 | implementation | pass | 0429bc432ce0f6bad27747bb05828a41d8a78e0a | 0d786868532740a1a7f2d9d849b8bda52671cec19ec486911d1a8656599d3023 | 76a304657e38 | changes-requested | 3 | 0 | 0 | 2 |  |
+| 8 | implementation | retry | 3021249262eb9330cbad973321fada5d63a999b1 | 509ff32ec80635866a76f614d16b7705d5ccb91d346d72e29174568f4a3a770a | 76a304657e38 | approve | 0 | 0 | 0 | 2 |  |
 
 ## Judge
 
-judge: 4 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -155,7 +153,7 @@ judge: 4 questions, 0.000 USD
 | Connect rejects a negative note without an expiry | internal/server/connect_discovery_research_test.go: TestConnectDiscoveryResearch/Connect rejects a negative note without an expiry | covered | pass | 7 |
 | Connect stores a negative note without a citation | internal/server/connect_discovery_research_test.go: TestConnectDiscoveryResearch/Connect stores a negative note without a citation | covered | pass | 7 |
 | The CLI stores a negative note without a citation | cmd/engram/client_discovery_research_test.go: TestCLIDiscoveryResearch/The CLI stores a negative note without a citation | covered | pass | 7 |
-| The CLI looks up by URL | cmd/engram/client_discovery_research_test.go: TestCLIDiscoveryResearch/The CLI looks up by URL, TestCLIDiscoveryResearch/--url; internal/server/connect_discovery_research_test.go: TestConnectDiscoveryResearch/A URL lookup takes the same default k on each lane | covered | not-run | 7 |
+| The CLI looks up by URL | cmd/engram/client_discovery_research_test.go: TestCLIDiscoveryResearch/The CLI looks up by URL, TestCLIDiscoveryResearch/--url; internal/server/connect_discovery_research_test.go: TestConnectDiscoveryResearch/A URL lookup takes the same default k on each lane | covered | pass | 7 |
 | store_rule cannot replace a source note | internal/server/discoverynotes_origin_test.go: TestStoreRuleRejectsExternalOrigin/store_rule cannot replace a source note (MCP and Connect) | covered | pass | 7 |
 | StoreRule cannot replace an external fact | internal/server/discoverynotes_origin_test.go: TestStoreRuleRejectsExternalOrigin/StoreRule cannot replace an external fact (Connect lane asserts CodeFailedPrecondition and the text) | covered | pass | 7 |
 | A legacy external record is protected | internal/server/discoverynotes_origin_test.go: TestStoreRuleRejectsExternalOrigin/A legacy external record is protected | covered | pass | 7 |
@@ -163,10 +161,11 @@ judge: 4 questions, 0.000 USD
 
 ### Not run
 
-- The CLI looks up by URL: The CLI subtests assert the request carries only url and that every returned record is printed; the Connect subtest asserts SearchDiscoveries by url returns as many records as the core search_discovery path (8 of 10).
+None.
 
 ## Verification runs
 
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCLIDiscoveryResearch$/^(The_CLI_looks_up_by_URL|--url)$' # TestCLIDiscoveryResearch/The CLI looks up by URL and --url`
 - exit 0: `gh issue view 1077 -R seanb4t/engram --json state`
 - exit 0: `rg -n 'DiscoveryUser = "discovery:user"' internal/scope/tier.go`
 - exit 0: `gh issue view 1093 -R seanb4t/engram --comments`
@@ -289,10 +288,12 @@ judge: 4 questions, 0.000 USD
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestStoreRuleRejectsExternalOrigin$/^store_rule_cannot_replace_a_source_note$' # TestStoreRuleRejectsExternalOrigin/store_rule cannot replace a source note`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestStoreRuleRejectsExternalOrigin$/^StoreRule_cannot_replace_an_external_fact$' # TestStoreRuleRejectsExternalOrigin/StoreRule cannot replace an external fact`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestStoreRuleRejectsExternalOrigin$/^An_internal_record_can_still_be_replaced$' # TestStoreRuleRejectsExternalOrigin/An internal record can still be replaced`
-- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCLIDiscoveryResearch$/^(The_CLI_looks_up_by_URL|--url)$' # TestCLIDiscoveryResearch/The CLI looks up by URL and --url`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestSearchDiscoveryURL$/^A_URL_lookup_with_kind_is_rejected$' # TestSearchDiscoveryURL/A URL lookup with kind is rejected`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestStoreDiscoverySupersedes$/^A_replace_by_id_keeps_the_chain$' # TestStoreDiscoverySupersedes/A replace by id keeps the chain`
 - exit 0: `go test -count=1 -v ./internal/server -run '^TestStoreDiscoveryNoteScope$/^A_tailed_user\-tier_scope_is_rejected_for_a_source_note$' # TestStoreDiscoveryNoteScope/A tailed user-tier scope is rejected for a source note`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCLIDiscoveryResearch$/^The_CLI_looks_up_by_URL$' # TestCLIDiscoveryResearch/The CLI looks up by URL`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCLIDiscoveryResearch$/^\-\-url$' # TestCLIDiscoveryResearch/--url`
+- exit 0: `go test -count=1 -v ./cmd/engram -run '^TestCLIDiscoveryResearch$/^An_empty_\-\-content_is_rejected$' # TestCLIDiscoveryResearch/An empty --content is rejected`
 
 ## Dropped
 
@@ -300,21 +301,10 @@ None.
 
 ## Lens notes
 
-- verify: D2 places the query caps beside maxDiscoveryCitations; at head they are store.MaxDiscoveryQueries and kin in internal/store/boundedread.go, aliased in internal/server/discoverynotes.go. One copy of each value, so no drift consequence.
-- verify: The legacy url-cited scenario is proven at fromPayload (internal/store/discoverypayload_test.go); get_memory reads through Store.Get and fromPayload, and TestStoreRuleRejectsExternalOrigin/A legacy external record is protected exercises a legacy record at the server.
-- verify: Prior rows R-107 and R-108 belong to requirements of other batches and are not re-checked here.
-- verify: R-107 (fixed) is gone at head: the requirement now states that a tailed user-tier scope fails with field=scope hint=format, rejectUserTierTail runs first in validateStoreDiscovery, and TestStoreDiscoveryNoteScope asserts field=scope hint=format for discovery:user:x.
-- verify: R-108 (fixed) belongs to the requirement 'Every lane applies the same discovery rules', which another batch grades; not re-read here.
-- verify: I3 names internal/server/tools.go as its Enforced path; the check itself is parseDiscoveryNotAfter in internal/server/discoverynotes.go, called from deps.storeDiscovery at internal/server/tools.go:1816, so the invariant holds through that call.
-- verify: All verification runs passed (0 failed), including the per-scenario subtest runs of each requirement of this batch; the store, server and recall tests run against a real Qdrant on a fake clock.
-- verify: R-108 is gone at head: client_search_discovery.go:36 returns field=query hint=required, and TestCLIDiscoveryResearch/--url asserts the envelope with assertEnvelopePassthrough.
-- verify: unlisted-edge: an empty --content on engram store-discovery is covered by no scenario and not listed in Not covered; raised as ver-1.
-- verify: The Connect subtests run on the cookie lane with a CSRF token rather than a bearer token; the lane changes only the CSRF gate, not validation, so the scenarios still hold.
-- verify: D1 and D16 hold at head: StoreDiscoveryRequest.citations keeps only max_items 50, kind allows map, fact, source and negative, and the field numbers are queries 8, providers 9, not_after 10, supersedes 11, url 4, add_queries 7 and Memory 37 to 40.
-- verify: D12 holds at head: deps.storeRule reads the record after OwnedOrAbsent and returns errExternalOriginRule before Embed, MintShortID or Upsert, so the rejection writes nothing; connectError maps the sentinel to failed_precondition.
-- verify: I2 holds: the store_rule bar is in internal/server/rules.go, the url-cited category=rule bar is in validateStoreArgs (internal/server/tools.go), and supersedeMemory and its validate_only preview call rejectExternalRuleCorrection; TestStoreRuleRejectsExternalOrigin and TestExternalOriginRulePaths exist and passed (verification runs 28, 29, 69, 120-122).
-- verify: The legacy subtest writes through Store.Upsert with an empty Origin, and payload() writes the origin key only when it is set, so the test exercises the read-time derivation in fromPayload as the scenario asks.
-- verify: deps.storeRule reads the record with Get and writes with Upsert without the per-record lock that Store.Replace takes; a concurrent replace by the same owner can land between them, but the resulting rule holds only the store_rule content, so no external text becomes a rule. No finding.
+- verify: Retry with retry requirements: none, so no requirement is graded and no matrix row is written.
+- verify: R-193 is gone: design.md I7 now names internal/server/connectapi.go (memoryToProto) as the Connect enforcement, and memoryToProto sets Origin and Notice at connectapi.go:122-123.
+- verify: R-194 is gone: cmd/engram/client_store_discovery.go:41 returns usageErrorf("field=content hint=required: ..."), and TestCLIDiscoveryResearch/An empty --content is rejected asserts that envelope through assertEnvelopePassthrough (a strings.Contains check) and that no request was sent; verification run 128 passed.
+- verify: Outside the lines changed for the fixes: the storeDiscoveryCmd doc comment (client_store_discovery.go:33) still says a kind outside map/fact is rejected, and the --scope help (line 94) names only discovery:repo:<repo>, though source and negative notes and discovery:user are now accepted. These are stale help text only.
 
 ## Ledger
 
@@ -347,8 +337,8 @@ None.
 | R-106 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"External origin never reverts"] | resolved | resolved in round 5 from fixed 7203d4b0265efaa517fa4b4001613876a67ce5ee | 4 |  |  | the requirement 'External origin never reverts' is PARTIAL: The code carries the mark on update, supersession and replace by id, and the update and supersession scenarios are proven. The only tests of 'Replace by id keeps the mark' assert origin but not kind map, so they pass even if the replace wrote nothing (ver-1). |
 | R-107 | 6 | 7 | blocker | in-change | unmet-requirement | ["artifact",["specs/discovery-memory/spec.md","Requirement: A research note goes to the user tier or one repository"],"Any other scope SHALL fail with `field=scope hint=prefix`."] | resolved | resolved in round 7 from fixed 7c9d037fe95254cfa6a4a6a46899097155338a74 | 6 |  | severity? should-fix 0.71 | A source or negative note in a tailed user-tier scope such as discovery:user:x fails with field=scope hint=format, because rejectUserTierTail runs before validateResearchNoteScope. The requirement says any scope other than discovery:user or discovery:repo:<tail> fails with hint=prefix. No scenario and no Not covered line covers this input. |
 | R-108 | 6 | 7 | should-fix | in-change | unmet-requirement | ["path","cmd/engram/client_search_discovery.go",36] | resolved | resolved in round 7 from fixed 7c9d037fe95254cfa6a4a6a46899097155338a74 | 6 |  |  | engram search-discovery with neither --query nor --url fails locally with a plain usage message that carries no field= or hint=, while search_discovery and SearchDiscoveries reject the same input with field=query hint=required. The requirement asks every lane to reject the same inputs with the same field and hint, and the CLI test asserts only the exit code. |
-| R-193 | 7 | 7 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I7: Each read lane marks a record with external origin with the notice. Enforced:"] | fixed | 630f145ae7686ff922704ae0caeaeeef3c39a183 | 7 |  | severity? should-fix 0.73 | I7 names internal/server/protoconv.go as an Enforced path of the Connect notice, but protoconv.go maps no origin or notice. The Connect lane sets both in memoryToProto in internal/server/connectapi.go. |
-| R-194 | 7 | 7 | should-fix | in-change | wrong-behaviour | ["path","cmd/engram/client_store_discovery.go",41] | fixed | 630f145ae7686ff922704ae0caeaeeef3c39a183 | 7 |  |  | engram store-discovery with an empty --content fails locally with a plain usage message that has no field= or hint=. store_discovery and StoreDiscovery reject the same input with field=content hint=required. The requirement asks the CLI lane to reject the same inputs with the same field and hint. This is the same kind of gap as R-108, which the search-discovery fix closed. |
+| R-193 | 7 | 8 | blocker | in-change | wrong-behaviour | ["artifact",["design.md","Invariants"],"I7: Each read lane marks a record with external origin with the notice. Enforced:"] | resolved | resolved in round 8 from fixed 630f145ae7686ff922704ae0caeaeeef3c39a183 | 7 |  | severity? should-fix 0.73 | I7 names internal/server/protoconv.go as an Enforced path of the Connect notice, but protoconv.go maps no origin or notice. The Connect lane sets both in memoryToProto in internal/server/connectapi.go. |
+| R-194 | 7 | 8 | should-fix | in-change | wrong-behaviour | ["path","cmd/engram/client_store_discovery.go",41] | resolved | resolved in round 8 from fixed 630f145ae7686ff922704ae0caeaeeef3c39a183 | 7 |  |  | engram store-discovery with an empty --content fails locally with a plain usage message that has no field= or hint=. store_discovery and StoreDiscovery reject the same input with field=content hint=required. The requirement asks the CLI lane to reject the same inputs with the same field and hint. This is the same kind of gap as R-108, which the search-discovery fix closed. |
 | R-195 | 7 | 7 | should-fix | in-change | unmet-requirement | ["artifact",["review","not-run"],"The CLI looks up by URL"] | refuted | Run line 123 ran both subtests in one -run regex and passed. The merge matches the --url name only alone, so round 8 runs each subtest on its own line. |  |  |  | covered row 'The CLI looks up by URL' has no verification run |
 
 ## Reviewed files
@@ -361,12 +351,12 @@ None.
 | charts/engram/values.yaml | 6bf4ccfa4a97c73ad4d93e870c08be11091cf966 |
 | cmd/engram/client_common.go | d14ae4eca944c568a2c9f664120e4aac978ac26c |
 | cmd/engram/client_delete.go | 1ef5433b9bcfe7307b852629417ae11ffe2b3229 |
-| cmd/engram/client_discovery_research_test.go | d881f7876e8373a94f8b2aa18b04647c213fc98d |
+| cmd/engram/client_discovery_research_test.go | 32237449fd0815e2eb93aa5bd4e78219de3e8710 |
 | cmd/engram/client_due.go | c9f3905f5de0e70e96195a4483c0ead7212c57a2 |
 | cmd/engram/client_get.go | f04e1a04cc384c2db90876bde7814e2bf8a3ce2c |
 | cmd/engram/client_related.go | f1fe1ff97bbc03e5c0014aafc4638fc314bdf117 |
 | cmd/engram/client_search_discovery.go | 02c0be8dd7e83e692cebda2675a5f46caa1d22b0 |
-| cmd/engram/client_store_discovery.go | 8b05491bef4d4f569adf2d7b2f8a5a312e30636a |
+| cmd/engram/client_store_discovery.go | c57c4d15d46871154d204fdab334ec73a8584304 |
 | cmd/engram/client_supersede.go | ae521036372ffc3d7bcf1d7e909afbe3110d3f10 |
 | cmd/engram/client_update.go | 766a0667768a49304a7e548c244313396584ff6b |
 | cmd/engram/client_writes_test.go | 27f77d8bc55da85b7d08969a7bdfb16ff5e1e918 |
@@ -509,7 +499,7 @@ None.
 | internal/worker/due_test.go | c03c40e9a1e0fd6552b240c0e015974f9f979871 |
 | openspec/changes/discovery-research-notes/.openspec.yaml | dbafb7240a14b470fc9bd94158326c3c51531973 |
 | openspec/changes/discovery-research-notes/clarify.md | e5fc6c3b16662b6844feb2eb32ae351014f1e735 |
-| openspec/changes/discovery-research-notes/design.md | d0717342213a31f4056d86ce4d5a54fc61541dca |
+| openspec/changes/discovery-research-notes/design.md | 1f19e4d60e1a477cf107f07721fc025b4325d5d2 |
 | openspec/changes/discovery-research-notes/proposal.md | 424523a635c1589d8f5e83654d05726629aca480 |
 | openspec/changes/discovery-research-notes/specs/discovery-memory/spec.md | 6ae3d9c5e079c74ce70dca31aab5243b732903a4 |
 | openspec/changes/discovery-research-notes/specs/rule-memory/spec.md | 3ce9d20495e5a7f637cfbca9ff514f1c64c6ad8e |
