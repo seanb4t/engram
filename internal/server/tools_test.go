@@ -4610,12 +4610,12 @@ func TestSupersedeMemoryKeyedPostWriteReReadPrefersPersisted(t *testing.T) {
 	}
 }
 
-// TestSupersedeMemoryDiscoveryTarget (IN-02) exercises superseding a
+// TestStoreDiscoverySupersedesADiscovery (IN-02) exercises superseding a
 // discovery-category target and pins WR-01's SearchDiscovery soft-hide gate
 // end to end through the handler. As of discovery-research-notes D9 a
 // discovery is superseded through store_discovery with supersedes, and
 // supersede_memory rejects it (TestSupersedeMemoryRejectsDiscovery).
-func TestSupersedeMemoryDiscoveryTarget(t *testing.T) {
+func TestStoreDiscoverySupersedesADiscovery(t *testing.T) {
 	d := testDeps(t)
 	ctx := authedContext(t, "sub-supersede-disc")
 	c := callerFor(ctx, t)

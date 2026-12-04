@@ -27,11 +27,10 @@ func storeDiscoveryStub(got **engramv1.StoreDiscoveryRequest) *stubEngramService
 }
 
 // resetResearchFlags resets cmd like resetCommandFlagState and then clears
-// the StringArray-backed vars of the research-note flags. That helper skips
-// only stringSlice flags, so its Set(DefValue) appends "[]" to a
-// StringArray once the flag latched as changed, and resetClientFlags does
-// not clear the new StringSlice var of --supersedes. The clearing cleanup is
-// registered first, so it runs after the helper's own cleanup.
+// the vars of the research-note list flags. resetCommandFlagState leaves a
+// list flag's value alone, and resetClientFlags does not clear these vars.
+// The clearing cleanup is registered first, so it runs after the helper's
+// own cleanup.
 func resetResearchFlags(t *testing.T, cmd *cobra.Command) {
 	t.Helper()
 	clearArrays := func() {

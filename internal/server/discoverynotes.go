@@ -160,8 +160,9 @@ func (d *deps) parseDiscoveryNotAfter(kind, raw string, now time.Time) (*time.Ti
 	return &t, nil
 }
 
-// validateStoreDiscovery checks every argument of store_discovery that needs
-// no clock and no store read. It returns the queries without duplicates.
+// validateStoreDiscovery checks the arguments of store_discovery that need no
+// clock and no store read. not_after and the supersedes targets are checked
+// later. It returns the queries without duplicates.
 func (d *deps) validateStoreDiscovery(a storeDiscoveryArgs) ([]string, error) {
 	if a.Content == "" {
 		return nil, argErrf(classMalformed, HintRequired, "content", "content is required")

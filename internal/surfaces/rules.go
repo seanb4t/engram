@@ -238,9 +238,9 @@ const RuleMarkDueSnoozeRequiresUntil = "mark-due-snooze-requires-until"
 // until on any action other than snooze.
 const RuleMarkDueUntilOnlyForSnooze = "mark-due-until-only-for-snooze"
 
-// The research-note rules of discovery-research-notes. Each is a cross-field
-// rejection of store_discovery, search_discovery, update_memory or
-// supersede_memory, so each goes through conditionalErrf.
+// The research-note rules. Each rejects a call to store_discovery,
+// search_discovery, update_memory or supersede_memory, and the server raises
+// each through conditionalErrf.
 const (
 	// RuleNegativeRequiresQueries rejects a negative discovery without
 	// queries (design D7).
@@ -415,6 +415,8 @@ var rules = []ConditionalRule{
 		declared: true,
 	},
 	{
+		// SurfaceFields: providers marks store_discovery. schedule_memory
+		// also takes not_after, and the rule does not apply there.
 		ID:            RuleNegativeRequiresNotAfter,
 		Sentence:      "a negative discovery requires not_after",
 		Fields:        []string{"not_after"},
@@ -437,6 +439,8 @@ var rules = []ConditionalRule{
 		declared: true,
 	},
 	{
+		// SurfaceFields: a surface states the rule only where it offers both
+		// fields.
 		ID:            RuleSearchDiscoveryQueryOrURL,
 		Sentence:      "query and url are mutually exclusive",
 		Fields:        []string{"url"},
@@ -455,6 +459,8 @@ var rules = []ConditionalRule{
 		declared:      true,
 	},
 	{
+		// SurfaceFields: providers marks store_discovery. supersede_memory
+		// also takes supersedes, and the rule does not apply there.
 		ID:            RuleStoreDiscoveryIDOrSupersedes,
 		Sentence:      "store_discovery takes id or supersedes, not both",
 		Fields:        []string{"supersedes"},
@@ -463,6 +469,7 @@ var rules = []ConditionalRule{
 		declared:      true,
 	},
 	{
+		// SurfaceFields: providers marks store_discovery, as above.
 		ID:            RuleStoreDiscoverySupersedesDiscoveryOnly,
 		Sentence:      "store_discovery supersedes only discoveries",
 		Fields:        []string{"supersedes"},
@@ -471,6 +478,9 @@ var rules = []ConditionalRule{
 		declared:      true,
 	},
 	{
+		// SurfaceFields: validate_only marks supersede_memory.
+		// store_discovery also takes supersedes, and the rule does not apply
+		// there.
 		ID:            RuleSupersedeMemoryNoDiscoveryTarget,
 		Sentence:      "supersede_memory takes no discovery target, use store_discovery with supersedes",
 		Fields:        []string{"supersedes"},

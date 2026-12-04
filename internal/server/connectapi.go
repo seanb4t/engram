@@ -459,8 +459,8 @@ func (a *engramAPI) SearchDiscoveries(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
-	// A query search keeps the Connect default of 20. A URL lookup is new, so
-	// it takes the default of the core, as the MCP lane does.
+	// A query search keeps the Connect default of 20. A URL lookup takes the
+	// default of the core, 8, as the MCP lane does.
 	k := req.Msg.K
 	if k == 0 && req.Msg.Url == "" {
 		k = 20

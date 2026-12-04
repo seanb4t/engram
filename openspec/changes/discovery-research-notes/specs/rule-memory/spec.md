@@ -22,7 +22,7 @@ record with external origin. The rejection SHALL write nothing.
 - **WHEN** a bearer caller sends `StoreRule` with `id` naming that discovery
 - **THEN** the error is a Connect `failed_precondition` with "a record with external origin never becomes a rule"
 
-#### Scenario: A legacy external record is protected before the migration
+#### Scenario: A legacy external record is protected
 
 - **GIVEN** a legacy `fact` discovery with a `url` citation and no stored `origin` key
 - **WHEN** its owner calls `store_rule` with `id` naming it

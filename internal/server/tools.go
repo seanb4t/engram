@@ -1380,9 +1380,9 @@ func validateStoreArgs(a storeArgs, maxSummaryBytes int, caps memoryWriteCaps) e
 	if err := checkTags(a.Tags, caps.tags, caps.tagBytes); err != nil {
 		return err
 	}
-	// The MCP store_memory, schedule_memory and supersede_memory accept any
-	// category, so a url-cited write could otherwise produce a rule that
-	// holds external content (discovery-research-notes D12).
+	// store_memory, schedule_memory and supersede_memory accept category=rule,
+	// so this check keeps a url-cited write from making a rule that holds
+	// external content.
 	if a.Category == "rule" && slices.ContainsFunc(a.Citations, func(c citationArg) bool { return c.Kind == "url" }) {
 		return errExternalOriginRule
 	}
@@ -2372,10 +2372,8 @@ func recallResultMap(base map[string]any, crossSpine bool, cov scopeCoverage) ma
 }
 
 func (d *deps) searchDiscovery(ctx context.Context, c caller, a searchDiscoveryArgs) ([]store.Memory, error) {
-	// D-06a: searchDiscoveryArgs.Query carries omitempty now; this is the
-	// sole remaining guard, shared by both lanes (MCP search_discovery and
-	// Connect SearchDiscoveries both build searchDiscoveryArgs before
-	// calling here).
+	// The argument checks of both lanes: MCP search_discovery and Connect
+	// SearchDiscoveries both build searchDiscoveryArgs and call here.
 	if a.Query != "" && a.URL != "" {
 		return nil, declaredRuleErr(classMalformed, surfaces.RuleSearchDiscoveryQueryOrURL)
 	}
@@ -2555,10 +2553,10 @@ func (d *deps) updateMemory(ctx context.Context, c caller, a updateArgs) (mutati
 		}
 		return mutationResult{ID: cur.ID, ShortID: cur.ShortID}, nil
 	}
-	// Content and/or tags changed: the embedded document changes. Re-embed with
-	// the content and tag set that will persist — the replacement when
-	// supplied, else the current value. This re-embeds even on a tags-only
-	// change, since tags are part of EmbedText.
+	// Content, tags or queries changed: the embedded document changes.
+	// Re-embed with the content, tags and queries that will persist — the
+	// replacement when supplied, else the current value. A tags-only or
+	// queries-only change re-embeds too, since both are part of EmbedText.
 	contentToStore := cur.Content
 	if a.Content != nil {
 		contentToStore = *a.Content
@@ -2856,11 +2854,13 @@ func (d *deps) resolveAndAuthorizeSupersedeTargets(ctx context.Context, c caller
 	return out, nil
 }
 
-// validateSupersedeTargetState is stage two of supersede_memory's split
+// validateSupersedeTargetState is stage two of the split supersede
 // preflight (Classes 3-4 of 4), run over the resolved, owner-verified pairs
-// resolveAndAuthorizeSupersedeTargets returned. Both classes operate only on
+// resolveAndAuthorizeSupersedeTargets returned. Every class operates only on
 // records the caller provably owns — nothing here can be reached by a
 // non-owned or nonexistent target, since those were rejected in stage one.
+// supersede_memory passes allowDiscovery false, so Class 3b rejects a
+// discovery target. store_discovery with supersedes passes true.
 func (d *deps) validateSupersedeTargetState(_ context.Context, _ caller, targets []resolvedSupersedeTarget, allowDiscovery bool) error {
 	// Class 3 — rule immutability (CR-02): list_rules relies on Store.List's
 	// unconditional superseded_by gate to present the "complete rule set" —

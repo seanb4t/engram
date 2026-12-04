@@ -290,8 +290,7 @@ func wantWireOrigin(t *testing.T, label string, r map[string]any, external bool)
 }
 
 // TestExternalNotice covers the MCP scenarios of the requirement "A read
-// marks external content as data". Connect and the CLI are tasks 6.2 and
-// 6.3.
+// marks external content as data".
 func TestExternalNotice(t *testing.T) {
 	d, _ := newOriginDeps(t)
 	o := newOriginOwner("origin-notice")
@@ -547,11 +546,9 @@ func TestSupersedeMemoryRejectsDiscovery(t *testing.T) {
 	})
 }
 
-// TestExternalOriginRulePaths covers the finding of task 5.5: the MCP
-// store_memory, schedule_memory and supersede_memory handlers accept
-// category=rule, so each rejects it on a result with external origin. The
-// Connect SupersedeMemory request has no category allowlist and shares the
-// core.
+// TestExternalOriginRulePaths checks that store_memory, schedule_memory,
+// supersede_memory, its validate_only preview and Connect SupersedeMemory
+// reject a category=rule write whose result has external origin.
 func TestExternalOriginRulePaths(t *testing.T) {
 	d, st := newOriginDeps(t)
 	o := newOriginOwner("origin-rule-paths")
@@ -704,7 +701,7 @@ func TestStoreRuleRejectsExternalOrigin(t *testing.T) {
 		}
 	})
 
-	t.Run("A legacy external record is protected before the migration", func(t *testing.T) {
+	t.Run("A legacy external record is protected", func(t *testing.T) {
 		for _, lane := range lanes {
 			t.Run(lane.name, func(t *testing.T) {
 				o := newOriginOwner("origin-rule-legacy")
