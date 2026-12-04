@@ -124,6 +124,15 @@ func (s *spyStore) record(method, owner string, args any) {
 	s.calls = append(s.calls, spyCall{Method: method, Owner: owner, Args: args})
 }
 
+func (s *spyStore) Replace(ctx context.Context, m store.Memory, vec []float32) error {
+	s.mu.Lock()
+	if cur, ok := s.records[m.ID]; ok {
+		m.Supersedes, m.SupersededBy = cur.Supersedes, cur.SupersededBy
+	}
+	s.mu.Unlock()
+	return s.Upsert(ctx, m, vec)
+}
+
 func (s *spyStore) Upsert(_ context.Context, m store.Memory, _ []float32) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -232,7 +232,9 @@ not-found discipline and the race handling are the same as `supersede_memory`. A
 target fails with the declared rule `store-discovery-supersedes-discovery-only`
 (`field=supersedes hint=not_applicable`). `id` and `supersedes` together fail with
 `store-discovery-id-or-supersedes` (`field=supersedes hint=mutually_exclusive`). `id` still
-replaces in place. The skill gives the choice: for a changed source, use `supersedes`. For a
+replaces in place, and the replace keeps the stored `supersedes` and `superseded_by` links.
+`Store.Replace` reads them again under the per-record lock that `Update` and `Supersede` take,
+so a typo fix by `id` never breaks a chain. The skill gives the choice: for a changed source, use `supersedes`. For a
 typo, use `id`.
 
 `supersede_memory` gains the opposite check, after the rule check of class 3: a set that holds a

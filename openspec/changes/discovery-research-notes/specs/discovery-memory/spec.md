@@ -436,12 +436,19 @@ whose `ref` equals `url` exactly. Exactly one of `query` and `url` SHALL be set.
 `store_discovery` SHALL accept `supersedes`, a set of discovery ids the caller owns. It SHALL
 store the new discovery and link each target to it, with the rules of `supersede_memory`.
 `supersedes` and `id` SHALL be mutually exclusive, and each target SHALL be a discovery.
+A replace by `id` SHALL keep the stored `supersedes` and `superseded_by` links of the record.
 
 #### Scenario: A changed source keeps its history
 
 - **GIVEN** the caller owns `source` note N1
 - **WHEN** the caller stores `source` note N2 with `supersedes` naming N1
 - **THEN** N1 carries `superseded_by` N2, N1 leaves recall, and `get_memory` still returns N1
+
+#### Scenario: A replace by id keeps the chain
+
+- **GIVEN** `source` note N2 supersedes `source` note N1
+- **WHEN** the caller replaces N2 by `id`, and then N1 by `id`
+- **THEN** N2 still carries `supersedes` N1, N1 still carries `superseded_by` N2, and N1 stays out of recall
 
 #### Scenario: Both id and supersedes are rejected
 

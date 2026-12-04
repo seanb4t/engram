@@ -1909,6 +1909,9 @@ func (d *deps) storeDiscovery(ctx context.Context, c caller, a storeDiscoveryArg
 	if store.ExternalOrigin(m.Kind, m.Citations) || carriedExternal || anyExternalTarget(targets) {
 		m.Origin = store.OriginExternal
 	}
+	if pointID != "" {
+		return m.ID, m.ShortID, d.st.Replace(ctx, m, vec)
+	}
 	if len(targets) == 0 {
 		return m.ID, m.ShortID, d.st.Upsert(ctx, m, vec)
 	}

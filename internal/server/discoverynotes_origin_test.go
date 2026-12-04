@@ -353,6 +353,35 @@ func TestStoreDiscoverySupersedes(t *testing.T) {
 		}
 	})
 
+	t.Run("A replace by id keeps the chain", func(t *testing.T) {
+		disc, _ := originScopes()
+		n1, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		a := sourceNote(disc)
+		a.Content, a.Supersedes = "the changed doc", []string{n1}
+		n2, _ := mustStoreDiscovery(t, d, o.c, a)
+		for _, id := range []string{n2, n1} {
+			fix := sourceNote(disc)
+			fix.ID, fix.Content = id, "a typo fixed in "+id
+			mustStoreDiscovery(t, d, o.c, fix)
+		}
+
+		if got := getOrigin(t, d, o.c, n2, true); !slices.Equal(got.Supersedes, []string{n1}) {
+			t.Errorf("N2 supersedes = %v, want [%s]", got.Supersedes, n1)
+		}
+		if got := getOrigin(t, d, o.c, n1, true); got.SupersededBy == nil || *got.SupersededBy != n2 {
+			t.Errorf("N1 superseded_by = %v, want %s", got.SupersededBy, n2)
+		}
+		hits, err := d.searchDiscovery(ctx, o.c, searchDiscoveryArgs{Query: "typo", Scope: disc, K: 10})
+		if err != nil {
+			t.Fatalf("searchDiscovery: %v", err)
+		}
+		for _, h := range hits {
+			if h.ID == n1 {
+				t.Errorf("recall holds the superseded N1 %s after its replace", n1)
+			}
+		}
+	})
+
 	t.Run("Both id and supersedes are rejected", func(t *testing.T) {
 		disc, _ := originScopes()
 		n1, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))

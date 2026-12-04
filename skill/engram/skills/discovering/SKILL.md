@@ -124,6 +124,7 @@ any other scope is rejected.
 
 If the source changed, store the new note with `supersedes=[<old id>]`. The
 old note stays fetchable by id. To fix a typo, pass `id` to replace in place.
+The replace keeps the note's supersession links.
 
 - <!-- engram:rule:start store-discovery-id-or-supersedes -->store_discovery takes id or supersedes, not both<!-- engram:rule:end store-discovery-id-or-supersedes -->.
 - <!-- engram:rule:start store-discovery-supersedes-discovery-only -->store_discovery supersedes only discoveries<!-- engram:rule:end store-discovery-supersedes-discovery-only -->.
