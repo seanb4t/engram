@@ -61,5 +61,5 @@
 ## 8. Integration
 
 - [x] 8.1 Measure recall of a set of research notes with and without the queries part on the production embedder, as design.md Risks names. Record the numbers in a comment on #1093. Verify with `gh issue view 1093 -R seanb4t/engram --comments`. Covers: none
-- [ ] 8.2 Run `/sb:openspec-review discovery-research-notes implementation` and fix each blocker. Verify with the verdict line of `review.md`, which is not `changes-requested`. Covers: none
+- [x] 8.2 Run `/sb:openspec-review discovery-research-notes implementation` and fix each blocker. Verify with the verdict line of `review.md`, which is not `changes-requested`. Covers: none
 - [x] 8.3 Run the full gates. Verify with `task && task chart:validate && task ui:build`. Covers: none
