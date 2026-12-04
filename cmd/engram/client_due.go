@@ -68,6 +68,13 @@ func renderDueTable(w io.Writer, msg *engramv1.ListDueResponse) error {
 		_, err := fmt.Fprintln(w, "no record is due")
 		return err
 	}
+	mems := make([]*engramv1.Memory, len(msg.GetRecords()))
+	for i, r := range msg.GetRecords() {
+		mems[i] = r.GetMemory()
+	}
+	if err := writeExternalNotices(w, mems); err != nil {
+		return err
+	}
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	if _, err := fmt.Fprint(tw, "SHORT_ID\tSCOPE\tDUE_KIND\tDUE_AT\tSUMMARY\n"); err != nil {
 		return err

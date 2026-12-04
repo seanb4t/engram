@@ -97,6 +97,9 @@ var supersedeCmd = &cobra.Command{
 			if resp.Msg.GetValidated() && resp.Msg.GetId() == "" {
 				headline = fmt.Sprintf("validated: %d target(s), nothing written", len(resp.Msg.GetSupersedes()))
 			}
+			if err := writeExternalNotices(cmd.OutOrStdout(), resp.Msg.GetTargets()); err != nil {
+				return err
+			}
 			return renderProtoView(cmd.OutOrStdout(), headline, resp.Msg)
 		}
 		return renderJSON(cmd.OutOrStdout(), resp.Msg)

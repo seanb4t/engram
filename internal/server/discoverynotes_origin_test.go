@@ -304,6 +304,15 @@ func TestExternalNotice(t *testing.T) {
 		wantWireOrigin(t, "search_discovery", findRecord(t, got["discoveries"], id), true)
 	})
 
+	t.Run("The get_memory text block starts with the notice", func(t *testing.T) {
+		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
+		structured, text := callToolTextJSON(ctx, t, cs, "get_memory", map[string]any{"id": id})
+		wantWireOrigin(t, "get_memory", structured, true)
+		if want := store.ExternalNotice + "\n\n" + structured["content"].(string); text != want {
+			t.Errorf("text block = %q, want %q", text, want)
+		}
+	})
+
 	t.Run("An internal record carries no notice", func(t *testing.T) {
 		id, _ := mustStoreDiscovery(t, d, o.c, storeDiscoveryArgs{
 			Content: "a map", Kind: "map", Scope: disc, Citations: []citationArg{originFileCite},

@@ -240,3 +240,62 @@ func TestCLIDiscoveryResearch(t *testing.T) {
 		}
 	})
 }
+
+// TestCLINoticeOnEachTextLane covers the text lanes that print a record
+// outside list, search, get and search-discovery: each prints the notice
+// line of a record with external origin before the record.
+func TestCLINoticeOnEachTextLane(t *testing.T) {
+	note := func() *engramv1.Memory {
+		return &engramv1.Memory{Id: "id-note", ShortId: "NOTE000001", Kind: "source", Origin: "external", Notice: researchNotice}
+	}
+	internal := &engramv1.Memory{Id: "id-fact", ShortId: "FACT000001", Category: "gotcha"}
+	cases := []struct {
+		name string
+		cmd  *cobra.Command
+		svc  *stubEngramService
+		args []string
+	}{
+		{"due", dueCmd, &stubEngramService{listDueFn: func(context.Context, *engramv1.ListDueRequest) (*engramv1.ListDueResponse, error) {
+			return &engramv1.ListDueResponse{Records: []*engramv1.DueRecord{{Memory: internal}, {Memory: note()}}}, nil
+		}}, []string{"due"}},
+		{"related", relatedCmd, &stubEngramService{relatedFn: func(context.Context, *engramv1.RelatedMemoriesRequest) (*engramv1.RelatedMemoriesResponse, error) {
+			return &engramv1.RelatedMemoriesResponse{Anchor: internal, Related: []*engramv1.RelatedMemory{{Memory: note()}}}, nil
+		}}, []string{"related", "FACT000001"}},
+		{"the update preview", updateCmd, &stubEngramService{getFn: func(context.Context, *engramv1.GetMemoryRequest) (*engramv1.GetMemoryResponse, error) {
+			return &engramv1.GetMemoryResponse{Memory: note()}, nil
+		}}, []string{"update", "NOTE000001", "--tags", "a"}},
+		{"the delete preview", deleteCmd, &stubEngramService{getFn: func(context.Context, *engramv1.GetMemoryRequest) (*engramv1.GetMemoryResponse, error) {
+			return &engramv1.GetMemoryResponse{Memory: note()}, nil
+		}}, []string{"delete", "NOTE000001"}},
+		{"supersede --validate-only", supersedeCmd, &stubEngramService{supersedeFn: func(context.Context, *engramv1.SupersedeMemoryRequest) (*engramv1.SupersedeMemoryResponse, error) {
+			return &engramv1.SupersedeMemoryResponse{Validated: true, Supersedes: []string{"id-note"}, Targets: []*engramv1.Memory{note()}}, nil
+		}}, []string{"supersede", "--content", "c", "--scope", "repo:a", "--source", "user-said", "--category", "gotcha", "--supersedes", "NOTE000001", "--validate-only"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resetClientFlags(t)
+			resetCommandFlagState(t, tc.cmd)
+			supersedeTargets = nil
+			t.Cleanup(func() { supersedeTargets = nil })
+			url := startStubServer(t, tc.svc)
+			args := append(append([]string{}, tc.args...), "--server", url, "--output", "text")
+			stdout, _, err := runClient(t, args...)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			lines := strings.Split(stdout, "\n")
+			noticeLine := slices.Index(lines, "notice NOTE000001: "+researchNotice)
+			if noticeLine < 0 {
+				t.Fatalf("stdout = %q, want the notice on its own line", stdout)
+			}
+			if first := slices.IndexFunc(lines, func(l string) bool {
+				return strings.Contains(l, "NOTE000001") && !strings.HasPrefix(l, "notice ")
+			}); first >= 0 && first < noticeLine {
+				t.Errorf("the notice is on line %d, after the note on line %d: %q", noticeLine, first, stdout)
+			}
+			if strings.Count(stdout, "notice ") != 1 {
+				t.Errorf("stdout = %q, want one notice line, none for the internal record", stdout)
+			}
+		})
+	}
+}

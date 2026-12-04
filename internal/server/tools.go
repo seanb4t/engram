@@ -3391,7 +3391,13 @@ func registerTools(s *mcp.Server, d *deps) error {
 				return nil, nil, err
 			}
 			m, err := d.getMemory(ctx, c, a)
-			return textResult(m.Content), m, err
+			// A client that reads only the text block still sees the notice
+			// of a record with external origin before its content.
+			text := m.Content
+			if m.Notice != "" {
+				text = m.Notice + "\n\n" + m.Content
+			}
+			return textResult(text), m, err
 		})
 
 	userTierRule, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)

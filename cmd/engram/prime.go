@@ -464,6 +464,9 @@ func writePrimeGroup(b *strings.Builder, heading string, mems []*engramv1.Memory
 	}
 	fmt.Fprintf(b, "\n## %s\n\n", heading)
 	for _, m := range mems {
+		if n := m.GetNotice(); n != "" {
+			fmt.Fprintf(b, "- notice %s: %s\n", primeHandle(m), consoleText(n, false))
+		}
 		summary := cmp.Or(m.GetSummary(), "(no summary yet)")
 		fmt.Fprintf(b, "- %s — %s\n", primeHandle(m), consoleText(summary, false))
 	}

@@ -110,6 +110,9 @@ func updatePreview(ctx context.Context, cmd *cobra.Command) error {
 	if format == formatText {
 		headline := fmt.Sprintf("would update record %s (%s); run again with --apply to write it",
 			resp.Msg.GetMemory().GetShortId(), strings.Join(paths, ", "))
+		if err := writeExternalNotices(cmd.OutOrStdout(), []*engramv1.Memory{resp.Msg.GetMemory()}); err != nil {
+			return err
+		}
 		return renderOperatorView(cmd.OutOrStdout(), headline, doc)
 	}
 	return renderJSONDoc(cmd, doc)
