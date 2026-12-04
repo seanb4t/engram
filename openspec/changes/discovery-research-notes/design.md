@@ -212,6 +212,10 @@ because it names tools and not meaning.
 `field=query hint=required`, so an existing client sees the same rejection, and the message
 names `url` as the other choice.
 
+A URL lookup returns every kind, so `url` with `kind` fails with the declared rule
+`search-discovery-url-no-kind` (`field=kind hint=mutually_exclusive`). Only the MCP tool takes
+`kind`, so only MCP states the rule. `SearchDiscoveriesRequest` and the CLI have no `kind`.
+
 A URL lookup ignores `scope` and `cross_spine` and reads every discovery scope that the caller
 can read. It uses a Qdrant scroll ordered by `created_at`, newest first. The filter holds
 `category` `discovery`, a nested match on `citations` for `kind` `url` and the exact `ref`, the

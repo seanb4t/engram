@@ -808,6 +808,13 @@ var surfaceBreaks = map[string]surfaceBreak{
 			return callWrite(context.Background(), l.wire.SearchDiscoveries, req, wireActor)
 		},
 	},
+	// SearchDiscoveriesRequest has no kind, so only MCP can break this rule.
+	surfaces.RuleSearchDiscoveryURLNoKind: {
+		tool: "search_discovery",
+		args: func(fixtureInput) map[string]any {
+			return map[string]any{"url": "https://example.com/a", "kind": "source"}
+		},
+	},
 	surfaces.RulePagingMutuallyExclusive: {
 		connect: func(l *lanes, in fixtureInput) error {
 			req := &engramv1.ListMemoriesRequest{Scope: in.scope, CursorMode: true, Offset: 1}
@@ -849,7 +856,10 @@ func testSurfaceRuleParity(t *testing.T, l *lanes, run *caseRun) {
 			}
 			in := fixtureInput{scope: scope, l: l}
 			wantField := strings.Join(rule.Fields, ",")
-			got := map[string]outcome{"Connect": connectOutcome(b.connect(l, in))}
+			got := map[string]outcome{}
+			if b.connect != nil {
+				got["Connect"] = connectOutcome(b.connect(l, in))
+			}
 			if b.tool != "" {
 				got["MCP"] = l.callMCP(t, b.tool, b.args(in))
 			}

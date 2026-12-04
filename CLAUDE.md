@@ -263,7 +263,7 @@ found nothing: it needs `queries`, `providers` and a `not_after` within
 `ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL` (default 72h), and no citation. Any discovery can carry a
 `not_after`, and the recall gate covers discoveries. `search_discovery` takes `url` instead of
 `query` for a lookup by exact `url` citation across every readable discovery scope, newest
-first, with no score. `update_memory` takes `add_queries` on a discovery. `store_discovery`
+first, with no score, and rejects `kind`. `update_memory` takes `add_queries` on a discovery. `store_discovery`
 takes `supersedes` (discovery targets only, not with `id`); `supersede_memory` rejects a
 discovery target. The server sets `origin=external` on a `source`, a `negative` and any record
 with a `url` citation; the mark is sticky across replace, supersede and update, and a legacy

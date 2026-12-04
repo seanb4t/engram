@@ -101,7 +101,10 @@ The workflow:
 1. Search first. If you know the URL, call `search_discovery(url=<url>)`. It
    reads every discovery scope that you can read, newest first, and writes
    nothing. Else call `search_discovery(query=...)`. <!-- engram:rule:start search-discovery-query-or-url -->query and url are mutually exclusive<!-- engram:rule:end search-discovery-query-or-url -->.
-2. If a stored note answers the question, use it. Then append the question
+   A URL lookup returns every kind: <!-- engram:rule:start search-discovery-url-no-kind -->url and kind are mutually exclusive<!-- engram:rule:end search-discovery-url-no-kind -->.
+2. A hit can be a `shared` note of another caller. Prefer your own note, and
+   check `owner` before you rely on a note of another caller.
+   If a stored note answers the question, use it. Then append the question
    with `update_memory(id, add_queries=[<question>])`, so a later search finds
    the note. <!-- engram:rule:start add-queries-discovery-only -->add_queries applies only to a discovery<!-- engram:rule:end add-queries-discovery-only -->.
 3. If no note answers it, research the source. A fetch stores nothing.

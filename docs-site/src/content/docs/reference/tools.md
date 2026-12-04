@@ -595,12 +595,15 @@ Semantic search over the discovery pool. Scope is required unless
 | `query` | string | conditional | Natural-language search query. Required unless `url` is set |
 | `url` | string | conditional | Look up the discoveries cited to this exact URL, at most 2048 bytes. Required unless `query` is set |
 | `scope` | string | conditional | Discovery scope. Required unless `cross_spine` is true or `url` is set |
-| `kind` | string | no | `map`, `fact`, `source` or `negative` filter |
+| `kind` | string | no | `map`, `fact`, `source` or `negative` filter. Not with `url` |
 | `k` | uint64 | no | Number of results to return; 0 resolves to this tool's default, 8; values above 1000 (the maximum) are rejected (`field=k hint=out_of_range`) |
 | `cross_spine` | bool | no | Span all discovery scopes; ignores `scope` when true |
 
 <!-- engram:rule:start search-discovery-query-or-url -->query and url are mutually exclusive<!-- engram:rule:end search-discovery-query-or-url -->.
 With neither, the call fails with `field=query hint=required`.
+<!-- engram:rule:start search-discovery-url-no-kind -->url and kind are mutually exclusive<!-- engram:rule:end search-discovery-url-no-kind -->:
+a lookup by `url` returns every kind, and `url` with `kind` fails with
+`field=kind hint=mutually_exclusive`.
 
 A lookup by `url` ignores `scope` and `cross_spine`. It reads every discovery
 scope that you can read, and it matches a `url` citation whose `ref` is the

@@ -260,6 +260,9 @@ const (
 	// RuleSearchDiscoveryQueryOrURL rejects search_discovery with both query
 	// and url (design D8).
 	RuleSearchDiscoveryQueryOrURL = "search-discovery-query-or-url"
+	// RuleSearchDiscoveryURLNoKind rejects search_discovery with both url and
+	// kind: a lookup by exact URL returns every kind.
+	RuleSearchDiscoveryURLNoKind = "search-discovery-url-no-kind"
 	// RuleStoreDiscoveryIDOrSupersedes rejects store_discovery with both id
 	// and supersedes (design D9).
 	RuleStoreDiscoveryIDOrSupersedes = "store-discovery-id-or-supersedes"
@@ -438,6 +441,16 @@ var rules = []ConditionalRule{
 		Sentence:      "query and url are mutually exclusive",
 		Fields:        []string{"url"},
 		SurfaceFields: []string{"url", "query"},
+		Hint:          "mutually_exclusive",
+		declared:      true,
+	},
+	{
+		// SurfaceFields: only a surface that offers both url and kind can
+		// state the rule. Connect and the CLI take no kind.
+		ID:            RuleSearchDiscoveryURLNoKind,
+		Sentence:      "url and kind are mutually exclusive",
+		Fields:        []string{"kind"},
+		SurfaceFields: []string{"url", "kind"},
 		Hint:          "mutually_exclusive",
 		declared:      true,
 	},

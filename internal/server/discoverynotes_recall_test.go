@@ -295,6 +295,12 @@ func TestSearchDiscoveryURL(t *testing.T) {
 		wantEnvelope(t, err, "url", HintMutuallyExclusive)
 	})
 
+	t.Run("A URL lookup with kind is rejected", func(t *testing.T) {
+		e := h(t)
+		_, err := e.d.searchDiscovery(e.ctx, e.me(), searchDiscoveryArgs{URL: e.url("a"), Kind: "source"})
+		wantEnvelope(t, err, "kind", HintMutuallyExclusive)
+	})
+
 	t.Run("Neither query nor url is rejected", func(t *testing.T) {
 		e := h(t)
 		_, err := e.d.searchDiscovery(e.ctx, e.me(), searchDiscoveryArgs{Scope: e.repo})

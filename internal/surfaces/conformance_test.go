@@ -68,14 +68,22 @@ func exposedFileFields(t *testing.T, path string, fields []string) []string {
 // checks SurfaceFields would silently under-populate this map and make a
 // rule with a SurfaceFields override resolve empty on every prose surface,
 // even where its anchor is correctly placed.
-func buildProseExposed(t *testing.T, rule ConditionalRule) map[Surface][]string {
+func buildProseExposed(t *testing.T, rule ConditionalRule, messageFields map[string][]string) map[Surface][]string {
 	t.Helper()
 	fields := SurfaceApplicabilityFields(rule)
 	exposed := map[Surface][]string{}
 	for _, target := range proseTargets {
 		exposed[target.surface] = append(exposed[target.surface], exposedFileFields(t, target.path, fields)...)
 	}
-	exposed[SurfaceProtoComment] = exposedFileFields(t, protoFile, fields)
+	// The proto surface exposes the rule only when one message carries
+	// every field of it: a field of one message and a field of another do
+	// not make a request that can break the rule.
+	for _, msgFields := range messageFields {
+		if surfaceExposesAllFields(msgFields, fields) {
+			exposed[SurfaceProtoComment] = fields
+			break
+		}
+	}
 	return exposed
 }
 
@@ -195,7 +203,7 @@ func runGate(t *testing.T) []string {
 
 	var violations []string
 	for _, rule := range Rules() {
-		exposed := buildProseExposed(t, rule)
+		exposed := buildProseExposed(t, rule, messageFields)
 		applicable := ApplicableSurfaces(rule, exposed)
 		if err := assertRuleAppliesSomewhere(rule, applicable); err != nil {
 			violations = append(violations, err.Error())

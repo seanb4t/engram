@@ -400,7 +400,8 @@ a discovery that the caller owns SHALL return `not_due` and change nothing.
 
 `search_discovery` SHALL accept `url` in place of `query`. It SHALL search every discovery scope.
 It SHALL return each discovery that recall lets the caller read and that has a `url` citation
-whose `ref` equals `url` exactly. Exactly one of `query` and `url` SHALL be set.
+whose `ref` equals `url` exactly. Exactly one of `query` and `url` SHALL be set. A lookup by
+`url` SHALL reject `kind`.
 
 #### Scenario: A note is found by its URL
 
@@ -419,6 +420,11 @@ whose `ref` equals `url` exactly. Exactly one of `query` and `url` SHALL be set.
 
 - **WHEN** the caller runs `search_discovery` with both `query` and `url`
 - **THEN** the call fails with `field=url hint=mutually_exclusive`
+
+#### Scenario: A URL lookup with kind is rejected
+
+- **WHEN** the caller runs `search_discovery` with `url` and `kind`
+- **THEN** the call fails with `field=kind hint=mutually_exclusive`
 
 #### Scenario: Neither query nor url is rejected
 
