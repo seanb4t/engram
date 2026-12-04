@@ -158,9 +158,10 @@ var errRuleImmutable = errors.New("a rule's visibility follows its tier")
 // supersede-rejection.ts RULE_RE); change both together.
 var errRuleNotSupersedable = errors.New("rules cannot be superseded")
 
-// errExternalOriginRule is the typed sentinel for the store_rule rejection
-// of an id that names a record with external origin
-// (discovery-research-notes D12): outside text never becomes a
+// errExternalOriginRule is the typed sentinel for any write that would make
+// a rule with external origin: store_rule with an id that names such a
+// record, a category=rule write with a url citation, and a rule that
+// supersedes a target with external origin. Outside text never becomes a
 // user-blessed rule. Connect maps it to failed_precondition, as it maps
 // errRuleImmutable.
 var errExternalOriginRule = errors.New("a record with external origin never becomes a rule")

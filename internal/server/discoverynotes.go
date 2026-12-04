@@ -266,3 +266,14 @@ func anyExternalTarget(targets []resolvedSupersedeTarget) bool {
 	}
 	return false
 }
+
+// rejectExternalRuleCorrection refuses a rule that would supersede a target
+// with external origin: the correcting record takes that origin, and a
+// record with external origin never becomes a rule. supersede_memory and its
+// validate_only preview both run it after the target-state stage.
+func rejectExternalRuleCorrection(category string, targets []resolvedSupersedeTarget) error {
+	if category == "rule" && anyExternalTarget(targets) {
+		return errExternalOriginRule
+	}
+	return nil
+}

@@ -573,6 +573,13 @@ func TestExternalOriginRulePaths(t *testing.T) {
 		}
 	})
 
+	t.Run("validate_only gives the same rejection as the real call", func(t *testing.T) {
+		_, repo := originScopes()
+		target, _ := mustStoreDecision(t, d, o.c, repo, originURLCite)
+		_, err := d.validateSupersede(ctx, o.c, supersedeArgs{storeArgs: ruleArgs(repo), Supersedes: []string{target}, ValidateOnly: true})
+		wantBar(t, err, repo, target)
+	})
+
 	t.Run("Connect SupersedeMemory rejects a rule over an external target", func(t *testing.T) {
 		_, repo := originScopes()
 		target, _ := mustStoreDecision(t, d, o.c, repo, originURLCite)

@@ -55,9 +55,10 @@ func (d *deps) supersede(ctx context.Context, c caller, a supersedeArgs) (supers
 
 // validateSupersede (D-08) runs the identical staged preflight
 // supersedeMemory runs — supersedeArgChecks, then
-// resolveAndAuthorizeSupersedeTargets, then validateSupersedeTargetState, in
-// the same order minus the idempotency replay step in between — and reports
-// the resolved targets without writing anything. It never calls
+// resolveAndAuthorizeSupersedeTargets, then validateSupersedeTargetState,
+// then rejectExternalRuleCorrection, in the same order minus the idempotency
+// replay step in between — and reports the resolved targets without writing
+// anything. It never calls
 // checkIdempotentMergeReplay/resolveLostMergeRace, the embedder, MintShortID,
 // or Store.Supersede, so a dry run can never consult or record the
 // idempotency_key replay ledger (D-08). Every rejection it produces is
@@ -75,6 +76,9 @@ func (d *deps) validateSupersede(ctx context.Context, c caller, a supersedeArgs)
 		return supersedeOutcome{}, err
 	}
 	if err := d.validateSupersedeTargetState(ctx, c, targets, false); err != nil {
+		return supersedeOutcome{}, err
+	}
+	if err := rejectExternalRuleCorrection(a.Category, targets); err != nil {
 		return supersedeOutcome{}, err
 	}
 	ids := make([]string, len(targets))

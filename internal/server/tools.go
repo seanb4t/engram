@@ -2970,14 +2970,13 @@ func (d *deps) supersedeMemory(ctx context.Context, c caller, a supersedeArgs) (
 	if err := d.validateSupersedeTargetState(ctx, c, targets, false); err != nil {
 		return "", "", err
 	}
+	if err := rejectExternalRuleCorrection(a.Category, targets); err != nil {
+		return "", "", err
+	}
 
 	m := a.toMemory(owner, c.Actor, d.clock())
-	// A correcting record takes the external origin of any target (D4),
-	// and so it never becomes a rule (D12).
+	// A correcting record takes the external origin of any target.
 	if anyExternalTarget(targets) {
-		if m.Category == "rule" {
-			return "", "", errExternalOriginRule
-		}
 		m.Origin = store.OriginExternal
 	}
 	m.EmbedderIdentity = d.embedderIdentity
