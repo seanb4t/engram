@@ -79,6 +79,30 @@ func ProtoFieldComments(fdsPath string) (map[string]string, error) {
 	return out, nil
 }
 
+// ProtoMessageFields unmarshals the FileDescriptorSet at fdsPath and returns
+// the names of every field of each top-level message, keyed by the message
+// name. The proto-comment gate uses it to bind a rule only to the messages
+// that carry all of the rule's surface fields.
+func ProtoMessageFields(fdsPath string) (map[string][]string, error) {
+	data, err := os.ReadFile(fdsPath)
+	if err != nil {
+		return nil, fmt.Errorf("surfaces: read %s: %w", fdsPath, err)
+	}
+	var fds descriptorpb.FileDescriptorSet
+	if err := proto.Unmarshal(data, &fds); err != nil {
+		return nil, fmt.Errorf("surfaces: unmarshal FileDescriptorSet at %s: %w", fdsPath, err)
+	}
+	out := make(map[string][]string)
+	for _, f := range fds.GetFile() {
+		for _, m := range f.GetMessageType() {
+			for _, field := range m.GetField() {
+				out[m.GetName()] = append(out[m.GetName()], field.GetName())
+			}
+		}
+	}
+	return out, nil
+}
+
 // BufDescriptorSet invokes `go tool buf build <protoDir> --as-file-descriptor-set
 // -o <outPath>` via exec.Command with a fixed argument slice and no shell —
 // no caller- or environment-derived value ever reaches a shell

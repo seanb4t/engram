@@ -237,7 +237,7 @@ export type Memory = Message<"engram.v1.Memory"> & {
   dueDoneAt?: Timestamp | undefined;
 
   /**
-   * a discovery's search terms, embedded with its content (discovery-research-notes)
+   * the questions that a discovery answers, embedded with its content
    *
    * @generated from field: repeated string queries = 37;
    */
@@ -807,7 +807,7 @@ export type SearchDiscoveriesRequest = Message<"engram.v1.SearchDiscoveriesReque
   scope: string;
 
   /**
-   * 0 resolves to this RPC's default, 20; a value above the maximum, 1000, is rejected
+   * 0 resolves to 20 for a query search and to 8 for a url lookup; a value above the maximum, 1000, is rejected
    *
    * @generated from field: uint64 k = 3;
    */
@@ -1140,12 +1140,6 @@ export type StoreDiscoveryRequest = Message<"engram.v1.StoreDiscoveryRequest"> &
    * engram:rule:start negative-requires-not-after
    * a negative discovery requires not_after
    * engram:rule:end negative-requires-not-after
-   * engram:rule:start schedule-window-at-least-one-bound
-   * schedule_memory requires not_before and/or not_after (use store_memory for unscheduled records)
-   * engram:rule:end schedule-window-at-least-one-bound
-   * engram:rule:start window-not-before-before-not-after
-   * not_before must be strictly before not_after
-   * engram:rule:end window-not-before-before-not-after
    *
    * @generated from field: google.protobuf.Timestamp not_after = 10;
    */
@@ -1159,9 +1153,6 @@ export type StoreDiscoveryRequest = Message<"engram.v1.StoreDiscoveryRequest"> &
    * engram:rule:start store-discovery-supersedes-discovery-only
    * store_discovery supersedes only discoveries
    * engram:rule:end store-discovery-supersedes-discovery-only
-   * engram:rule:start supersede-memory-no-discovery-target
-   * supersede_memory takes no discovery target, use store_discovery with supersedes
-   * engram:rule:end supersede-memory-no-discovery-target
    *
    * @generated from field: repeated string supersedes = 11;
    */
@@ -1763,6 +1754,11 @@ export type SupersedeMemoryRequest = Message<"engram.v1.SupersedeMemoryRequest">
   citations: Citation[];
 
   /**
+   * supersedes: the ids of the records that this one corrects.
+   * engram:rule:start supersede-memory-no-discovery-target
+   * supersede_memory takes no discovery target, use store_discovery with supersedes
+   * engram:rule:end supersede-memory-no-discovery-target
+   *
    * @generated from field: repeated string supersedes = 12;
    */
   supersedes: string[];

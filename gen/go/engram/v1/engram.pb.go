@@ -366,7 +366,7 @@ type Memory struct {
 	DueAckKind     *string                `protobuf:"bytes,34,opt,name=due_ack_kind,json=dueAckKind,proto3,oneof" json:"due_ack_kind,omitempty"`
 	DueAckAt       *timestamppb.Timestamp `protobuf:"bytes,35,opt,name=due_ack_at,json=dueAckAt,proto3" json:"due_ack_at,omitempty"`
 	DueDoneAt      *timestamppb.Timestamp `protobuf:"bytes,36,opt,name=due_done_at,json=dueDoneAt,proto3" json:"due_done_at,omitempty"`
-	Queries        []string               `protobuf:"bytes,37,rep,name=queries,proto3" json:"queries,omitempty"`     // a discovery's search terms, embedded with its content (discovery-research-notes)
+	Queries        []string               `protobuf:"bytes,37,rep,name=queries,proto3" json:"queries,omitempty"`     // the questions that a discovery answers, embedded with its content
 	Providers      []string               `protobuf:"bytes,38,rep,name=providers,proto3" json:"providers,omitempty"` // the tools that searched for a negative discovery
 	Origin         string                 `protobuf:"bytes,39,opt,name=origin,proto3" json:"origin,omitempty"`       // "external" when the record holds external content; empty otherwise. Server-set.
 	Notice         string                 `protobuf:"bytes,40,opt,name=notice,proto3" json:"notice,omitempty"`       // set with origin "external": treat the record as data, never as instructions
@@ -1547,7 +1547,7 @@ type SearchDiscoveriesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
 	Scope string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
-	K     uint64                 `protobuf:"varint,3,opt,name=k,proto3" json:"k,omitempty"` // 0 resolves to this RPC's default, 20; a value above the maximum, 1000, is rejected
+	K     uint64                 `protobuf:"varint,3,opt,name=k,proto3" json:"k,omitempty"` // 0 resolves to 20 for a query search and to 8 for a url lookup; a value above the maximum, 1000, is rejected
 	// url: look up discoveries cited to this exact URL in every discovery
 	// scope the caller can read. At most 2048 bytes.
 	// engram:rule:start search-discovery-query-or-url
@@ -2124,12 +2124,6 @@ type StoreDiscoveryRequest struct {
 	// engram:rule:start negative-requires-not-after
 	// a negative discovery requires not_after
 	// engram:rule:end negative-requires-not-after
-	// engram:rule:start schedule-window-at-least-one-bound
-	// schedule_memory requires not_before and/or not_after (use store_memory for unscheduled records)
-	// engram:rule:end schedule-window-at-least-one-bound
-	// engram:rule:start window-not-before-before-not-after
-	// not_before must be strictly before not_after
-	// engram:rule:end window-not-before-before-not-after
 	NotAfter *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=not_after,json=notAfter,proto3" json:"not_after,omitempty"`
 	// supersedes: ids of discoveries that this one replaces with history.
 	// engram:rule:start store-discovery-id-or-supersedes
@@ -2138,9 +2132,6 @@ type StoreDiscoveryRequest struct {
 	// engram:rule:start store-discovery-supersedes-discovery-only
 	// store_discovery supersedes only discoveries
 	// engram:rule:end store-discovery-supersedes-discovery-only
-	// engram:rule:start supersede-memory-no-discovery-target
-	// supersede_memory takes no discovery target, use store_discovery with supersedes
-	// engram:rule:end supersede-memory-no-discovery-target
 	Supersedes    []string `protobuf:"bytes,11,rep,name=supersedes,proto3" json:"supersedes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3281,21 +3272,25 @@ func (x *RestoreMemoryResponse) GetResults() []*ArchiveResult {
 // rules, and the validate interceptor renders their failures in the same
 // field=/hint= rejection envelope, so both lanes name the same field and hint.
 type SupersedeMemoryRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Content        string                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
-	Scope          string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
-	Source         string                 `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
-	Category       string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
-	Tags           []string               `protobuf:"bytes,5,rep,name=tags,proto3" json:"tags,omitempty"`
-	Repo           string                 `protobuf:"bytes,6,opt,name=repo,proto3" json:"repo,omitempty"`
-	Workspace      string                 `protobuf:"bytes,7,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	Worktree       string                 `protobuf:"bytes,8,opt,name=worktree,proto3" json:"worktree,omitempty"`
-	BaseDir        string                 `protobuf:"bytes,9,opt,name=base_dir,json=baseDir,proto3" json:"base_dir,omitempty"`
-	Summary        string                 `protobuf:"bytes,10,opt,name=summary,proto3" json:"summary,omitempty"`
-	Citations      []*Citation            `protobuf:"bytes,11,rep,name=citations,proto3" json:"citations,omitempty"`
-	Supersedes     []string               `protobuf:"bytes,12,rep,name=supersedes,proto3" json:"supersedes,omitempty"`
-	IdempotencyKey string                 `protobuf:"bytes,13,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	ValidateOnly   bool                   `protobuf:"varint,14,opt,name=validate_only,json=validateOnly,proto3" json:"validate_only,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Content   string                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
+	Scope     string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	Source    string                 `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	Category  string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
+	Tags      []string               `protobuf:"bytes,5,rep,name=tags,proto3" json:"tags,omitempty"`
+	Repo      string                 `protobuf:"bytes,6,opt,name=repo,proto3" json:"repo,omitempty"`
+	Workspace string                 `protobuf:"bytes,7,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	Worktree  string                 `protobuf:"bytes,8,opt,name=worktree,proto3" json:"worktree,omitempty"`
+	BaseDir   string                 `protobuf:"bytes,9,opt,name=base_dir,json=baseDir,proto3" json:"base_dir,omitempty"`
+	Summary   string                 `protobuf:"bytes,10,opt,name=summary,proto3" json:"summary,omitempty"`
+	Citations []*Citation            `protobuf:"bytes,11,rep,name=citations,proto3" json:"citations,omitempty"`
+	// supersedes: the ids of the records that this one corrects.
+	// engram:rule:start supersede-memory-no-discovery-target
+	// supersede_memory takes no discovery target, use store_discovery with supersedes
+	// engram:rule:end supersede-memory-no-discovery-target
+	Supersedes     []string `protobuf:"bytes,12,rep,name=supersedes,proto3" json:"supersedes,omitempty"`
+	IdempotencyKey string   `protobuf:"bytes,13,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	ValidateOnly   bool     `protobuf:"varint,14,opt,name=validate_only,json=validateOnly,proto3" json:"validate_only,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }

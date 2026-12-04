@@ -273,7 +273,7 @@ type Memory struct {
 	// Kind is discovery-only (zero-valued for the curated categories): "map" |
 	// "fact" | "source" | "negative".
 	Kind string `json:"kind,omitempty"`
-	// Queries are the search terms and questions that led to a discovery, in
+	// Queries are the questions that a discovery answers, in
 	// insertion order with no duplicates. They are embedded after the tags
 	// (EmbedText). Discovery-only, and a legacy record reads none.
 	Queries []string `json:"queries,omitempty"`

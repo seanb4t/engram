@@ -134,7 +134,8 @@ func checkProseSurface(paths []string, rule ConditionalRule, surface Surface) []
 }
 
 // checkProtoSurface asserts, for every proto message field whose
-// (normalized) name is one of rule.Fields and carries a leading comment,
+// (normalized) name is one of rule.Fields and carries a leading comment, in
+// a message that carries every field of SurfaceApplicabilityFields(rule),
 // that comment CONTAINS rule.Sentence (not exact equality — a field's
 // leading comment legitimately carries prose ahead of the anchored
 // sentence, e.g. cross_spine's "spans every scope..." explanation). At
@@ -142,17 +143,21 @@ func checkProseSurface(paths []string, rule ConditionalRule, surface Surface) []
 // violation — the gate silently checking zero fields is the same
 // no-op failure mode assertRuleAppliesSomewhere guards against one layer
 // up.
-func checkProtoSurface(rule ConditionalRule, comments map[string]string) []string {
+func checkProtoSurface(rule ConditionalRule, comments map[string]string, messageFields map[string][]string) []string {
 	ruleFields := make(map[string]bool, len(rule.Fields))
 	for _, f := range rule.Fields {
 		ruleFields[NormalizeField(f)] = true
 	}
+	applicability := SurfaceApplicabilityFields(rule)
 
 	var violations []string
 	matched := 0
 	for key, comment := range comments {
 		parts := strings.SplitN(key, ".", 2)
 		if len(parts) != 2 || !ruleFields[NormalizeField(parts[1])] {
+			continue
+		}
+		if !surfaceExposesAllFields(messageFields[parts[0]], applicability) {
 			continue
 		}
 		matched++
@@ -183,6 +188,10 @@ func runGate(t *testing.T) []string {
 	if err != nil {
 		t.Fatalf("ProtoFieldComments: %v", err)
 	}
+	messageFields, err := ProtoMessageFields(fdsPath)
+	if err != nil {
+		t.Fatalf("ProtoMessageFields: %v", err)
+	}
 
 	var violations []string
 	for _, rule := range Rules() {
@@ -206,7 +215,7 @@ func runGate(t *testing.T) []string {
 				}
 				violations = append(violations, checkProseSurface(paths, rule, surface)...)
 			case SurfaceProtoComment:
-				violations = append(violations, checkProtoSurface(rule, comments)...)
+				violations = append(violations, checkProtoSurface(rule, comments, messageFields)...)
 			case SurfaceCobraUsage, SurfaceJSONSchemaTag, SurfaceMCPDescription:
 				// Covered by internal/server/surfaces_test.go and
 				// cmd/engram/surfaces_test.go — this package cannot import
