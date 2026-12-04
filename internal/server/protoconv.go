@@ -123,7 +123,7 @@ func storeDiscoveryRequestToArgs(req *engramv1.StoreDiscoveryRequest) storeDisco
 		ID:         req.GetId(),
 		Queries:    req.GetQueries(),
 		Providers:  req.GetProviders(),
-		NotAfter:   windowBoundCeil(req.GetNotAfter()),
+		NotAfter:   exactTimestamp(req.GetNotAfter()),
 		Supersedes: req.GetSupersedes(),
 	}
 }
@@ -182,6 +182,16 @@ func formatWindowBound(ts *timestamppb.Timestamp, roundUp bool) string {
 		bound = bound.Add(time.Second)
 	}
 	return bound.Format(time.RFC3339Nano)
+}
+
+// exactTimestamp formats ts with no rounding. store_discovery checks its
+// not_after against the instant that the caller sent, so the Connect lane must
+// hand the core the same instant that the MCP lane parses.
+func exactTimestamp(ts *timestamppb.Timestamp) string {
+	if ts == nil {
+		return ""
+	}
+	return ts.AsTime().Format(time.RFC3339Nano)
 }
 
 // mutationResultToUpdateMemoryResponse / mutationResultToSetVisibilityResponse

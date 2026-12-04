@@ -169,6 +169,20 @@ func TestConnectDiscoveryResearch(t *testing.T) {
 		}
 	})
 
+	t.Run("A sub-second expiry gets the checks that MCP gives it", func(t *testing.T) {
+		whole := l.now
+		l.now = whole.Add(500 * time.Millisecond)
+		t.Cleanup(func() { l.now = whole })
+		send := func(at time.Time) error {
+			_, err := l.wire.StoreDiscovery(ctx, wireRequest(negative(func(r *engramv1.StoreDiscoveryRequest) { r.NotAfter = timestamppb.New(at) })))
+			return err
+		}
+		if err := send(l.now.Add(72 * time.Hour)); err != nil {
+			t.Errorf("expiry at the sub-second ceiling: %v", err)
+		}
+		wantConnectRejection(t, send(l.now.Add(-300*time.Millisecond)), connect.CodeOutOfRange, "not_after", HintOrdering)
+	})
+
 	t.Run("A URL lookup takes the same default k on each lane", func(t *testing.T) {
 		const u = "https://example.com/default-k"
 		for range 10 {
