@@ -15,12 +15,13 @@ import (
 	"github.com/seanb4t/engram/internal/surfaces"
 )
 
-// The research-note list bounds (discovery-research-notes D2, D7, D8).
+// The research-note list bounds. The store owns the list caps, because its
+// read ceilings budget them.
 const (
-	maxDiscoveryQueries       = 32
-	maxDiscoveryQueryBytes    = 512
-	maxDiscoveryProviders     = 16
-	maxDiscoveryProviderBytes = 128
+	maxDiscoveryQueries       = store.MaxDiscoveryQueries
+	maxDiscoveryQueryBytes    = store.MaxDiscoveryQueryBytes
+	maxDiscoveryProviders     = store.MaxDiscoveryProviders
+	maxDiscoveryProviderBytes = store.MaxDiscoveryProviderBytes
 	maxDiscoveryURLBytes      = 2048 // the url bound of fetch_source
 )
 

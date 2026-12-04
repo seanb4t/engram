@@ -7,34 +7,34 @@ import "testing"
 
 // TestRecordCeilingDerivesFromCaps pins the exact-arithmetic derivation
 // (D-02's provability requirement): at DefaultRecordCaps(), the full-view
-// ceiling is 970240 bytes and the summary-view ceiling 34304; with
-// SummaryBytes: 0 the summary term becomes the content cap (1035264 /
-// 99328); with ContentBytes: 4 << 20 the full ceiling exceeds rpcByteBudget
+// ceiling is 989056 bytes and the summary-view ceiling 53120; with
+// SummaryBytes: 0 the summary term becomes the content cap (1054080 /
+// 118144); with ContentBytes: 4 << 20 the full ceiling exceeds rpcByteBudget
 // and perRPCLimit returns 1; doubling ContentBytes raises the full ceiling
 // by exactly the added bytes and leaves the summary ceiling unchanged. No
 // Qdrant: exercises the pure derivation functions directly.
 func TestRecordCeilingDerivesFromCaps(t *testing.T) {
 	d := DefaultRecordCaps()
-	if got := fullRecordCeiling(d); got != 970240 {
-		t.Errorf("fullRecordCeiling(default) = %d, want 970240", got)
+	if got := fullRecordCeiling(d); got != 989056 {
+		t.Errorf("fullRecordCeiling(default) = %d, want 989056", got)
 	}
-	if got := summaryRecordCeiling(d); got != 34304 {
-		t.Errorf("summaryRecordCeiling(default) = %d, want 34304", got)
+	if got := summaryRecordCeiling(d); got != 53120 {
+		t.Errorf("summaryRecordCeiling(default) = %d, want 53120", got)
 	}
 	if got := perRPCLimit(fullRecordCeiling(d)); got != 2 {
 		t.Errorf("perRPCLimit(fullRecordCeiling(default)) = %d, want 2", got)
 	}
-	if got := perRPCLimit(summaryRecordCeiling(d)); got != 61 {
-		t.Errorf("perRPCLimit(summaryRecordCeiling(default)) = %d, want 61", got)
+	if got := perRPCLimit(summaryRecordCeiling(d)); got != 39 {
+		t.Errorf("perRPCLimit(summaryRecordCeiling(default)) = %d, want 39", got)
 	}
 
 	noSummary := d
 	noSummary.SummaryBytes = 0
-	if got := fullRecordCeiling(noSummary); got != 1035264 {
-		t.Errorf("fullRecordCeiling(SummaryBytes:0) = %d, want 1035264", got)
+	if got := fullRecordCeiling(noSummary); got != 1054080 {
+		t.Errorf("fullRecordCeiling(SummaryBytes:0) = %d, want 1054080", got)
 	}
-	if got := summaryRecordCeiling(noSummary); got != 99328 {
-		t.Errorf("summaryRecordCeiling(SummaryBytes:0) = %d, want 99328", got)
+	if got := summaryRecordCeiling(noSummary); got != 118144 {
+		t.Errorf("summaryRecordCeiling(SummaryBytes:0) = %d, want 118144", got)
 	}
 
 	bigContent := d
