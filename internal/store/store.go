@@ -1058,7 +1058,6 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 	return m
 }
 
-// Upsert inserts or replaces a memory (same ID replaces in place).
 // Replace writes m over the record with the same id, as Upsert does, but
 // keeps the stored supersession links, so a replace by id never breaks a
 // chain. It takes the per-record lock that Update and Supersede take, so a
@@ -1077,6 +1076,7 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 	return s.Upsert(ctx, m, vec)
 }
 
+// Upsert inserts or replaces a memory (same ID replaces in place).
 func (s *Store) Upsert(ctx context.Context, m Memory, vec []float32) (err error) {
 	ctx, span := tracer.Start(ctx, "store.Upsert",
 		trace.WithAttributes(attribute.String("engram.scope", m.Scope)))
