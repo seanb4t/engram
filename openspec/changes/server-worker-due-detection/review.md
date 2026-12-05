@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-05T20:37:23+00:00
-head: 0a9be54cd81c49c824e7d85a5c6427ac12634bd6
-round: 6
+reviewed_at: 2026-12-05T21:06:50+00:00
+head: 943debaa1fd319a1d3030a1d36c62399e0b99cb0
+round: 7
 next_id: 141
 lenses:
   spec-lint: not-applicable
@@ -19,7 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-140 | verify | blocker | in-change | a verification run failed and matches no matrix row: exit 1 | review > unmatched-failure — "task lint:markdown && go test ./internal/server -run TestHintCodeDocs" | map the run to a scenario or fix it |  |  | unmet-requirement |
 
 ## Repeats
 
@@ -39,6 +38,7 @@ None.
 | 4 | implementation | pass | f02a1a7c4d9a362aa03f82b162025beac8296b70 | 95192b49bc8ca9e2ed0d49a65729d5f046fce83796b48efbcfd39b9ceeb3a346 | 26664fdfc255 | changes-requested | 4 | 0 | 0 | 15 |  |
 | 5 | implementation | retry | dca3da2d751e8643e71022bf2f2e60d8f48e5fa7 | 2685ed5b608241442ca229da4116f159dbac01a19427be52e2b3434b4dcd43b8 | 26664fdfc255 | approve | 0 | 0 | 0 | 4 |  |
 | 6 | implementation | pass | 0a9be54cd81c49c824e7d85a5c6427ac12634bd6 | 2ee8fb065058e62b621523a030212f39ccd7fda780137b2a99f52f7e0208b8d8 | bff6c4ce69f3 | changes-requested | 1 | 0 | 0 | 0 |  |
+| 7 | implementation | retry | 943debaa1fd319a1d3030a1d36c62399e0b99cb0 | e299be779cc698221927427569dce117ce293a593eee0808fd93d725345c701e | bff6c4ce69f3 | approve | 0 | 0 | 0 | 1 |  |
 
 ## Judge
 
@@ -220,7 +220,7 @@ None.
 - exit 0: `go test ./internal/server -run '^$' -fuzz FuzzMarkDueParams -fuzztime 60s`
 - exit 0: `go test -v ./internal/server -run TestModelDue$`
 - exit 0: `go test -v ./internal/server -run TestDueConnectParity`
-- exit 1: `task lint:markdown && go test ./internal/server -run TestHintCodeDocs`
+- exit 0: `task lint:markdown && go test -v ./internal/server -run TestErrorsDocHintCodesMatchArgErrorConstants`
 - exit 0: `go test -v ./internal/worker -run 'TestWorkerScheduler|TestJobStoreAllowlist|TestJobStoreMethodSet'`
 - exit 0: `go test -v ./internal/worker -run 'TestDueJob$|TestWorkerDueFlag'`
 - exit 0: `go test -v ./internal/worker -run 'TestModelWorkerJobLimit|TestModelDueJob'`
@@ -358,24 +358,9 @@ None.
 
 ## Lens notes
 
-- verify: Verification run 15 (task lint:markdown && go test ./internal/server -run TestHintCodeDocs) exited 1. No test named TestHintCodeDocs exists in the repository (the hint-code doc tests are TestParseHintCodeTable and TestErrorsDocHintCodesMatchArgErrorConstants in internal/server/hintcodedocs_test.go), so the go test half of task 3.6's verify step matches no test and cannot fail; the exit 1 came from the markdown half. Runs 3, 26 and 33 pass task lint:markdown and the full suite, which includes the real hint-code doc tests. Task 3.6 covers no requirement of this batch.
-- verify: The due ack row (read_only false, destructive false, idempotent true, open_world false) is pinned only by the catalog golden; no named subtest reads it.
-- verify: verification-runs.txt records exit codes only. The internal/store tests skip without Qdrant unless ENGRAM_REQUIRE_QDRANT is set, so exit 0 of runs 5 and 6 does not by itself show that TestEnsureIndexesDueKeys and TestEnsureSchemaLogsEachIndex ran instead of skipping. Store the -v output (PASS vs SKIP lines) with each run.
-- verify: The one failed run (task lint:markdown && go test ./internal/server -run TestHintCodeDocs, task 3.6, Covers: none) belongs to no requirement of this batch and is left to batch 1.
-- verify: Every named test of this batch ran and passed in the recorded runs: TestPropertyDueKind (run 7), TestListDue with all 21 subtests (run 8), TestDueTools with all 31 subtests (run 11), TestModelDue (run 13) and TestMarkDueSnoozeFailure (run 27), each against a Qdrant test container, none skipped.
-- verify: The noticed-kind half of the THEN of 'The move of the reveal time fails' is vacuous in TestMarkDueSnoozeFailure: the fixture acknowledges but never stamps a noticed kind. The scenario's GIVEN names only an acknowledgement, so the row stays covered. That snooze clears the noticed keys is asserted by the snooze step of TestModelDueJob (internal/worker/model_test.go:221).
-- verify: The scenarios of the due read are asserted at Store.ListDue (TestListDue), and the list_due core (deps.listDue) is asserted by TestModelDue and TestDueTools. The MCP handler at internal/server/tools.go:3367 only passes its arguments to d.listDue.
-- verify: Outside this batch: run 15 (task lint:markdown && go test ./internal/server -run TestHintCodeDocs) exited 1. Its log shows 'no tests to run', and no func TestHintCodeDocs exists in internal/server, so the docs check of task 3.6 matches no test.
-- verify: Verification run 15 (task lint:markdown && go test ./internal/server -run TestHintCodeDocs) is recorded with exit 1, but its log shows lint success and 'ok ... [no tests to run]': no func TestHintCodeDocs exists at head, so the verify command of task 3.6 runs no test. It belongs to no requirement of batch 4; batch 1 owns rows outside the requirements.
-- verify: TestDueJob/Noticed within one interval asserts the THEN (due_noticed_kind revealed, due_noticed_at at or after not_before) but drives the WHEN with tickUntil, which accepts a run after up to 1000 one-minute ticks; it bounds no upper limit on due_noticed_at. The interval itself is pinned by the cmd/engram test 'The due job is enabled'.
-- verify: Grades rest on runs 11, 13, 14, 17, 18 and 27 (exit 0), whose logs show the named subtests as PASS with no SKIP.
-- verify: The one failed verification run (task lint:markdown && go test ./internal/server -run TestHintCodeDocs, task 3.6) belongs to the list_due and mark_due docs, which no requirement of this batch covers; another batch must weigh it.
-- verify: TestPrimeFailures/authentication, unchanged by the diff, asserts exit 3 and empty stdout but not the stderr text; exit 3 is the authentication class, so the row is graded covered.
-- verify: The acknowledged-record scenario rests on the server default of ListDue: the primer passes include_acknowledged false (asserted at prime_test.go:701) and the stub filters as the server does.
-- verify: Verification run 15 (task lint:markdown && go test ./internal/server -run TestHintCodeDocs) failed. It covers task 3.6, the tools reference docs, which belongs to no requirement of this batch; the batch that grades its requirements or the unmatched rows should read it.
-- verify: cmd/engram/worker_test.go TestWorkerCommand/The flag is off by default asserts zero scans after a shutdown on the real clock, so it can pass if the shutdown lands before the first run. The scenario rests on TestWorkerDueFlag, which builds the real flag client with flags.New and asserts zero store scans and only disabled outcomes over three runs.
-- verify: unlisted-edge: a non-empty ENGRAM_WORKER_LISTEN_ADDR that cannot be bound is rejected (exit 2) only at net.Listen in cmd/engram/worker.go, after workerNewStore has opened the store; ValidateWorker checks only that it is not empty.
-- verify: Every row of prior.json is closed (resolved); none is raised again. The earlier static-scan, interval, store-down and serve-exit test gaps (R-21, R-22, R-23, R-26, R-27, R-28, R-31, R-32) are fixed at head.
+- verify: R-140 closed: task 3.6 now verifies with `task lint:markdown && go test -v ./internal/server -run TestErrorsDocHintCodesMatchArgErrorConstants` (tasks.md line 27, in a changed hunk). That test exists at internal/server/hintcodedocs_test.go:210, and verification-runs.txt line 15 records the run with exit 0. The earlier command named TestHintCodeDocs, and no test by that name exists at head.
+- verify: Retry requirements: none, so this retry grades no requirement and writes no matrix row. The merge keeps the earlier grades.
+- verify: apply.json lists all 40 tasks as done. The dev-deployment check moved to #1130 under Workflow follow-up, which is outside the task list.
 
 ## Ledger
 
@@ -413,7 +398,7 @@ None.
 | R-30 | 4 | 5 | should-fix | in-change | false-test | ["path","internal/server/model_due_test.go",267] | resolved | resolved in round 5 from fixed bb856d118af6f82312820e9a285c3460af9553a4 | 4 |  |  | TestModelDue is the named test of I6 (mark_due writes only the keys of its action), but its per-record check compares a subset of keys: no summary, due_ack_at, due_noticed_kind, due_noticed_at, source, category, created_at or short_id. If done or snooze also wrote one of those keys, TestModelDue passes, and no other test compares the whole payload for done or snooze (only acknowledge has a raw payload comparison in TestDueTools). |
 | R-31 | 4 | 5 | should-fix | in-change | false-test | ["path","cmd/engram/worker_test.go",228] | resolved | resolved in round 5 from fixed c1268adf2884b10da64ccf7906b032b9beac73bd | 4 |  |  | The test of 'The due job is enabled' accepts a second run after up to 1000 one-minute ticks, so it passes when ENGRAM_DUE_INTERVAL is ignored and the job runs every hour or any interval under 1000 minutes. The THEN names the job's interval. |
 | R-32 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The worker runs only the jobs that the operator enables"] | resolved | resolved in round 5 from fixed c1268adf2884b10da64ccf7906b032b9beac73bd | 4 |  |  | the requirement 'The worker runs only the jobs that the operator enables' is PARTIAL: 'No job is enabled' and 'An unknown job name' hold and are tested end to end with no store call. 'The due job is enabled' holds in code, but its only test accepts a second run after up to 1000 ticks, so it does not check the interval (ver-2). |
-| R-140 | 6 | 6 | blocker | in-change | unmet-requirement | ["artifact",["review","unmatched-failure"],"task lint:markdown && go test ./internal/server -run TestHintCodeDocs"] | fixed | fd78b04cd8d17f3a38da51c88a1f211ae73cc28a | 6 |  |  | a verification run failed and matches no matrix row: exit 1 |
+| R-140 | 6 | 7 | blocker | in-change | unmet-requirement | ["artifact",["review","unmatched-failure"],"task lint:markdown && go test ./internal/server -run TestHintCodeDocs"] | resolved | resolved in round 7 from fixed fd78b04cd8d17f3a38da51c88a1f211ae73cc28a | 6 |  |  | a verification run failed and matches no matrix row: exit 1 |
 
 ## Reviewed files
 
@@ -661,7 +646,7 @@ None.
 | openspec/changes/server-worker-due-detection/specs/due-records/spec.md | 02d2eee452dcc00a0c7c1c9c63b8efcd386c554c |
 | openspec/changes/server-worker-due-detection/specs/session-primer/spec.md | 99e4b432e42acf9a91ce7676db118c0efe696661 |
 | openspec/changes/server-worker-due-detection/specs/worker-role/spec.md | 04ffdbe0cb2b6fcde608bfce380f43b516bc49c1 |
-| openspec/changes/server-worker-due-detection/tasks.md | sha256:450001cece9afb401f39321d50614dc0b4624192b6d9a2977ef591affc6d2b11 |
+| openspec/changes/server-worker-due-detection/tasks.md | sha256:49f999c21b200c8a1e66c0358f1365964ba3abef7cbf05f8f12be5457d432bb6 |
 | openspec/review.json | absent |
 | openspec/specs/discovery-memory/spec.md | 60a7977fd2f6091e1bb4a8edaccc17e790ae1152 |
 | openspec/specs/rule-memory/spec.md | d12d303cf6cb6dd7ac16ecb2483c1774b15648f1 |
