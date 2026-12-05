@@ -26,7 +26,7 @@ engram SHALL ensure its recall payload indexes on every provisioning of a collec
 
 #### Scenario: Existing collection missing an index
 
-- **WHEN** an existing collection lacks one of the recall payload indexes (`owner`, `scope`, `created_at`, `short_id`, `schema_version`, `tags`, `visibility`, `superseded_by`, `archived_at`, `not_before`, `not_after`) and the collection is provisioned
+- **WHEN** an existing collection lacks one of the recall payload indexes (`owner`, `scope`, `created_at`, `short_id`, `schema_version`, `tags`, `visibility`, `superseded_by`, `archived_at`, `not_before`, `not_after`, `due_noticed_kind`, `due_ack_kind`, `due_done_at`) and the collection is provisioned
 - **THEN** the missing index exists afterwards, and the existing indexes and stored records are unchanged
 
 #### Scenario: All indexes already present

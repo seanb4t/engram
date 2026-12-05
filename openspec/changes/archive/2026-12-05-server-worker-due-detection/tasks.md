@@ -24,7 +24,7 @@
 - [x] 3.3 Add `FuzzMarkDueParams` over the `mark_due` argument decoder. Its oracle: an accepted input has 1 to 1000 ids and a known action. For snooze, it has an `until`. For any other action, it has none. Verify with `go test ./internal/server -run '^$' -fuzz FuzzMarkDueParams -fuzztime 60s`. Covers: Invalid mark_due calls are rejected
 - [x] 3.4 Add `TestModelDue`, a rapid state machine against the real store with the model of design D15. The model derives each kind from the kind table, has an `update_memory` operation, and has the anonymous bucket as one caller. Verify with `go test -v ./internal/server -run TestModelDue$` and its `--- PASS: TestModelDue` line. Covers: Only the owner sees a due record; Acknowledge hides a due record until its kind changes; Snooze moves the reveal time; Done ends the due state; The owner verbs change only their own keys
 - [x] 3.5 Add the Connect handlers in `internal/server/connectapi.go` and add `MarkDue` to `csrfWriteProcedures` in `internal/server/connectcsrf.go`. Add `TestDueConnectParity` with one subtest per scenario of its requirement. Verify with `go test -v ./internal/server -run TestDueConnectParity` and its `--- PASS: TestDueConnectParity` line. Covers: The Connect lane matches the MCP lane
-- [x] 3.6 Document `list_due` and `mark_due` in docs-site `reference/tools.md`, with the outcomes and each rejection. Verify with `task lint:markdown && go test ./internal/server -run TestHintCodeDocs`. Covers: none
+- [x] 3.6 Document `list_due` and `mark_due` in docs-site `reference/tools.md`, with the outcomes and each rejection. Verify with `task lint:markdown && go test -v ./internal/server -run TestErrorsDocHintCodesMatchArgErrorConstants`. Covers: none
 
 ## 4. Worker role and the due job
 
