@@ -13,7 +13,7 @@ permissions:
 
 env:
   # renovate: datasource=github-releases depName=go-task/task extractVersion=^v(?<version>.*)$
-  TASK_VERSION: 3.54.0
+  TASK_VERSION: 3.55.0
 
 jobs:
   fuzz:
