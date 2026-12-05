@@ -9,34 +9,63 @@ The server then flags the note as stale. It never changes what the note says.
 
 ### Requirement: Revalidation is off until the operator turns it on
 
-WHILE `ENGRAM_REVALIDATE` is false, the server SHALL make no outbound request for a citation and SHALL write no revalidation key. No record SHALL become stale. `ENGRAM_REVALIDATE` SHALL default to false.
+WHILE the flag `worker.revalidate` resolves to off, the server SHALL make no outbound request for a citation and SHALL write no revalidation key, in the serve role and in the worker role. No record SHALL become stale. The flag SHALL default to off. The worker SHALL run the revalidation job only while `ENGRAM_WORKER_JOBS` names `revalidate`.
 
 #### Scenario: Default install fetches nothing
 
-- **GIVEN** a server with no `ENGRAM_REVALIDATE` setting and a note with a `url` citation that was never checked
-- **WHEN** a caller finds the note with `search_discovery` ten times and the worker runs
+- **GIVEN** `ENGRAM_WORKER_JOBS` is `revalidate`, `ENGRAM_EGRESS_ALLOWED_HOSTS` is `pkg.go.dev`, `ENGRAM_FLAGS` is empty, and a note cites `https://pkg.go.dev/net/http` and was never checked
+- **WHEN** a caller finds the note with `search_discovery` ten times and the worker runs for three intervals
 - **THEN** the server makes no outbound request, and the note carries no `stale_at`, no `url_pin` and no `revalidate_requested_at`
 
-#### Scenario: Enabled with an empty allowlist does not start
+#### Scenario: The flag turns off while the worker runs
 
-- **WHEN** the server starts with `ENGRAM_REVALIDATE=true` and an empty `ENGRAM_REVALIDATE_ALLOWED_HOSTS`
-- **THEN** the server exits with a configuration error that names `ENGRAM_REVALIDATE_ALLOWED_HOSTS`
+- **GIVEN** `worker.revalidate` is on and a note carries `revalidate_requested_at`
+- **WHEN** the flag provider turns `worker.revalidate` off and a caller finds a second due note
+- **THEN** the next job run sends no request, and the second note gets no `revalidate_requested_at`
+
+### Requirement: Bad revalidation settings stop the start
+
+`ENGRAM_REVALIDATE_INTERVAL` SHALL be a duration from `10s` to `1h`. `ENGRAM_REVALIDATE_MAX_AGE` SHALL be a duration from `1h` to `720h`. `ENGRAM_REVALIDATE_NO_VALIDATOR_LIMITS` SHALL name only the classes `html`, `pdf`, `text` and `other`, each with a duration from `1h` to `8760h`. `ENGRAM_REVALIDATE_BATCH` SHALL be an integer from `1` to `200`. IF a value is outside its rule, THEN `engram serve` and `engram worker` SHALL exit 2 before any store call, and stderr SHALL name the key.
+
+#### Scenario: An unknown media class
+
+- **WHEN** `engram serve` starts with `ENGRAM_REVALIDATE_NO_VALIDATOR_LIMITS` equal to `html=168h,video=24h`
+- **THEN** the command exits 2, and its stderr names `ENGRAM_REVALIDATE_NO_VALIDATOR_LIMITS` and `video`
+
+#### Scenario: A batch above the ceiling
+
+- **WHEN** `engram worker` starts with `ENGRAM_REVALIDATE_BATCH` equal to `201`
+- **THEN** the command exits 2, and its stderr names `ENGRAM_REVALIDATE_BATCH`
+
+#### Scenario: Bounds are accepted
+
+- **WHEN** `engram worker --once` starts with `ENGRAM_REVALIDATE_INTERVAL` equal to `10s`, `ENGRAM_REVALIDATE_MAX_AGE` equal to `720h` and `ENGRAM_REVALIDATE_BATCH` equal to `200`
+- **THEN** the settings pass validation
+
+### Requirement: The revalidation job needs an allowlist
+
+IF `ENGRAM_WORKER_JOBS` names `revalidate` and `ENGRAM_EGRESS_ALLOWED_HOSTS` is empty, THEN `engram worker` SHALL exit 2 before any store call, and stderr SHALL name `ENGRAM_EGRESS_ALLOWED_HOSTS`.
+
+#### Scenario: The job with an empty allowlist
+
+- **WHEN** `engram worker` starts with `ENGRAM_WORKER_JOBS` equal to `revalidate` and `ENGRAM_EGRESS_ALLOWED_HOSTS` empty
+- **THEN** the command exits 2 before any store call, and its stderr names `ENGRAM_EGRESS_ALLOWED_HOSTS`
 
 ### Requirement: Only allowlisted https sources are fetched
 
-WHILE revalidation is on, the server SHALL fetch a citation `ref` only under three conditions. The ref is an `https` URL. It has no user information. Its canonical host equals one entry of `ENGRAM_REVALIDATE_ALLOWED_HOSTS`. Each redirect target SHALL meet the same rule. The server SHALL never fetch or mark any other ref.
+WHILE revalidation is on, the server SHALL mark and fetch a citation `ref` only when the ref passes the URL checks of the outbound guard: it is an `https` URL on port 443, it has no user information, and its canonical host is an entry of `ENGRAM_EGRESS_ALLOWED_HOSTS`. Each redirect target SHALL pass the same checks. The server SHALL never mark or fetch any other ref, and a ref that fails a check SHALL never fail the lookup that returned its note.
 
 #### Scenario: A host on the allowlist is checked
 
 - **GIVEN** the allowlist holds `pkg.go.dev` and a note cites `https://PKG.go.dev./net/http`
 - **WHEN** a lookup returns the note and the worker runs
-- **THEN** the server fetches the source once and writes a `url_pin` for that citation
+- **THEN** the server fetches `https://pkg.go.dev/net/http` once and writes a `url_pin` for that citation
 
 #### Scenario: A host off the allowlist is never fetched
 
 - **GIVEN** the allowlist holds `pkg.go.dev` and a note cites `https://example.org/page`
 - **WHEN** a lookup returns the note and the worker runs
-- **THEN** the server makes no request to `example.org`, and the note gets no `revalidate_requested_at` for that citation
+- **THEN** the lookup succeeds, the server makes no request to `example.org`, and the note gets no `revalidate_requested_at` for that citation
 
 #### Scenario: A subdomain is not covered by its parent
 
@@ -56,16 +85,21 @@ WHILE revalidation is on, the server SHALL fetch a citation `ref` only under thr
 - **WHEN** a lookup returns the note
 - **THEN** the server does not mark the note for a check, and no log line or field carries `secret`
 
+#### Scenario: A port other than 443 is never fetched
+
+- **GIVEN** the allowlist holds `pkg.go.dev` and a note cites `https://pkg.go.dev:8443/x`
+- **WHEN** a lookup returns the note
+- **THEN** the server does not mark the note for a check
+
+### Requirement: A failed check is not a change
+
+IF a check ends with a failure class of the outbound guard, THEN the server SHALL keep the pin and SHALL NOT mark the note `changed` or `gone`. The classes are `blocked_address`, `redirect_blocked`, `too_large`, `timeout`, `network`, and `http_error` with a status other than `304`, `404` and `410`. The failure SHALL count toward `unverified` only as the requirement "A source that keeps failing becomes stale after its limit" states.
+
 #### Scenario: A redirect off the allowlist stops the check
 
 - **GIVEN** an allowlisted source answers `302` with a `Location` on a host that is not on the allowlist
 - **WHEN** the worker checks the source
-- **THEN** the server does not follow the redirect, and the check fails with class `redirect_blocked`
-- **AND** this check alone does not mark the note `changed` or `gone`
-
-### Requirement: The outbound guard blocks special-purpose addresses
-
-WHEN the server dials for a revalidation request, it SHALL refuse each special-purpose address after DNS resolution. This includes private, loopback, link-local, unspecified and multicast ranges. The rule SHALL apply to each redirect hop. A refused dial SHALL fail the check with class `blocked_address`. It SHALL NOT mark the note `changed` or `gone`. The failure counts toward `unverified` only as the requirement "A source that keeps failing becomes stale after its limit" states.
+- **THEN** the server does not follow the redirect, the check fails with class `redirect_blocked`, and the note does not become `changed` or `gone`
 
 #### Scenario: An allowlisted host that resolves to loopback is refused
 
@@ -73,43 +107,21 @@ WHEN the server dials for a revalidation request, it SHALL refuse each special-p
 - **WHEN** the worker checks a note that cites `https://docs.internal.test/a`
 - **THEN** no connection opens, the check fails with class `blocked_address`, and the note does not become `changed` or `gone`
 
-#### Scenario: The cloud metadata address is refused
-
-- **GIVEN** an allowlisted host that resolves to `169.254.169.254`
-- **WHEN** the worker checks a note that cites it
-- **THEN** no connection opens and the check fails with class `blocked_address`
-
-### Requirement: The outbound guard bounds each response
-
-WHEN the server fetches a source, it SHALL stop at `ENGRAM_REVALIDATE_MAX_BYTES` of body, at `ENGRAM_REVALIDATE_TIMEOUT` for the whole exchange, and at 3 redirects. It SHALL send no cookie, no credential and no `Authorization` header. A check that passes a bound SHALL fail with its class and SHALL NOT mark the note `changed` or `gone`. The failure counts toward `unverified` only as the requirement "A source that keeps failing becomes stale after its limit" states.
-
 #### Scenario: A body over the size bound fails the check
 
-- **GIVEN** `ENGRAM_REVALIDATE_MAX_BYTES` is 1048576 and the source answers `200` with a body of 1048577 bytes
+- **GIVEN** `ENGRAM_EGRESS_MAX_BYTES` is 1048576 and the source answers `200` with a body of 1048577 bytes
 - **WHEN** the worker checks the source
 - **THEN** the check fails with class `too_large`, the pin keeps its earlier values, and the note does not become `changed` or `gone`
 
-#### Scenario: A body at the size bound is read
+#### Scenario: A server error is not a change
 
-- **GIVEN** `ENGRAM_REVALIDATE_MAX_BYTES` is 1048576 and the source answers `200` with a body of exactly 1048576 bytes
-- **WHEN** the worker checks the source
-- **THEN** the check succeeds and the pin records a content hash
-
-#### Scenario: A slow source fails the check
-
-- **GIVEN** `ENGRAM_REVALIDATE_TIMEOUT` is 10s and the source sends its body over 30 seconds
-- **WHEN** the worker checks the source
-- **THEN** the check fails with class `timeout` after at most 10 seconds, and the note does not become `changed` or `gone`
-
-#### Scenario: A fourth redirect fails the check
-
-- **GIVEN** an allowlisted source that redirects four times on allowlisted hosts
-- **WHEN** the worker checks the source
-- **THEN** the check fails with class `redirect_blocked`
+- **GIVEN** a marked note with a checked pin, and the source answers `503`
+- **WHEN** the worker checks it
+- **THEN** the check fails with class `http_error`, the pin keeps its values, and the note does not become `changed` or `gone`
 
 ### Requirement: A lookup marks a due note for revalidation
 
-WHILE revalidation is on, a lookup SHALL set `revalidate_requested_at` on each note that it returns with a due, allowlisted `url` citation. The lookups are `search_discovery`, the discovery lookup by URL and `get_memory`. A mark that exists SHALL stay unchanged. The lookup SHALL return without a wait for the mark or the check.
+WHILE revalidation is on, a lookup SHALL set `revalidate_requested_at` on each discovery that it returns with a due, allowlisted `url` citation. The lookups are `search_discovery` with a `query`, `search_discovery` with a `url`, and `get_memory`, on MCP and on Connect. A record that is not a discovery SHALL never be marked. A mark that exists SHALL stay unchanged. The lookup SHALL return without a wait for the mark or the check.
 
 #### Scenario: A note never checked is marked
 
@@ -117,9 +129,15 @@ WHILE revalidation is on, a lookup SHALL set `revalidate_requested_at` on each n
 - **WHEN** the owner finds it with `search_discovery`
 - **THEN** the result returns at once, and the note then carries `revalidate_requested_at`
 
+#### Scenario: A lookup by URL marks the note
+
+- **GIVEN** a note that cites `https://pkg.go.dev/net/http`, with no `revalidated_at`
+- **WHEN** the owner calls `search_discovery` with `url` `https://pkg.go.dev/net/http`
+- **THEN** the note then carries `revalidate_requested_at`
+
 #### Scenario: A recent check is not marked again
 
-- **GIVEN** `ENGRAM_REVALIDATE_INTERVAL` is 24h and the note has `revalidated_at` one hour ago
+- **GIVEN** `ENGRAM_REVALIDATE_MAX_AGE` is 24h and the note has `revalidated_at` one hour ago
 - **WHEN** the owner finds it with `search_discovery`
 - **THEN** the note gets no `revalidate_requested_at`
 
@@ -128,6 +146,12 @@ WHILE revalidation is on, a lookup SHALL set `revalidate_requested_at` on each n
 - **GIVEN** a note that already carries `revalidate_requested_at`
 - **WHEN** three lookups return the note before the worker runs
 - **THEN** `revalidate_requested_at` keeps its first value, and the worker checks each citation of the note once
+
+#### Scenario: A record that is not a discovery is never marked
+
+- **GIVEN** a `memory` record of the caller with an allowlisted `url` citation that is due
+- **WHEN** the caller fetches it with `get_memory`
+- **THEN** the record gets no `revalidate_requested_at`
 
 #### Scenario: A shared note found by another caller is marked
 
@@ -155,13 +179,13 @@ WHILE revalidation is on, a lookup SHALL set `revalidate_requested_at` on each n
 
 ### Requirement: The worker job revalidates each marked note
 
-WHEN the worker job runs, it SHALL take up to `ENGRAM_REVALIDATE_BATCH` notes that carry `revalidate_requested_at`, oldest mark first. For each allowlisted `url` citation it SHALL send one GET. The GET SHALL be conditional for a pin that holds a validator. It SHALL then set `revalidated_at` and remove `revalidate_requested_at`.
+WHEN the revalidation job runs, it SHALL take up to `ENGRAM_REVALIDATE_BATCH` notes that carry `revalidate_requested_at`, oldest mark first. For each allowlisted `url` citation it SHALL send one GET with the `User-Agent` `engram-revalidate`. The GET SHALL be conditional for a pin that holds a validator. It SHALL then set `revalidated_at` and remove `revalidate_requested_at`. IF the owner wrote new content to the note after the job read its mark, THEN the job SHALL write nothing to the note.
 
 #### Scenario: A conditional GET sends the stored validators
 
 - **GIVEN** a marked note whose `url_pin` holds `etag` `"v1"` and `last_modified` `Tue, 01 Dec 2026 10:00:00 GMT`
 - **WHEN** the worker checks it
-- **THEN** the request carries `If-None-Match: "v1"` and `If-Modified-Since: Tue, 01 Dec 2026 10:00:00 GMT`
+- **THEN** the request carries `If-None-Match: "v1"`, `If-Modified-Since: Tue, 01 Dec 2026 10:00:00 GMT` and `User-Agent: engram-revalidate`, and no `Cookie` or `Authorization` header
 
 #### Scenario: A batch takes the oldest marks first
 
@@ -174,6 +198,12 @@ WHEN the worker job runs, it SHALL take up to `ENGRAM_REVALIDATE_BATCH` notes th
 - **GIVEN** the worker job checked every marked note in its last run
 - **WHEN** the job runs again with no new lookup
 - **THEN** it sends no request and writes no key
+
+#### Scenario: An owner write during a check drops the result
+
+- **GIVEN** the job read a marked note, and the source of the note changed
+- **WHEN** the owner sends `update_memory` with new `content` before the job writes its result
+- **THEN** after the job run the note has no `url_pins`, no `stale_at` and no `revalidate_requested_at`
 
 ### Requirement: A 304 keeps the pin
 
@@ -207,12 +237,6 @@ WHEN a GET answers `200` with a new main-content hash, the server SHALL set `sta
 - **GIVEN** a marked note with a checked pin, and the source answers `410`
 - **WHEN** the worker checks it
 - **THEN** the note carries `stale_reason` `gone`
-
-#### Scenario: A server error is not a change
-
-- **GIVEN** a marked note with a checked pin, and the source answers `503`
-- **WHEN** the worker checks it
-- **THEN** the check fails with class `http_error`, the pin keeps its values, and the note does not become `changed` or `gone`
 
 #### Scenario: A stale note stays stale until an owner write
 
@@ -276,17 +300,17 @@ IF a check fails and the last good check is older than the media-class limit, TH
 
 ### Requirement: A worker job never changes what a note says
 
-The revalidation job SHALL write only `url_pins`, `stale_at`, `stale_reason`, `revalidate_requested_at` and `revalidated_at`. It SHALL never change another key of a record. It SHALL never supersede, archive or delete a record.
+The revalidation job SHALL write only `url_pins`, `stale_at`, `stale_reason`, `revalidate_requested_at` and `revalidated_at`. It SHALL never change another key of a record, such as `content`, `summary`, `citations`, `kind` or `origin`. It SHALL never create, supersede, archive, restore or delete a record.
 
 #### Scenario: A change leaves the note text alone
 
-- **GIVEN** a marked note with content C, summary S and citations L, whose source changed
+- **GIVEN** a marked note with content C, summary S, citations L and `origin` `external`, whose source changed
 - **WHEN** the worker checks it
-- **THEN** the note still holds content C, summary S and citations L, and only the revalidation keys changed
+- **THEN** the note still holds content C, summary S, citations L and `origin` `external`, and only the revalidation keys changed
 
 ### Requirement: An explicit owner write clears the stale state
 
-WHEN the owner writes new `content` to a stale note, the server SHALL remove `stale_at`, `stale_reason` and `url_pins`. The baseline instant SHALL become the write time. The writes are `update_memory` with `content` and `store_discovery` with the `id` of the note.
+WHEN the owner writes new `content` to a note, the server SHALL remove `stale_at`, `stale_reason`, `url_pins` and `revalidate_requested_at`. The baseline instant SHALL become the write time. The writes are `update_memory` with `content` and `store_discovery` with the `id` of the note.
 
 #### Scenario: Update with new content
 
