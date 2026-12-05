@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"buf.build/go/protovalidate"
@@ -116,6 +117,10 @@ func memoryToProto(m store.Memory) *engramv1.Memory {
 		DueAckKind:      optionalString(m.DueAckKind),
 		DueAckAt:        optionalTimestamp(m.DueAckAt),
 		DueDoneAt:       optionalTimestamp(m.DueDoneAt),
+		Queries:         m.Queries,
+		Providers:       m.Providers,
+		Origin:          m.Origin,
+		Notice:          m.Notice,
 	}
 }
 
@@ -454,12 +459,15 @@ func (a *engramAPI) SearchDiscoveries(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
+	// A query search keeps the Connect default of 20. A URL lookup takes the
+	// default of the core, 8, as the MCP lane does.
 	k := req.Msg.K
-	if k == 0 {
+	if k == 0 && req.Msg.Url == "" {
 		k = 20
 	}
 	ms, err := a.d.searchDiscovery(ctx, c, searchDiscoveryArgs{
 		Query:      req.Msg.Query,
+		URL:        req.Msg.Url,
 		Scope:      req.Msg.Scope,
 		K:          k,
 		CrossSpine: req.Msg.Scope == "",
@@ -558,6 +566,12 @@ func (a *engramAPI) UpdateMemory(ctx context.Context, req *connect.Request[engra
 	c, err := callerFromConnectContext(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	// MCP has no mask: an empty add_queries there is simply absent. On
+	// Connect the mask names the path, so an empty list is a mistake, not a
+	// no-op that would skip the discovery-only rule.
+	if slices.Contains(req.Msg.GetUpdateMask().GetPaths(), "add_queries") && len(req.Msg.GetAddQueries()) == 0 {
+		return nil, connectError(ctx, argErrf(classMalformed, HintRequired, "add_queries", "add_queries is in update_mask, so it needs at least one query"))
 	}
 	res, err := a.d.updateMemory(ctx, c, updateMemoryRequestToArgs(req.Msg))
 	if err != nil {

@@ -135,13 +135,19 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 			return "", "", err
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
+			// A record with external origin never becomes a rule
+			// (discovery-research-notes D12). The owner gate above already
+			// passed, so naming the reason leaks nothing.
+			if existing.Origin == store.OriginExternal {
+				return "", "", errExternalOriginRule
+			}
 			carriedShortID = existing.ShortID
 		} else if !errors.Is(gerr, store.ErrNotFound) {
 			return "", "", gerr
 		}
 	}
 
-	vec, err := d.em.Embed(ctx, store.EmbedText(a.Content, a.Tags))
+	vec, err := d.em.Embed(ctx, store.EmbedText(a.Content, a.Tags, nil))
 	if err != nil {
 		return "", "", err
 	}
@@ -171,7 +177,7 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		CreatedAt:        d.clock(),
 		EmbedderIdentity: d.embedderIdentity,
 	}
-	return m.ID, m.ShortID, d.st.Upsert(ctx, m, vec)
+	return m.ID, m.ShortID, d.st.UpsertRule(ctx, m, vec)
 }
 
 // ruleVisibility is the visibility a rule in scope s is stored with: a

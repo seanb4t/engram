@@ -145,11 +145,12 @@ func newDueFixture(t *testing.T) (*Store, func(*testing.T) *dueFixture) {
 }
 
 type dueRec struct {
-	scope  string
-	anon   bool
-	shared bool
-	tags   []string
-	nb, na *time.Duration
+	scope    string
+	category string
+	anon     bool
+	shared   bool
+	tags     []string
+	nb, na   *time.Duration
 }
 
 func at(d time.Duration) *time.Duration { return &d }
@@ -159,7 +160,7 @@ func (f *dueFixture) put(r dueRec) string {
 	f.n++
 	id := fmt.Sprintf("%08x-%04x-4000-8000-%012x", uint32(f.run), uint16(f.run>>32), f.n)
 	m := Memory{
-		ID: id, Content: "c " + id, Scope: cmpStr(r.scope, "repo:a"), Category: "decision",
+		ID: id, Content: "c " + id, Scope: cmpStr(r.scope, "repo:a"), Category: cmpStr(r.category, "decision"),
 		Owner: f.owner, Tags: r.tags, CreatedAt: f.now.Add(time.Duration(f.n) * time.Second),
 	}
 	if r.shared {
@@ -530,6 +531,79 @@ func TestDueMarksSurviveStaleUpdate(t *testing.T) {
 		}
 		if got := update(f, cur); got.NotBefore == nil || !got.NotBefore.Equal(until) {
 			t.Fatalf("not_before = %v, want %v", got.NotBefore, until)
+		}
+	})
+}
+
+// TestDiscoveryNeverDue proves that a discovery with a window is never due
+// (discovery-research-notes D19): the due read, the due job's scan and
+// MarkDue all leave it out, on a fixed clock.
+func TestDiscoveryNeverDue(t *testing.T) {
+	_, fixture := newDueFixture(t)
+	const lead = 24 * time.Hour
+
+	t.Run("An expiring negative note is not due", func(t *testing.T) {
+		f := fixture(t)
+		note := f.put(dueRec{scope: "discovery:repo:a", category: "discovery", na: at(time.Hour)})
+		memo := f.put(dueRec{na: at(time.Hour)})
+		subj := Authenticated(f.owner)
+		wantDueIDs(t, f.list(subj, "", DueListOptions{}), memo)
+		wantDueIDs(t, f.list(subj, "discovery:repo:a", DueListOptions{}))
+		if items := f.list(subj, "", DueListOptions{}); slices.Contains(dueIDs(items), note) {
+			t.Fatalf("list_due returned discovery %s", note)
+		}
+	})
+
+	t.Run("An expired negative note is not due", func(t *testing.T) {
+		f := fixture(t)
+		note := f.put(dueRec{scope: "discovery:repo:a", category: "discovery", na: at(-time.Hour)})
+		var scanned []string
+		if err := f.s.ScanDueUnnoticed(f.ctx, f.now, lead, func(c DueCandidate) error {
+			scanned = append(scanned, c.ID)
+			return nil
+		}); err != nil {
+			t.Fatalf("ScanDueUnnoticed: %v", err)
+		}
+		if slices.Contains(scanned, note) {
+			t.Fatalf("the due scan returned discovery %s", note)
+		}
+		if err := f.s.SetServerFields(f.ctx, note, DueUnnoticedMatch(DueExpired, f.now, lead),
+			map[string]any{dueNoticedKindKey: string(DueExpired), dueNoticedAtKey: f.now.Unix()}); err != nil {
+			t.Fatalf("SetServerFields: %v", err)
+		}
+		got, err := f.s.Get(f.ctx, note)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if got.DueNoticedKind != "" {
+			t.Fatalf("due_noticed_kind = %q, want none", got.DueNoticedKind)
+		}
+		wantDueIDs(t, f.list(Authenticated(f.owner), "", DueListOptions{}))
+	})
+
+	t.Run("mark_due on a discovery", func(t *testing.T) {
+		f := fixture(t)
+		note := f.put(dueRec{scope: "discovery:repo:a", category: "discovery", na: at(-time.Hour)})
+		subj := Authenticated(f.owner)
+		before, err := f.s.Get(f.ctx, note)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		for _, action := range []DueAction{DueAcknowledge, DueDone, DueSnooze} {
+			out, err := f.s.MarkDue(f.ctx, note, subj, action, f.now.Add(time.Hour), lead)
+			if err != nil {
+				t.Fatalf("MarkDue %s: %v", action, err)
+			}
+			if out != DueOutcomeNotDue {
+				t.Fatalf("MarkDue %s = %q, want %q", action, out, DueOutcomeNotDue)
+			}
+		}
+		after, err := f.s.Get(f.ctx, note)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if !reflect.DeepEqual(before, after) {
+			t.Fatalf("the note changed:\nbefore %+v\nafter  %+v", before, after)
 		}
 	})
 }

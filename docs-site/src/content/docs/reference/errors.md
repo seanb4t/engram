@@ -121,6 +121,26 @@ no new hint code was added for this verb. Set-shape rejections (empty array, bla
 entry) DO use the field-and-hint grammar above, naming the `supersedes` argument
 itself rather than any target value.
 
+A discovery target is a declared rule, checked after the rule target. If the set of
+`supersede_memory` holds a discovery, the call fails with `field=supersedes
+hint=not_applicable`, and the message names every discovery input of the set. Use
+`store_discovery` with `supersedes` for a discovery. `store_discovery` with `supersedes`
+checks the same classes, in the same order. A target that is not a discovery fails there
+with `field=supersedes hint=not_applicable`.
+
+## The external-origin rejection
+
+A record with external origin never becomes a rule. The rejection is sentinel-shaped,
+with the fixed text `a record with external origin never becomes a rule`. It names no
+field and echoes no value. Connect returns `failed_precondition`, and the CLI exits 2.
+Three calls can give it:
+
+- `store_rule` with `id` naming a record with external origin.
+- `store_memory` or `schedule_memory` with `category` `rule` and a `url` citation.
+- `supersede_memory` with `category` `rule` and a target with external origin.
+
+The call writes nothing.
+
 ## Batch outcomes (archive_memory / restore_memory)
 
 [`archive_memory`](/reference/tools/#archive_memory) and

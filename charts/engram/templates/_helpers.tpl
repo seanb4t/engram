@@ -271,6 +271,12 @@
 {{- with .Values.memory.dueExpiryLead }}
 - { name: ENGRAM_DUE_EXPIRY_LEAD, value: "{{ . }}" }
 {{- end }}
+{{- with .Values.memory.discoveryNegativeMaxTTL }}
+- { name: ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL, value: "{{ . }}" }
+{{- end }}
+{{- with .Values.memory.discoveryNoteMaxContentBytes }}
+- { name: ENGRAM_DISCOVERY_NOTE_MAX_CONTENT_BYTES, value: "{{ . }}" }
+{{- end }}
 # Pod identity via the Downward API, folded into OTEL_RESOURCE_ATTRIBUTES.
 # WithFromEnv() in the binary consumes these; same image works on a
 # laptop, in Docker, and in k8s (orchestrator supplies its own identity).

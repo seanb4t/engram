@@ -42,31 +42,15 @@ func containsSurface(list []surfaces.Surface, want surfaces.Surface) bool {
 func TestSurfaceConformanceCobraUsage(t *testing.T) {
 	commands := nonHiddenCommands()
 
-	// unionExposed is every field ANY non-hidden command's flags expose,
-	// across the whole cobra tree — this is the cobra_usage surface's
-	// COMPLETE exposed field set, the same flat shape ApplicableSurfaces
-	// expects (D-08). A rule whose fields do not ALL appear somewhere in
-	// this union genuinely does not apply to cobra_usage at all (e.g. the
-	// paging trio's cursor_mode/offset/page_token, or schedule_memory's
-	// not_before/not_after — schedule_memory has no CLI command), and that
-	// is not a violation: it is the same "resolves empty on this surface"
-	// outcome D-08's worked example names for MCP jsonschema. Skipping it
-	// here is what keeps this test from demanding rule text on a command
-	// that structurally cannot carry it.
-	unionExposed := make([]string, 0, len(commands)*8)
-	for _, cmd := range commands {
-		unionExposed = append(unionExposed, cobraExposedFields(cmd)...)
-	}
-
+	// A rule applies to cobra_usage only on a command whose own flags
+	// expose every field of the rule. A field of one command and a field
+	// of another do not make a call that can break the rule (for example
+	// search-discovery-url-no-kind: --url is on search-discovery, and
+	// --kind only on store-discovery). A rule that no command exposes
+	// (the paging trio, or schedule_memory's window, which has no CLI
+	// command) does not apply to this surface, and that is not a
+	// violation.
 	for _, rule := range surfaces.Rules() {
-		applicableAtAll := surfaces.ApplicableSurfaces(rule, map[surfaces.Surface][]string{
-			surfaces.SurfaceCobraUsage: unionExposed,
-		})
-		if !containsSurface(applicableAtAll, surfaces.SurfaceCobraUsage) {
-			continue // this rule's fields don't exist anywhere in the cobra tree — not applicable, not a violation
-		}
-
-		matched := 0
 		for _, cmd := range commands {
 			exposed := map[surfaces.Surface][]string{
 				surfaces.SurfaceCobraUsage: cobraExposedFields(cmd),
@@ -75,7 +59,6 @@ func TestSurfaceConformanceCobraUsage(t *testing.T) {
 			if !containsSurface(applicable, surfaces.SurfaceCobraUsage) {
 				continue
 			}
-			matched++
 
 			found := false
 			for _, f := range collectFlags(cmd) {
@@ -87,9 +70,6 @@ func TestSurfaceConformanceCobraUsage(t *testing.T) {
 			if !found {
 				t.Errorf("rule=%s surface=cobra_usage command=%s: no flag Usage string contains %q", rule.ID, cmd.Name(), rule.Sentence)
 			}
-		}
-		if matched == 0 {
-			t.Errorf("rule=%s surface=cobra_usage: no command's flag set exposed this rule's fields", rule.ID)
 		}
 	}
 }

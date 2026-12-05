@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
+	"github.com/seanb4t/engram/internal/surfaces"
 )
 
 var (
@@ -96,6 +97,9 @@ var supersedeCmd = &cobra.Command{
 			if resp.Msg.GetValidated() && resp.Msg.GetId() == "" {
 				headline = fmt.Sprintf("validated: %d target(s), nothing written", len(resp.Msg.GetSupersedes()))
 			}
+			if err := writeExternalNotices(cmd.OutOrStdout(), resp.Msg.GetTargets()); err != nil {
+				return err
+			}
 			return renderProtoView(cmd.OutOrStdout(), headline, resp.Msg)
 		}
 		return renderJSON(cmd.OutOrStdout(), resp.Msg)
@@ -105,9 +109,10 @@ var supersedeCmd = &cobra.Command{
 func init() {
 	addClientFlags(supersedeCmd)
 	addStoreFlags(supersedeCmd, &supersedeFields, "category: one of decision, preference, convention, gotcha")
+	noDiscovery, _ := surfaces.RuleByID(surfaces.RuleSupersedeMemoryNoDiscoveryTarget)
 	supersedeCmd.Flags().StringSliceVar(&supersedeTargets, "supersedes", nil,
-		"id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required)")
-	supersedeCmd.Flags().StringSliceVar(&supersedeCitations, "citation", nil,
+		"id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required); "+noDiscovery.Sentence)
+	supersedeCmd.Flags().StringArrayVar(&supersedeCitations, "citation", nil,
 		"citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable")
 	supersedeCmd.Flags().StringVar(&supersedeIdempotencyKey, "idempotency-key", "",
 		"owner-scoped replay-safety key over content and the target set: a repeat with the same key replays instead of duplicating; never generated for you")

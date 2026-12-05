@@ -11,10 +11,12 @@ import (
 	"github.com/spf13/cobra"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
+	"github.com/seanb4t/engram/internal/surfaces"
 )
 
 var (
 	searchDiscoveryQuery string
+	searchDiscoveryURL   string
 	searchDiscoveryScope string
 	searchDiscoveryK     uint64
 )
@@ -30,8 +32,8 @@ var searchDiscoveryCmd = &cobra.Command{
 	Short: "Search citation-backed discoveries in a discovery scope",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		if searchDiscoveryQuery == "" {
-			return usageErrorf("--query is required")
+		if searchDiscoveryQuery == "" && searchDiscoveryURL == "" {
+			return usageErrorf("field=query hint=required: --query or --url is required")
 		}
 		client, format, timeout, err := clientFromFlags(cmd)
 		if err != nil {
@@ -41,6 +43,7 @@ var searchDiscoveryCmd = &cobra.Command{
 		defer cancel()
 		resp, err := client.SearchDiscoveries(ctx, connect.NewRequest(&engramv1.SearchDiscoveriesRequest{
 			Query: searchDiscoveryQuery,
+			Url:   searchDiscoveryURL,
 			Scope: searchDiscoveryScope,
 			K:     searchDiscoveryK,
 		}))
@@ -48,6 +51,9 @@ var searchDiscoveryCmd = &cobra.Command{
 			return wrapRPCError(err)
 		}
 		if format == formatText {
+			if err := writeExternalNotices(cmd.OutOrStdout(), resp.Msg.GetDiscoveries()); err != nil {
+				return err
+			}
 			headline := fmt.Sprintf("discoveries: %d", len(resp.Msg.GetDiscoveries()))
 			return renderProtoView(cmd.OutOrStdout(), headline, resp.Msg)
 		}
@@ -57,8 +63,10 @@ var searchDiscoveryCmd = &cobra.Command{
 
 func init() {
 	addClientFlags(searchDiscoveryCmd)
-	searchDiscoveryCmd.Flags().StringVar(&searchDiscoveryQuery, "query", "", "search query (required)")
+	searchDiscoveryCmd.Flags().StringVar(&searchDiscoveryQuery, "query", "", "search query; required unless --url")
+	queryOrURL, _ := surfaces.RuleByID(surfaces.RuleSearchDiscoveryQueryOrURL)
+	searchDiscoveryCmd.Flags().StringVar(&searchDiscoveryURL, "url", "", "look up discoveries cited to this exact URL in every discovery scope you can read; "+queryOrURL.Sentence)
 	searchDiscoveryCmd.Flags().StringVar(&searchDiscoveryScope, "scope", "", "discovery scope (discovery:repo:<repo>); omit to span every discovery scope you can read")
-	searchDiscoveryCmd.Flags().Uint64Var(&searchDiscoveryK, "k", 0, "max results; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected")
+	searchDiscoveryCmd.Flags().Uint64Var(&searchDiscoveryK, "k", 0, "max results; 0 resolves to the default, 20 for --query and 8 for --url; a value above the maximum, 1000, is rejected")
 	rootCmd.AddCommand(searchDiscoveryCmd)
 }

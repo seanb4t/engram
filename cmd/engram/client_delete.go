@@ -60,6 +60,9 @@ func deletePreview(ctx context.Context, cmd *cobra.Command) error {
 	doc := deleteDoc{Deleted: false, ID: id, Memory: b}
 	if format == formatText {
 		headline := fmt.Sprintf("would delete record %s; run again with --apply to delete it", resp.Msg.GetMemory().GetShortId())
+		if err := writeExternalNotices(cmd.OutOrStdout(), []*engramv1.Memory{resp.Msg.GetMemory()}); err != nil {
+			return err
+		}
 		return renderOperatorView(cmd.OutOrStdout(), headline, doc)
 	}
 	return renderJSONDoc(cmd, doc)

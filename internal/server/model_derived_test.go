@@ -573,6 +573,66 @@ func seedUserTier(d *deps, owner string) string {
 	return id
 }
 
+// surfaceSeedDiscoveryScope holds the discovery that a supersede_memory break
+// names as its target.
+const surfaceSeedDiscoveryScope = "discovery:repo:model-derived/surface-seed"
+
+// seedDecision stores one decision in scope on a lane's core and returns its
+// id.
+func seedDecision(d *deps, owner, s string) string {
+	id, _, err := d.storeMemory(context.Background(), callerForOwner(owner), storeArgs{
+		Content: "a decision", Scope: s, Source: "user-said", Category: "decision",
+	})
+	if err != nil {
+		panic(fmt.Sprintf("seed decision: %v", err))
+	}
+	return id
+}
+
+// seedDiscovery stores one fact discovery in the seed scope on a lane's core
+// and returns its id.
+func seedDiscovery(d *deps, owner string) string {
+	id, _, err := d.storeDiscovery(context.Background(), callerForOwner(owner), storeDiscoveryArgs{
+		Content: "a fact", Kind: "fact", Scope: surfaceSeedDiscoveryScope,
+		Citations: []citationArg{{Kind: "file", Ref: "a.go"}},
+	})
+	if err != nil {
+		panic(fmt.Sprintf("seed discovery: %v", err))
+	}
+	return id
+}
+
+// negativeArgs are the MCP arguments of a valid negative discovery, less
+// the field that a break leaves out.
+func negativeArgs(in fixtureInput) map[string]any {
+	at := in.l.now.Add(time.Hour)
+	return map[string]any{
+		"content": "nothing found", "kind": "negative", "scope": "discovery:repo:" + in.scope,
+		"queries": []any{"q"}, "providers": []any{"p"}, "not_after": rfc(&at),
+	}
+}
+
+func negativeOver(in fixtureInput, mut func(*engramv1.StoreDiscoveryRequest)) error {
+	req := &engramv1.StoreDiscoveryRequest{
+		Content: "nothing found", Kind: "negative", Scope: "discovery:repo:" + in.scope,
+		Queries: []string{"q"}, Providers: []string{"p"}, NotAfter: timestamppb.New(in.l.now.Add(time.Hour)),
+	}
+	mut(req)
+	return callWrite(context.Background(), in.l.wire.StoreDiscovery, req, wireActor)
+}
+
+func factOver(in fixtureInput, mut func(*engramv1.StoreDiscoveryRequest)) error {
+	req := &engramv1.StoreDiscoveryRequest{Content: "valid", Kind: "fact", Scope: "discovery:repo:" + in.scope, Citations: validCitations()}
+	mut(req)
+	return callWrite(context.Background(), in.l.wire.StoreDiscovery, req, wireActor)
+}
+
+func factArgs(in fixtureInput, extra map[string]any) map[string]any {
+	return withArgs(map[string]any{
+		"content": "valid", "kind": "fact", "scope": "discovery:repo:" + in.scope, "citations": validCitationArgs(),
+	}, extra)
+}
+
 func scheduleOver(in fixtureInput, mut func(*engramv1.ScheduleMemoryRequest)) error {
 	req := &engramv1.ScheduleMemoryRequest{Content: "valid", Scope: in.scope, Source: "user-said", Category: "decision"}
 	mut(req)
@@ -649,6 +709,112 @@ var surfaceBreaks = map[string]surfaceBreak{
 			return callWrite(context.Background(), l.wire.SetVisibility, req, wireActor)
 		},
 	},
+	surfaces.RuleNegativeRequiresQueries: {
+		tool: "store_discovery",
+		args: func(in fixtureInput) map[string]any {
+			a := negativeArgs(in)
+			delete(a, "queries")
+			return a
+		},
+		connect: func(_ *lanes, in fixtureInput) error {
+			return negativeOver(in, func(r *engramv1.StoreDiscoveryRequest) { r.Queries = nil })
+		},
+	},
+	surfaces.RuleNegativeRequiresProviders: {
+		tool: "store_discovery",
+		args: func(in fixtureInput) map[string]any {
+			a := negativeArgs(in)
+			delete(a, "providers")
+			return a
+		},
+		connect: func(_ *lanes, in fixtureInput) error {
+			return negativeOver(in, func(r *engramv1.StoreDiscoveryRequest) { r.Providers = nil })
+		},
+	},
+	surfaces.RuleNegativeRequiresNotAfter: {
+		tool: "store_discovery",
+		args: func(in fixtureInput) map[string]any {
+			a := negativeArgs(in)
+			delete(a, "not_after")
+			return a
+		},
+		connect: func(_ *lanes, in fixtureInput) error {
+			return negativeOver(in, func(r *engramv1.StoreDiscoveryRequest) { r.NotAfter = nil })
+		},
+	},
+	surfaces.RuleProvidersNegativeOnly: {
+		tool: "store_discovery",
+		args: func(in fixtureInput) map[string]any { return factArgs(in, map[string]any{"providers": []any{"p"}}) },
+		connect: func(_ *lanes, in fixtureInput) error {
+			return factOver(in, func(r *engramv1.StoreDiscoveryRequest) { r.Providers = []string{"p"} })
+		},
+	},
+	surfaces.RuleStoreDiscoveryIDOrSupersedes: {
+		tool: "store_discovery",
+		args: func(in fixtureInput) map[string]any {
+			return factArgs(in, map[string]any{"id": "0000000000", "supersedes": []any{"0000000001"}})
+		},
+		connect: func(_ *lanes, in fixtureInput) error {
+			return factOver(in, func(r *engramv1.StoreDiscoveryRequest) {
+				r.Id, r.Supersedes = "0000000000", []string{"0000000001"}
+			})
+		},
+	},
+	surfaces.RuleStoreDiscoverySupersedesDiscoveryOnly: {
+		tool: "store_discovery",
+		args: func(in fixtureInput) map[string]any {
+			return factArgs(in, map[string]any{"supersedes": []any{seedDecision(in.l.mcpDeps, in.l.owner, in.scope)}})
+		},
+		connect: func(l *lanes, in fixtureInput) error {
+			return factOver(in, func(r *engramv1.StoreDiscoveryRequest) {
+				r.Supersedes = []string{seedDecision(l.conn, l.owner, in.scope)}
+			})
+		},
+	},
+	surfaces.RuleSupersedeMemoryNoDiscoveryTarget: {
+		tool:      "supersede_memory",
+		seedScope: surfaceSeedDiscoveryScope,
+		args: func(in fixtureInput) map[string]any {
+			return withArgs(writeArgs(in), map[string]any{"supersedes": []any{seedDiscovery(in.l.mcpDeps, in.l.owner)}})
+		},
+		connect: func(l *lanes, in fixtureInput) error {
+			req := &engramv1.SupersedeMemoryRequest{
+				Content: "valid", Scope: in.scope, Source: "user-said", Category: "decision",
+				Supersedes: []string{seedDiscovery(l.conn, l.owner)},
+			}
+			return callWrite(context.Background(), l.wire.SupersedeMemory, req, wireActor)
+		},
+	},
+	surfaces.RuleAddQueriesDiscoveryOnly: {
+		tool: "update_memory",
+		args: func(in fixtureInput) map[string]any {
+			return map[string]any{"id": seedDecision(in.l.mcpDeps, in.l.owner, in.scope), "add_queries": []any{"q"}}
+		},
+		connect: func(l *lanes, in fixtureInput) error {
+			req := &engramv1.UpdateMemoryRequest{
+				Id: seedDecision(l.conn, l.owner, in.scope), AddQueries: []string{"q"},
+				UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"add_queries"}},
+			}
+			return callWrite(context.Background(), l.wire.UpdateMemory, req, wireActor)
+		},
+	},
+	surfaces.RuleSearchDiscoveryQueryOrURL: {
+		tool: "search_discovery",
+		args: func(fixtureInput) map[string]any {
+			return map[string]any{"query": "q", "url": "https://example.com/a"}
+		},
+		connect: func(l *lanes, _ fixtureInput) error {
+			req := &engramv1.SearchDiscoveriesRequest{Query: "q", Url: "https://example.com/a"}
+			return callWrite(context.Background(), l.wire.SearchDiscoveries, req, wireActor)
+		},
+	},
+	// SearchDiscoveriesRequest has no kind, so only MCP can break this rule.
+	surfaces.RuleSearchDiscoveryURLNoKind: {
+		tool: "search_discovery",
+		args: func(fixtureInput) map[string]any {
+			return map[string]any{"url": "https://example.com/a", "kind": "source"}
+		},
+	},
 	surfaces.RulePagingMutuallyExclusive: {
 		connect: func(l *lanes, in fixtureInput) error {
 			req := &engramv1.ListMemoriesRequest{Scope: in.scope, CursorMode: true, Offset: 1}
@@ -690,7 +856,10 @@ func testSurfaceRuleParity(t *testing.T, l *lanes, run *caseRun) {
 			}
 			in := fixtureInput{scope: scope, l: l}
 			wantField := strings.Join(rule.Fields, ",")
-			got := map[string]outcome{"Connect": connectOutcome(b.connect(l, in))}
+			got := map[string]outcome{}
+			if b.connect != nil {
+				got["Connect"] = connectOutcome(b.connect(l, in))
+			}
 			if b.tool != "" {
 				got["MCP"] = l.callMCP(t, b.tool, b.args(in))
 			}

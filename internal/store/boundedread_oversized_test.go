@@ -119,8 +119,8 @@ func TestScrollAllPointsByteBudget(t *testing.T) {
 			if got := store.SweepLimit(st.FullView()); got != 2 {
 				t.Errorf("SweepLimit(FullView()) = %d, want 2", got)
 			}
-			if got := store.SweepLimit(st.SummaryView()); got != 61 {
-				t.Errorf("SweepLimit(SummaryView()) = %d, want 61", got)
+			if got := store.SweepLimit(st.SummaryView()); got != 39 {
+				t.Errorf("SweepLimit(SummaryView()) = %d, want 39", got)
 			}
 
 			subtests := []struct {

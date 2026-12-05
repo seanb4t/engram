@@ -65,6 +65,12 @@ type recallView struct {
 	// AccessCount, this must be explicitly added here AND populated in
 	// toRecallView to surface on the compact list/search shape.
 	Relevance *float64 `json:"relevance,omitempty"`
+	// Origin and Notice mark external content on the compact shape too: a
+	// summary of a note is still outside text. The compact read loads no
+	// citations, so a legacy record that is external only by a url citation
+	// and has no stored origin shows no mark here (design "Not covered").
+	Origin string `json:"origin,omitempty"`
+	Notice string `json:"notice,omitempty"`
 }
 
 // summaryOrTruncation is the value the recall path shows in place of content:
@@ -115,5 +121,7 @@ func toRecallView(m store.Memory, maxChars int) recallView {
 		AccessCount:    m.AccessCount,
 		LastAccessedAt: m.LastAccessedAt,
 		Relevance:      relevance,
+		Origin:         m.Origin,
+		Notice:         m.Notice,
 	}
 }

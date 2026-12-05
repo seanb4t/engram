@@ -496,3 +496,56 @@ func derefStr(p *string) string {
 	}
 	return *p
 }
+
+// TestDiscoveryNeverDue proves on the MCP lane that a discovery with a
+// window is never due (discovery-research-notes D19): list_due leaves it
+// out, the every-scope read that engram prime counts leaves it out, and
+// mark_due answers not_due and changes nothing.
+func TestDiscoveryNeverDue(t *testing.T) {
+	env := newDueHarness(t)
+	putNote := func(e *dueEnv, na time.Duration) store.Memory {
+		e.t.Helper()
+		m := e.put(e.owner, nil, off(na))
+		m.Category, m.Kind = "discovery", "negative"
+		if err := e.st.Upsert(e.ctx, m, []float32{0.1, 0.2, 0.3}); err != nil {
+			e.t.Fatalf("Upsert: %v", err)
+		}
+		return m
+	}
+
+	t.Run("An expiring negative note is not due", func(t *testing.T) {
+		e := env(t)
+		note := putNote(e, time.Hour)
+		memo := e.put(e.owner, nil, off(time.Hour))
+		recs := e.list(listDueArgs{})
+		if _, ok := dueByID(recs, note.ID); ok {
+			t.Fatalf("list_due returned discovery %s", note.ID)
+		}
+		if _, ok := dueByID(recs, memo.ID); !ok {
+			t.Fatalf("list_due left out memory %s", memo.ID)
+		}
+	})
+
+	t.Run("The due count of engram prime leaves a discovery out", func(t *testing.T) {
+		e := env(t)
+		note := putNote(e, -time.Hour)
+		res, err := e.d.listDue(e.ctx, e.me(), listDueArgs{})
+		if err != nil {
+			t.Fatalf("listDue across every scope: %v", err)
+		}
+		if _, ok := dueByID(res.Records, note.ID); ok {
+			t.Fatalf("the every-scope due read returned discovery %s", note.ID)
+		}
+	})
+
+	t.Run("mark_due on a discovery", func(t *testing.T) {
+		e := env(t)
+		note := putNote(e, -time.Hour)
+		before := e.raw(note.ID)
+		wantOutcomes(t, e.mark("done", "", note.ID), "not_due")
+		wantOutcomes(t, e.mark("acknowledge", "", note.ID), "not_due")
+		if after := e.raw(note.ID); !maps.EqualFunc(before, after, func(a, b *qdrant.Value) bool { return proto.Equal(a, b) }) {
+			t.Fatalf("the note changed:\nbefore %v\nafter  %v", before, after)
+		}
+	})
+}

@@ -244,7 +244,7 @@ func TestRetrievalEval(t *testing.T) {
 				// Exact prod doc-embed sequence (round-2 finding 2):
 				// store.EmbedText folds tags in, then Embed, then Upsert takes
 				// the precomputed vector — never a raw/bespoke shortcut.
-				vec, err := em.Embed(ctx, store.EmbedText(m.Content, m.Tags))
+				vec, err := em.Embed(ctx, store.EmbedText(m.Content, m.Tags, m.Queries))
 				if err != nil {
 					t.Fatalf("harness: seed %s: embed: %v", rec.key, err)
 				}

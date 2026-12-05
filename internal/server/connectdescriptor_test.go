@@ -114,8 +114,10 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 	// Phase 4 (D-05): relevance (field 31) is a further additive field —
 	// the Jev reranker's per-hit P(relevant); field count bumped from 30 to
 	// 31 accordingly. server-worker-due-detection: the due marks (fields
-	// 32-36) are additive, so the count is 36.
-	assertFields(t, fd, "Memory", 36, map[protoreflect.FieldNumber]fieldSpec{
+	// 32-36) are additive, so the count is 36. discovery-research-notes:
+	// queries, providers, origin and notice (fields 37-40) are additive, so
+	// the count is 40.
+	assertFields(t, fd, "Memory", 40, map[protoreflect.FieldNumber]fieldSpec{
 		1:  {name: "id", kind: protoreflect.StringKind},
 		14: {name: "created_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
 		17: {name: "score", kind: protoreflect.FloatKind},
@@ -123,6 +125,10 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 		19: {name: "access_count", kind: protoreflect.Uint64Kind},
 		20: {name: "last_accessed_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
 		21: {name: "kind", kind: protoreflect.StringKind},
+		37: {name: "queries", kind: protoreflect.StringKind, repeated: true},
+		38: {name: "providers", kind: protoreflect.StringKind, repeated: true},
+		39: {name: "origin", kind: protoreflect.StringKind},
+		40: {name: "notice", kind: protoreflect.StringKind},
 		22: {name: "citations", kind: protoreflect.MessageKind, repeated: true, msgType: "engram.v1.Citation"},
 		23: {name: "superseded_by", kind: protoreflect.StringKind},
 		24: {name: "supersedes", kind: protoreflect.StringKind, repeated: true},
@@ -195,7 +201,9 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 	assertFields(t, fd, "GetMemoryResponse", 1, map[protoreflect.FieldNumber]fieldSpec{
 		1: {name: "memory", kind: protoreflect.MessageKind, msgType: "engram.v1.Memory"},
 	})
-	assertFields(t, fd, "SearchDiscoveriesRequest", 3, nil)
+	assertFields(t, fd, "SearchDiscoveriesRequest", 4, map[protoreflect.FieldNumber]fieldSpec{
+		4: {name: "url", kind: protoreflect.StringKind},
+	})
 	assertFields(t, fd, "SearchDiscoveriesResponse", 1, map[protoreflect.FieldNumber]fieldSpec{
 		1: {name: "discoveries", kind: protoreflect.MessageKind, repeated: true, msgType: "engram.v1.Memory"},
 	})

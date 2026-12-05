@@ -3204,13 +3204,13 @@ func TestValidateSupersedeTargetState(t *testing.T) {
 	superseded := resolvedSupersedeTarget{Input: "superseded-in", ID: "superseded-id", Rec: store.Memory{Category: "gotcha", SupersededBy: strp("winner-id")}}
 
 	t.Run("all live: no error", func(t *testing.T) {
-		if err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{live}); err != nil {
+		if err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{live}, false); err != nil {
 			t.Fatalf("all-live: unexpected error: %v", err)
 		}
 	})
 
 	t.Run("rule target rejected, named", func(t *testing.T) {
-		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{live, rule})
+		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{live, rule}, false)
 		if !errors.Is(err, errRuleNotSupersedable) {
 			t.Fatalf("rule target: err = %v, want errRuleNotSupersedable", err)
 		}
@@ -3223,7 +3223,7 @@ func TestValidateSupersedeTargetState(t *testing.T) {
 	})
 
 	t.Run("already-superseded target rejected, named", func(t *testing.T) {
-		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{live, superseded})
+		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{live, superseded}, false)
 		if !errors.Is(err, store.ErrAlreadySuperseded) {
 			t.Fatalf("already-superseded: err = %v, want store.ErrAlreadySuperseded", err)
 		}
@@ -3233,7 +3233,7 @@ func TestValidateSupersedeTargetState(t *testing.T) {
 	})
 
 	t.Run("rule class wins over already-superseded when both present", func(t *testing.T) {
-		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{rule, superseded})
+		err := d.validateSupersedeTargetState(ctx, c, []resolvedSupersedeTarget{rule, superseded}, false)
 		if !errors.Is(err, errRuleNotSupersedable) {
 			t.Fatalf("rule-before-superseded: err = %v, want errRuleNotSupersedable", err)
 		}
@@ -4610,11 +4610,12 @@ func TestSupersedeMemoryKeyedPostWriteReReadPrefersPersisted(t *testing.T) {
 	}
 }
 
-// TestSupersedeMemoryDiscoveryTarget (IN-02) exercises superseding a
-// discovery-category target (no category restriction analogous to CR-02's
-// rule guard applies to discoveries — D-07 allows it) and pins WR-01's
-// SearchDiscovery soft-hide gate end to end through the handler.
-func TestSupersedeMemoryDiscoveryTarget(t *testing.T) {
+// TestStoreDiscoverySupersedesADiscovery (IN-02) exercises superseding a
+// discovery-category target and pins WR-01's SearchDiscovery soft-hide gate
+// end to end through the handler. As of discovery-research-notes D9 a
+// discovery is superseded through store_discovery with supersedes, and
+// supersede_memory rejects it (TestSupersedeMemoryRejectsDiscovery).
+func TestStoreDiscoverySupersedesADiscovery(t *testing.T) {
 	d := testDeps(t)
 	ctx := authedContext(t, "sub-supersede-disc")
 	c := callerFor(ctx, t)
@@ -4631,12 +4632,13 @@ func TestSupersedeMemoryDiscoveryTarget(t *testing.T) {
 		t.Fatalf("seed storeDiscovery: %v", err)
 	}
 
-	newID, _, err := d.supersedeMemory(ctx, c, supersedeArgs{
-		storeArgs:  storeArgs{Content: "corrected discovery", Scope: scope, Category: "discovery", Source: "agent-inferred"},
+	newID, _, err := d.storeDiscovery(ctx, c, storeDiscoveryArgs{
+		Content: "corrected discovery", Kind: "fact", Scope: scope,
+		Citations:  []citationArg{{Kind: "file", Ref: "f.go"}},
 		Supersedes: []string{targetSID},
 	})
 	if err != nil {
-		t.Fatalf("supersedeMemory on discovery target: %v", err)
+		t.Fatalf("storeDiscovery with supersedes on discovery target: %v", err)
 	}
 	t.Cleanup(func() {
 		cleanupErr(t, "Delete new record", d.st.Delete(context.Background(), newID, store.Authenticated("sub-supersede-disc")))
@@ -5202,6 +5204,8 @@ func TestBuildDepsFromEnvLoadsConfigOnce(t *testing.T) {
 	// ranker is the documented off default, and this test asserts
 	// d.rankHook is nil on that path.
 	t.Setenv("ENGRAM_SEARCH_RANKER", "")
+	t.Setenv("ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL", "36h")
+	t.Setenv("ENGRAM_DISCOVERY_NOTE_MAX_CONTENT_BYTES", "4096")
 
 	loads := 0
 	orig := configLoad
@@ -5236,6 +5240,10 @@ func TestBuildDepsFromEnvLoadsConfigOnce(t *testing.T) {
 	}
 	if d.rankHook != nil {
 		t.Error("buildDepsFromEnv with ENGRAM_SEARCH_RANKER unset built a non-nil d.rankHook, want nil (D-01)")
+	}
+	if d.discoveryNegativeMaxTTL != 36*time.Hour || d.discoveryNoteMaxContentBytes != 4096 {
+		t.Errorf("discovery settings = %v, %d bytes, want the env values 36h and 4096",
+			d.discoveryNegativeMaxTTL, d.discoveryNoteMaxContentBytes)
 	}
 }
 

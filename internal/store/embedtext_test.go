@@ -4,9 +4,11 @@
 package store
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qdrant/go-client/qdrant"
+	"pgregory.net/rapid"
 )
 
 func TestEmbedText(t *testing.T) {
@@ -25,7 +27,7 @@ func TestEmbedText(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := EmbedText(tc.content, tc.tags); got != tc.want {
+			if got := EmbedText(tc.content, tc.tags, nil); got != tc.want {
 				t.Errorf("EmbedText(%q, %v) = %q, want %q", tc.content, tc.tags, got, tc.want)
 			}
 		})
@@ -48,4 +50,32 @@ func TestMemoriesFromPointsCarriesScore(t *testing.T) {
 	if ms[0].Score != 0.4242 {
 		t.Errorf("Score = %v, want 0.4242", ms[0].Score)
 	}
+}
+
+// TestPropertyEmbedText holds I5 of discovery-research-notes: empty queries
+// leave the old two-input text unchanged, and queries follow it in order.
+func TestPropertyEmbedText(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		content := rapid.String().Draw(t, "content")
+		tags := rapid.SliceOf(rapid.String()).Draw(t, "tags")
+		queries := rapid.SliceOf(rapid.StringN(1, 64, -1)).Draw(t, "queries")
+
+		old := content
+		if len(tags) > 0 {
+			old += "\n\ntags: " + strings.Join(tags, ", ")
+		}
+		if got := EmbedText(content, tags, nil); got != old {
+			t.Fatalf("EmbedText with no queries = %q, want the old text %q", got, old)
+		}
+		got := EmbedText(content, tags, queries)
+		if len(queries) == 0 {
+			if got != old {
+				t.Fatalf("EmbedText with empty queries = %q, want %q", got, old)
+			}
+			return
+		}
+		if want := old + "\n\nqueries: " + strings.Join(queries, "; "); got != want {
+			t.Fatalf("EmbedText = %q, want %q", got, want)
+		}
+	})
 }

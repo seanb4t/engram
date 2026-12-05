@@ -632,6 +632,14 @@ func TestConnectMemoryFieldsPopulated(t *testing.T) {
 		}
 		compared = append(compared, "relevance")
 
+		if !slices.Equal(msg.Queries, m.Queries) || !slices.Equal(msg.Providers, m.Providers) {
+			t.Errorf("queries, providers: got %v, %v want %v, %v", msg.Queries, msg.Providers, m.Queries, m.Providers)
+		}
+		if msg.Origin != m.Origin || msg.Notice != m.Notice {
+			t.Errorf("origin, notice: got %q, %q want %q, %q", msg.Origin, msg.Notice, m.Origin, m.Notice)
+		}
+		compared = append(compared, "queries", "providers", "origin", "notice")
+
 		assertDecodeBackCoversAllFields(t, compared)
 	})
 

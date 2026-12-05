@@ -51,6 +51,8 @@ Source: `internal/config` (registry) + `internal/server/tools.go` (`embedderFrom
 | Environment variable | Default | Description |
 |----------------------|---------|-------------|
 | `ENGRAM_MEMORY_MAX_SUMMARY_BYTES` | `512` | Max byte length of a memory `summary` on `store_memory`/`schedule_memory`/`supersede_memory`/`update_memory`. A caller-supplied summary over this bound is rejected (`field=summary hint=too_long`) rather than silently truncated. `0` disables the bound. |
+| `ENGRAM_DISCOVERY_NOTE_MAX_CONTENT_BYTES` | `8192` | Max byte length of the `content` of a `source` or `negative` discovery. `store_discovery` applies it, and so does `update_memory` on a content change. An integer from 1024 to 65536. An over-cap write is rejected (`field=content hint=too_long`). The Helm value is `memory.discoveryNoteMaxContentBytes`. |
+| `ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL` | `72h` | The latest `not_after` of a `negative` discovery, counted from its store. A duration from 1h to 168h. A later value is rejected (`field=not_after hint=out_of_range`). The Helm value is `memory.discoveryNegativeMaxTTL`. |
 | `ENGRAM_MEMORY_MAX_CONTENT_BYTES` | `65536` | Max byte length of a memory `content` on `store_memory`/`schedule_memory`/`supersede_memory`/`update_memory` (when the content changes), on MCP, Connect and `engram store`. An over-cap write is rejected (`field=content hint=too_long`), never truncated. |
 | `ENGRAM_MEMORY_MAX_TAGS` | `128` | Max number of `tags` on those same write paths. An over-cap write is rejected (`field=tags hint=too_many`). |
 | `ENGRAM_MEMORY_MAX_TAG_BYTES` | `128` | Max byte length of one tag on those same write paths. An over-cap tag is rejected (`field=tags hint=too_long`). |

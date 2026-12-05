@@ -48,6 +48,13 @@ var relatedCmd = &cobra.Command{
 		if format == formatText {
 			headline := fmt.Sprintf("related to %s: %d record(s), truncated: %t",
 				resp.Msg.GetAnchor().GetShortId(), len(resp.Msg.GetRelated()), resp.Msg.GetTruncated())
+			mems := []*engramv1.Memory{resp.Msg.GetAnchor()}
+			for _, r := range resp.Msg.GetRelated() {
+				mems = append(mems, r.GetMemory())
+			}
+			if err := writeExternalNotices(cmd.OutOrStdout(), mems); err != nil {
+				return err
+			}
 			return renderProtoView(cmd.OutOrStdout(), headline, resp.Msg)
 		}
 		return renderJSON(cmd.OutOrStdout(), resp.Msg)

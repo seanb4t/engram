@@ -148,9 +148,18 @@ func dueAnyCondition(kinds []DueKind, now time.Time, lead time.Duration, markKey
 }
 
 // dueBaseConditions are the conditions that every due read and the due job
-// share: no soft-hide state and not done.
+// share: no soft-hide state, not done, and not a discovery. A discovery's
+// not_after is a cache lifetime, not a reminder, so a discovery is never due
+// (discovery-research-notes D19).
 func dueBaseConditions() []*qdrant.Condition {
-	return append(softHideConditions(), qdrant.NewIsEmpty(dueDoneAtKey))
+	return append(softHideConditions(), qdrant.NewIsEmpty(dueDoneAtKey), notDiscoveryCondition())
+}
+
+// notDiscoveryCondition matches every record whose category is not discovery.
+func notDiscoveryCondition() *qdrant.Condition {
+	return qdrant.NewFilterAsCondition(&qdrant.Filter{
+		MustNot: []*qdrant.Condition{qdrant.NewMatch("category", "discovery")},
+	})
 }
 
 // DueListOptions narrows the due read.
@@ -341,10 +350,10 @@ func (s *Store) MarkDue(ctx context.Context, id string, subj Subject, action Due
 		return "", gerr
 	}
 	now := s.now()
-	// Due as the due read sees it: in a kind, and not done, archived or
-	// superseded.
+	// Due as the due read sees it: in a kind, not a discovery, and not
+	// done, archived or superseded.
 	k, due := DueKindOf(cur.NotBefore, cur.NotAfter, now, lead)
-	live := due && cur.DueDoneAt == nil && cur.ArchivedAt == nil && cur.SupersededBy == nil
+	live := due && cur.DueDoneAt == nil && cur.ArchivedAt == nil && cur.SupersededBy == nil && cur.Category != "discovery"
 	switch action {
 	case DueAcknowledge:
 		if !live {
@@ -358,7 +367,7 @@ func (s *Store) MarkDue(ctx context.Context, id string, subj Subject, action Due
 		}
 		return DueOutcomeAcknowledged, nil
 	case DueDone:
-		if cur.NotBefore == nil && cur.NotAfter == nil {
+		if cur.Category == "discovery" || (cur.NotBefore == nil && cur.NotAfter == nil) {
 			return DueOutcomeNotDue, nil
 		}
 		if cur.DueDoneAt != nil {

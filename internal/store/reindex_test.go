@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -247,7 +248,7 @@ func TestReindexRoundtrip(t *testing.T) {
 		// Qdrant stores Cosine-distance vectors L2-normalized, so compare against
 		// the normalized embedder output for the composed document text.
 		m := fromPayload(id, tp.payload)
-		wantVec := l2normalize(embed4Vec(EmbedText(m.Content, m.Tags)))
+		wantVec := l2normalize(embed4Vec(EmbedText(m.Content, m.Tags, m.Queries)))
 		if len(tp.vec) != 4 {
 			t.Errorf("id=%s: target vector dim: want 4, got %d", id, len(tp.vec))
 		}
@@ -518,6 +519,35 @@ func TestReindexResumeTags(t *testing.T) {
 		got := scrollPoints(t, c, tgt)
 		if gotTags := tagsFromPayload(got[rawID].payload); len(gotTags) != 0 {
 			t.Errorf("rawID target tags: want none, got %v", gotTags)
+		}
+	})
+
+	t.Run("EDGE 5: queries-only change re-embeds", func(t *testing.T) {
+		withQueries := Memory{
+			ID: fullID, Content: "alpha content", Scope: "eval-test:project:demo",
+			Repo: "demo", Source: "user-said", Category: "preference",
+			Tags: []string{"z", "x"}, Queries: []string{"how is alpha set"}, Owner: "sub-123", Visibility: "shared",
+			CreatedAt: time.Now().UTC().Truncate(time.Second),
+		}
+		if err := s.Upsert(ctx, withQueries, []float32{0.1, 0.2, 0.3}); err != nil {
+			t.Fatalf("add source queries: %v", err)
+		}
+		res, err := s.Reindex(ctx, ReindexOptions{Target: tgt, Dim: 4, Batch: 1, Resume: true}, embed4)
+		if err != nil {
+			t.Fatalf("resume after queries edit: %v", err)
+		}
+		if res.Upserted != 1 || res.Unchanged != 1 {
+			t.Errorf("want upserted=1 unchanged=1, got %+v", res)
+		}
+		got := scrollPoints(t, c, tgt)
+		if q := stringsFromPayload(got[fullID].payload["queries"]); !slices.Equal(q, withQueries.Queries) {
+			t.Errorf("target queries: want %v, got %v", withQueries.Queries, q)
+		}
+		wantVec := l2normalize(embed4Vec(EmbedText(withQueries.Content, withQueries.Tags, withQueries.Queries)))
+		for i := range wantVec {
+			if i >= len(got[fullID].vec) || math.Abs(float64(got[fullID].vec[i]-wantVec[i])) > 1e-4 {
+				t.Fatalf("target vector = %v, want ~%v, the embedding of the content, tags and queries", got[fullID].vec, wantVec)
+			}
 		}
 	})
 }

@@ -533,7 +533,7 @@ Usage:
 
 Flags:
       --base-dir string          base directory
-      --category string          category: one of decision, preference, convention, gotcha; discovery is not schedulable; use store_discovery
+      --category string          category: one of decision, preference, convention, gotcha; discovery is not schedulable, use store_discovery with not_after
       --content string           memory content (required)
   -h, --help[=true|false]        help for schedule
       --idempotency-key string   owner-scoped replay-safety key: a repeat with the same key and identical content returns the original record; omit for a fresh record every time
@@ -617,13 +617,14 @@ Usage:
 Flags:
   -h, --help[=true|false]       help for search-discovery
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --k uint                  max results; 0 resolves to the default, 20; a value above the maximum, 1000, is rejected
+      --k uint                  max results; 0 resolves to the default, 20 for --query and 8 for --url; a value above the maximum, 1000, is rejected
       --output string           output format: "json" or "text" (default: detect from stdout)
-      --query string            search query (required)
+      --query string            search query; required unless --url
       --scope string            discovery scope (discovery:repo:<repo>); omit to span every discovery scope you can read
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
       --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
       --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+      --url string              look up discoveries cited to this exact URL in every discovery scope you can read; query and url are mutually exclusive
 ```
 
 ## engram serve
@@ -965,16 +966,20 @@ Usage:
   engram store-discovery [flags]
 
 Flags:
-      --citation strings        citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable; at least one is required
+      --citation stringArray    citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable; at least one is required, except on a negative
       --content string          discovery content (required)
   -h, --help[=true|false]       help for store-discovery
       --id string               id (full UUID or short id) of an existing discovery to replace in place; omit to create
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
-      --kind string             discovery kind: "map" or "fact" (required)
+      --kind string             discovery kind: "map", "fact", "source" or "negative" (required)
+      --not-after string        RFC3339 expiry; required on a negative, within the operator ceiling
       --output string           output format: "json" or "text" (default: detect from stdout)
-      --scope string            discovery scope (discovery:repo:<repo>) (required)
+      --provider stringArray    a tool that searched and found nothing; repeatable; at most 16; required on a negative and rejected on other kinds
+      --query stringArray       a question this discovery answers, embedded with the content; repeatable; at most 32; required on a negative
+      --scope string            discovery scope: discovery:repo:<repo>, or discovery:user for your own (required)
       --server string           engram server base URL (default: ENGRAM_SERVER_URL)
       --summary string          client-authored summary
+      --supersedes strings      id of a discovery this one replaces with history; repeatable; not with --id
       --tags strings            tags to attach to the discovery
       --timeout string          per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
       --token-file string       path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
@@ -1032,7 +1037,7 @@ Usage:
 Flags:
       --base-dir string              base directory
       --category string              category: one of decision, preference, convention, gotcha
-      --citation strings             citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable
+      --citation stringArray         citation as <kind>:<ref> (kind: file, commit, url or repo); repeatable
       --content string               memory content (required)
   -h, --help[=true|false]            help for supersede
       --idempotency-key string       owner-scoped replay-safety key over content and the target set: a repeat with the same key replays instead of duplicating; never generated for you
@@ -1043,7 +1048,7 @@ Flags:
       --server string                engram server base URL (default: ENGRAM_SERVER_URL)
       --source string                source of the memory
       --summary string               client-authored summary
-      --supersedes strings           id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required)
+      --supersedes strings           id (full UUID or short id) of a record the new one corrects; repeatable; an invalid set rejects the whole call (required); supersede_memory takes no discovery target, use store_discovery with supersedes
       --tags strings                 tags to attach to the memory
       --timeout string               per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
       --token-file string            path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
@@ -1098,6 +1103,7 @@ Usage:
   engram update <id> [flags]
 
 Flags:
+      --add-query stringArray   discovery only: a query to append, skipping one already present (re-embeds); repeatable
       --apply[=true|false]      a mutating operator command previews by default and mutates only when apply is set
       --content string          replace the content (re-embeds)
   -h, --help[=true|false]       help for update

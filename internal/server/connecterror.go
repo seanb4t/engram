@@ -32,6 +32,7 @@ import (
 //     parseWindow past-not_after/ordering rejections and validateRuleSummary
 //     rejections — finding 5)
 //   - errRuleImmutable -> CodeFailedPrecondition
+//   - errExternalOriginRule -> CodeFailedPrecondition
 //   - errStaleSummary -> CodeFailedPrecondition
 //   - store.ErrAmbiguousShortID -> CodeFailedPrecondition (a legacy-data
 //     precondition: a short_id matched >1 record via ResolvePointID at
@@ -77,7 +78,7 @@ func connectError(ctx context.Context, err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, store.ErrInvalidArgument):
 		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, errRuleImmutable), errors.Is(err, errRuleNotSupersedable):
+	case errors.Is(err, errRuleImmutable), errors.Is(err, errRuleNotSupersedable), errors.Is(err, errExternalOriginRule):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, errStaleSummary):
 		return connect.NewError(connect.CodeFailedPrecondition, err)

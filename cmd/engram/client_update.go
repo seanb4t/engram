@@ -23,6 +23,7 @@ var (
 	updateContent string
 	updateSummary string
 	updateTags    []string
+	updateQueries []string
 	updateShared  bool
 	updatePrivate bool
 	updateApply   bool
@@ -30,7 +31,7 @@ var (
 
 // updateFieldFlags are the flags that each add their path to the update
 // mask; at least one must be given.
-var updateFieldFlags = []string{"content", "summary", "tags", "shared", "private"}
+var updateFieldFlags = []string{"content", "summary", "tags", "shared", "private", "add-query"}
 
 // updateDoc is the hand-declared document `engram update` emits on both
 // lanes: Applied says which path ran, ID is the id the caller gave,
@@ -57,14 +58,17 @@ func updateMaskFromFlags(cmd *cobra.Command) ([]string, error) {
 	for _, name := range updateFieldFlags {
 		if cmd.Flags().Changed(name) {
 			path := name
-			if name == "private" {
+			switch name {
+			case "private":
 				path = "shared"
+			case "add-query":
+				path = "add_queries"
 			}
 			paths = append(paths, path)
 		}
 	}
 	if len(paths) == 0 {
-		return nil, usageErrorf("at least one of --content, --summary, --tags, --shared or --private is required")
+		return nil, usageErrorf("at least one of --content, --summary, --tags, --shared, --private or --add-query is required")
 	}
 	return paths, nil
 }
@@ -106,6 +110,9 @@ func updatePreview(ctx context.Context, cmd *cobra.Command) error {
 	if format == formatText {
 		headline := fmt.Sprintf("would update record %s (%s); run again with --apply to write it",
 			resp.Msg.GetMemory().GetShortId(), strings.Join(paths, ", "))
+		if err := writeExternalNotices(cmd.OutOrStdout(), []*engramv1.Memory{resp.Msg.GetMemory()}); err != nil {
+			return err
+		}
 		return renderOperatorView(cmd.OutOrStdout(), headline, doc)
 	}
 	return renderJSONDoc(cmd, doc)
@@ -132,6 +139,7 @@ func updateApplyRun(ctx context.Context, cmd *cobra.Command) error {
 		Summary:    updateSummary,
 		Tags:       updateTags,
 		Shared:     shared,
+		AddQueries: updateQueries,
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: paths},
 	}))
 	if err != nil {
@@ -151,6 +159,7 @@ func init() {
 	updateCmd.Flags().StringVar(&updateContent, "content", "", "replace the content (re-embeds)")
 	updateCmd.Flags().StringVar(&updateSummary, "summary", "", "replace the client-authored summary")
 	updateCmd.Flags().StringSliceVar(&updateTags, "tags", nil, `replace the tag set (re-embeds); --tags "" clears it; omit to preserve it`)
+	updateCmd.Flags().StringArrayVar(&updateQueries, "add-query", nil, "discovery only: a query to append, skipping one already present (re-embeds); repeatable")
 	userTier, _ := surfaces.RuleByID(surfaces.RuleUserTierNotShareable)
 	updateCmd.Flags().BoolVar(&updateShared, "shared", false, "make the record readable by every authenticated caller; mutually exclusive with --private; "+userTier.Sentence)
 	updateCmd.Flags().BoolVar(&updatePrivate, "private", false, "make the record private again; rejected for a repository or project rule, whose visibility follows its tier; mutually exclusive with --shared")

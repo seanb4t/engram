@@ -197,6 +197,21 @@ const schemaVersionOnlyRecordCeiling = 64
 // uncappedFieldsAllowance and citationEntryAllowance above.
 const keysRecordCeiling = 256
 
+// The caps of the two discovery lists. The server enforces them on every
+// write, and the read ceilings budget them in discoveryListsTerm.
+const (
+	MaxDiscoveryQueries       = 32
+	MaxDiscoveryQueryBytes    = 512
+	MaxDiscoveryProviders     = 16
+	MaxDiscoveryProviderBytes = 128
+)
+
+// discoveryListsTerm is the ceiling contribution of the queries and
+// providers lists: every entry at its byte cap, plus tagFramingBytes of
+// framing each. Every view that returns these keys adds it.
+const discoveryListsTerm = MaxDiscoveryQueries*(MaxDiscoveryQueryBytes+tagFramingBytes) +
+	MaxDiscoveryProviders*(MaxDiscoveryProviderBytes+tagFramingBytes)
+
 // summaryTerm is the ceiling contribution of the summary field: SummaryBytes
 // when the write-side bound is enabled (> 0), else ContentBytes — with the
 // bound disabled, no proof otherwise bounds a summary, so the content cap is
@@ -216,33 +231,37 @@ func tagsTerm(c RecordCaps) int {
 
 // fullRecordCeiling is the TRUE per-record payload ceiling for a full-view
 // (or sweep-view) read under c: content + the summary term + the tags term +
-// every citation at its excerpt cap plus its entry allowance + the uncapped
-// fields allowance. At DefaultRecordCaps() this is 970240 bytes.
+// every citation at its excerpt cap plus its entry allowance + the discovery
+// lists term + the uncapped fields allowance. At DefaultRecordCaps() this is
+// 989056 bytes.
 func fullRecordCeiling(c RecordCaps) int {
 	return c.ContentBytes + summaryTerm(c) + tagsTerm(c) +
 		c.Citations*(c.CitationExcerptBytes+citationEntryAllowance) +
-		uncappedFieldsAllowance
+		discoveryListsTerm + uncappedFieldsAllowance
 }
 
 // summaryRecordCeiling is the TRUE per-record payload ceiling for a
 // summary-view read under c (content and citations excluded from the
-// payload selector, D-04): the summary term + the tags term + the uncapped
-// fields allowance. At DefaultRecordCaps() this is 34304 bytes — roughly
-// three orders of magnitude below fullRecordCeiling, which is why the two
-// views need materially different per-RPC record counts.
+// payload selector, D-04): the summary term + the tags term + the discovery
+// lists term + the uncapped fields allowance. At DefaultRecordCaps() this is
+// 53120 bytes — more than an order of magnitude below fullRecordCeiling,
+// which is why the two views need materially different per-RPC record
+// counts.
 func summaryRecordCeiling(c RecordCaps) int {
-	return summaryTerm(c) + tagsTerm(c) + uncappedFieldsAllowance
+	return summaryTerm(c) + tagsTerm(c) + discoveryListsTerm + uncappedFieldsAllowance
 }
 
 // scanRecordCeiling is the TRUE per-record payload ceiling for a scan-view
-// (D-04) read under c: the summary term + the tags term + every citation at
-// its excerpt cap plus its entry allowance + the uncapped fields allowance —
-// content and tags are the two terms scanView's callback never reads.
+// (D-04) read under c: the summary term + every citation at its excerpt cap
+// plus its entry allowance + the discovery lists term + the uncapped fields
+// allowance — content and tags are the two terms scanView's callback never
+// reads.
 // Citations still travel (and still cost bytes) even though ScanSpine only
 // ever reads their COUNT: Qdrant cannot return an array's length without
 // returning the array, so the field cannot be excluded from the selector.
 func scanRecordCeiling(c RecordCaps) int {
-	return summaryTerm(c) + c.Citations*(c.CitationExcerptBytes+citationEntryAllowance) + uncappedFieldsAllowance
+	return summaryTerm(c) + c.Citations*(c.CitationExcerptBytes+citationEntryAllowance) +
+		discoveryListsTerm + uncappedFieldsAllowance
 }
 
 // citationsRecordCeiling is the TRUE per-record payload ceiling for a

@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
+	"github.com/seanb4t/engram/internal/surfaces"
 )
 
 const hiddenUUID = "018f6c2e-6b2b-7c9e-9c2e-6b2b7c9e9c2e"
@@ -388,7 +389,8 @@ func TestSchedule(t *testing.T) {
 	t.Run("discovery category passes the envelope through", func(t *testing.T) {
 		resetClientFlags(t)
 		resetCommandFlagState(t, scheduleCmd)
-		const envelope = "field=category hint=enum: discovery is not schedulable; use store_discovery"
+		rule, _ := surfaces.RuleByID(surfaces.RuleDiscoveryNotSchedulable)
+		envelope := "field=category hint=enum: " + rule.Sentence
 		svc := &stubEngramService{scheduleFn: func(context.Context, *engramv1.ScheduleMemoryRequest) (*engramv1.ScheduleMemoryResponse, error) {
 			return nil, invalidArg(envelope)
 		}}

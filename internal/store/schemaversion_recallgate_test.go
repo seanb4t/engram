@@ -369,6 +369,7 @@ var recallEntryPointSeeds = []string{
 	"Store.Search",
 	"Store.SearchReranked", // delegates to Store.Search; builds no filter of its own — see the subset assertion below
 	"Store.SearchDiscovery",
+	"Store.SearchDiscoveryByURL",
 	"Store.List",
 	"Store.ListScheduled",
 	"Store.ListScopes",
@@ -510,6 +511,10 @@ var recallTransmitters = []recallEmissionClassification{
 	{
 		enclosingFunc: "Store.SearchDiscovery",
 		justification: "Emits Query (store.go:1196), its own transmission. Serves SearchDiscovery.",
+	},
+	{
+		enclosingFunc: "Store.SearchDiscoveryByURL",
+		justification: "Emits Scroll (store.go), its own transmission: the newest-first id scroll of the URL lookup (discovery-research-notes D8). Its payloads arrive through Store.fetchPayloadBatch with the same filter. Serves SearchDiscoveryByURL.",
 	},
 	{
 		enclosingFunc: "Store.List",
@@ -1117,6 +1122,26 @@ var recallInvocationRows = []recallInvocationRow{
 			t.Helper()
 			if _, err := s.SearchReranked(ctx, recallGateScope, recallGateOwnerSubject, "recall gate query text", recallGateVector, 5, SearchOptions{}); err != nil {
 				t.Fatalf("SearchReranked(owner): %v", err)
+			}
+		},
+	},
+	{
+		name: "SearchDiscoveryByURL/anonymous", entryPoint: "Store.SearchDiscoveryByURL",
+		expectCount: 1, expectMethods: []string{"Scroll"},
+		invoke: func(t *testing.T, ctx context.Context, s *Store) {
+			t.Helper()
+			if _, err := s.SearchDiscoveryByURL(ctx, "https://example.com/recall-gate", recallGateAnonymousSubject, 5); err != nil {
+				t.Fatalf("SearchDiscoveryByURL(anonymous): %v", err)
+			}
+		},
+	},
+	{
+		name: "SearchDiscoveryByURL/owner", entryPoint: "Store.SearchDiscoveryByURL",
+		expectCount: 1, expectMethods: []string{"Scroll"},
+		invoke: func(t *testing.T, ctx context.Context, s *Store) {
+			t.Helper()
+			if _, err := s.SearchDiscoveryByURL(ctx, "https://example.com/recall-gate", recallGateOwnerSubject, 5); err != nil {
+				t.Fatalf("SearchDiscoveryByURL(owner): %v", err)
 			}
 		},
 	},

@@ -238,6 +238,42 @@ const RuleMarkDueSnoozeRequiresUntil = "mark-due-snooze-requires-until"
 // until on any action other than snooze.
 const RuleMarkDueUntilOnlyForSnooze = "mark-due-until-only-for-snooze"
 
+// The research-note rules. Each rejects a call to store_discovery,
+// search_discovery, update_memory or supersede_memory, and the server raises
+// each through conditionalErrf.
+const (
+	// RuleNegativeRequiresQueries rejects a negative discovery without
+	// queries (design D7).
+	RuleNegativeRequiresQueries = "negative-requires-queries"
+	// RuleNegativeRequiresProviders rejects a negative discovery without
+	// providers (design D7).
+	RuleNegativeRequiresProviders = "negative-requires-providers"
+	// RuleNegativeRequiresNotAfter rejects a negative discovery without
+	// not_after (design D5).
+	RuleNegativeRequiresNotAfter = "negative-requires-not-after"
+	// RuleProvidersNegativeOnly rejects providers on a discovery that is not
+	// negative (design D7).
+	RuleProvidersNegativeOnly = "providers-negative-only"
+	// RuleAddQueriesDiscoveryOnly rejects update_memory's add_queries on a
+	// record that is not a discovery (design D3).
+	RuleAddQueriesDiscoveryOnly = "add-queries-discovery-only"
+	// RuleSearchDiscoveryQueryOrURL rejects search_discovery with both query
+	// and url (design D8).
+	RuleSearchDiscoveryQueryOrURL = "search-discovery-query-or-url"
+	// RuleSearchDiscoveryURLNoKind rejects search_discovery with both url and
+	// kind: a lookup by exact URL returns every kind.
+	RuleSearchDiscoveryURLNoKind = "search-discovery-url-no-kind"
+	// RuleStoreDiscoveryIDOrSupersedes rejects store_discovery with both id
+	// and supersedes (design D9).
+	RuleStoreDiscoveryIDOrSupersedes = "store-discovery-id-or-supersedes"
+	// RuleStoreDiscoverySupersedesDiscoveryOnly rejects a store_discovery
+	// supersedes target that is not a discovery (design D9).
+	RuleStoreDiscoverySupersedesDiscoveryOnly = "store-discovery-supersedes-discovery-only"
+	// RuleSupersedeMemoryNoDiscoveryTarget rejects a supersede_memory target
+	// set that holds a discovery (design D9).
+	RuleSupersedeMemoryNoDiscoveryTarget = "supersede-memory-no-discovery-target"
+)
+
 // rules is the declared registry — the single source every bound surface
 // composes from. Declaration order is the order internal/surfacesgen emits
 // rules into generated regions, so regeneration is stable across runs.
@@ -264,7 +300,7 @@ var rules = []ConditionalRule{
 	},
 	{
 		ID:       RuleDiscoveryNotSchedulable,
-		Sentence: "discovery is not schedulable; use store_discovery",
+		Sentence: "discovery is not schedulable, use store_discovery with not_after",
 		// Fields stays ["category"] — the field the rejection actually
 		// attributes on the error envelope (field=category) — even though
 		// category is shared, via Go struct embedding, across
@@ -362,6 +398,94 @@ var rules = []ConditionalRule{
 		SurfaceFields: []string{"ids", "action", "until"},
 		Hint:          "not_applicable",
 		TagForm:       "rejected for other actions",
+		declared:      true,
+	},
+	{
+		ID:       RuleNegativeRequiresQueries,
+		Sentence: "a negative discovery requires queries",
+		Fields:   []string{"queries"},
+		Hint:     "conditional_required",
+		declared: true,
+	},
+	{
+		ID:       RuleNegativeRequiresProviders,
+		Sentence: "a negative discovery requires providers",
+		Fields:   []string{"providers"},
+		Hint:     "conditional_required",
+		declared: true,
+	},
+	{
+		// SurfaceFields: providers marks store_discovery. schedule_memory
+		// also takes not_after, and the rule does not apply there.
+		ID:            RuleNegativeRequiresNotAfter,
+		Sentence:      "a negative discovery requires not_after",
+		Fields:        []string{"not_after"},
+		SurfaceFields: []string{"not_after", "providers"},
+		Hint:          "conditional_required",
+		declared:      true,
+	},
+	{
+		ID:       RuleProvidersNegativeOnly,
+		Sentence: "providers applies only to a negative discovery",
+		Fields:   []string{"providers"},
+		Hint:     "not_applicable",
+		declared: true,
+	},
+	{
+		ID:       RuleAddQueriesDiscoveryOnly,
+		Sentence: "add_queries applies only to a discovery",
+		Fields:   []string{"add_queries"},
+		Hint:     "not_applicable",
+		declared: true,
+	},
+	{
+		// SurfaceFields: a surface states the rule only where it offers both
+		// fields.
+		ID:            RuleSearchDiscoveryQueryOrURL,
+		Sentence:      "query and url are mutually exclusive",
+		Fields:        []string{"url"},
+		SurfaceFields: []string{"url", "query"},
+		Hint:          "mutually_exclusive",
+		declared:      true,
+	},
+	{
+		// SurfaceFields: only a surface that offers both url and kind can
+		// state the rule. Connect and the CLI take no kind.
+		ID:            RuleSearchDiscoveryURLNoKind,
+		Sentence:      "url and kind are mutually exclusive",
+		Fields:        []string{"kind"},
+		SurfaceFields: []string{"url", "kind"},
+		Hint:          "mutually_exclusive",
+		declared:      true,
+	},
+	{
+		// SurfaceFields: providers marks store_discovery. supersede_memory
+		// also takes supersedes, and the rule does not apply there.
+		ID:            RuleStoreDiscoveryIDOrSupersedes,
+		Sentence:      "store_discovery takes id or supersedes, not both",
+		Fields:        []string{"supersedes"},
+		SurfaceFields: []string{"supersedes", "providers"},
+		Hint:          "mutually_exclusive",
+		declared:      true,
+	},
+	{
+		// SurfaceFields: providers marks store_discovery, as above.
+		ID:            RuleStoreDiscoverySupersedesDiscoveryOnly,
+		Sentence:      "store_discovery supersedes only discoveries",
+		Fields:        []string{"supersedes"},
+		SurfaceFields: []string{"supersedes", "providers"},
+		Hint:          "not_applicable",
+		declared:      true,
+	},
+	{
+		// SurfaceFields: validate_only marks supersede_memory.
+		// store_discovery also takes supersedes, and the rule does not apply
+		// there.
+		ID:            RuleSupersedeMemoryNoDiscoveryTarget,
+		Sentence:      "supersede_memory takes no discovery target, use store_discovery with supersedes",
+		Fields:        []string{"supersedes"},
+		SurfaceFields: []string{"supersedes", "validate_only"},
+		Hint:          "not_applicable",
 		declared:      true,
 	},
 }
