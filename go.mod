@@ -16,7 +16,7 @@ require (
 	github.com/cenkalti/backoff/v7 v7.0.3
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/x/ansi v0.12.0
-	github.com/chromedp/cdproto v0.160.13
+	github.com/chromedp/cdproto v0.161.0
 	github.com/chromedp/chromedp v0.24.3
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/doyensec/safeurl v0.2.6
