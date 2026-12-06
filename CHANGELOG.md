@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.34.0](https://github.com/seanb4t/engram/compare/v0.33.0...v0.34.0) (2026-12-06)
+
+
+### Features
+
+* **config:** add feature flags through OpenFeature ([#1125](https://github.com/seanb4t/engram/issues/1125)) ([4a58b84](https://github.com/seanb4t/engram/commit/4a58b84953570c3250a26135ecb177ea91307d70))
+* **discovery:** fetch one allowlisted page through engram ([#1119](https://github.com/seanb4t/engram/issues/1119)) ([7b04da7](https://github.com/seanb4t/engram/commit/7b04da75adfcddbc882f2a9159cca7e1d52fa65d))
+* **discovery:** research notes (source and negative) with external origin ([#1140](https://github.com/seanb4t/engram/issues/1140)) ([7b1bcd3](https://github.com/seanb4t/engram/commit/7b1bcd3e23e53c4700f89ca5951018e68a881914))
+* **scope:** add the owner-only user scope tier ([#1129](https://github.com/seanb4t/engram/issues/1129)) ([07961d5](https://github.com/seanb4t/engram/commit/07961d59ac6eef858825d10699e03e95d8c3a250))
+* **server:** ask the user before archive, restore and delete tools mutate ([#1067](https://github.com/seanb4t/engram/issues/1067)) ([a70439c](https://github.com/seanb4t/engram/commit/a70439c8c6236032b390c733d2dfcbc20878ef14))
+* **worker:** add the worker role with due detection ([#1132](https://github.com/seanb4t/engram/issues/1132)) ([ee85aa9](https://github.com/seanb4t/engram/commit/ee85aa929fa84b816d73729d67a5854e9540b675))
+
+
+### Bug Fixes
+
+* **ci:** pin actionlint and the ruff of the format task ([#1116](https://github.com/seanb4t/engram/issues/1116)) ([64cc2c7](https://github.com/seanb4t/engram/commit/64cc2c7fc2bd445ee69539aec4676575c10b31a2))
+* **ci:** pin Task in the helm chart job ([#1112](https://github.com/seanb4t/engram/issues/1112)) ([443ea08](https://github.com/seanb4t/engram/commit/443ea08f5a2b4a3246c0714573686b784fd381c0))
+* **deps:** update all non-major dependencies ([#1065](https://github.com/seanb4t/engram/issues/1065)) ([6ffa91e](https://github.com/seanb4t/engram/commit/6ffa91ed48093e1f0873635afdc3d67a373b8d2c))
+* **deps:** update all non-major dependencies ([#1148](https://github.com/seanb4t/engram/issues/1148)) ([6ee49e0](https://github.com/seanb4t/engram/commit/6ee49e0bca35343634cad48b2024865f2eb54aa8))
+* **deps:** update module charm.land/glamour/v2 to v2.1.0 ([#1142](https://github.com/seanb4t/engram/issues/1142)) ([e2cd461](https://github.com/seanb4t/engram/commit/e2cd46131d574a6c2c1cc9f74933398ccac2f232))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.0 ([#1162](https://github.com/seanb4t/engram/issues/1162)) ([771ed01](https://github.com/seanb4t/engram/commit/771ed01dc867555d8dce03b1c01eda729846a287))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.1 ([#1133](https://github.com/seanb4t/engram/issues/1133)) ([eef426f](https://github.com/seanb4t/engram/commit/eef426f14360e95801b63cae4bf6910576cd6862))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.3 ([#1161](https://github.com/seanb4t/engram/issues/1161)) ([0fb49aa](https://github.com/seanb4t/engram/commit/0fb49aa5f6a4fdf1a6314cfa5f5e511065255470))
+
 ## [0.33.0](https://github.com/seanb4t/engram/compare/v0.32.0...v0.33.0) (2026-11-30)
 
 
