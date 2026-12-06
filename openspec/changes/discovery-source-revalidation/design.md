@@ -191,7 +191,10 @@ flag at the start of each run, skips an overlapping tick and counts each run.
 
 The job reads through its own scan interface, `RevalidateScanner`, with
 `Store.ListMarked(ctx, limit)`: up to `ENGRAM_REVALIDATE_BATCH` records that carry
-`revalidate_requested_at`, oldest mark first. `JobStore` keeps its one method. The job gets
+`revalidate_requested_at`, oldest mark first. `RevalidateStore` joins `RevalidateScanner` and
+`JobStore`, as `DueStore` joins `DueScanner` and `JobStore`, so one fake serves a test.
+`JobStore` keeps its one method. `RevalidateJob` takes the clock as `now func() time.Time`, as
+`DueJob` does. The job gets
 `limitedStore` with `revalidateJobKey`, which allows `url_pins`, `stale_at`, `stale_reason`,
 `revalidate_requested_at` and `revalidated_at`. `serverFieldKey` in `internal/store/due.go` gains
 the same five keys.
@@ -237,10 +240,9 @@ share:
 | Any other failure class or status | Keep | `unverified` only for a pin whose `checked_at` is older than its limit |
 
 `revalidate.Check` in `internal/revalidate/revalidate.go` applies this table to one citation.
-It takes a `Getter` (the method set of `Client.Get` that it uses, so a test can script the
-source), the admitted target, the old pin, the clock, the limits and the baseline instant. It
-sends `Get` with `WithValidators` from the old pin, runs `Extract` on a `200`, and returns the new
-pin and the outcome: the row of the table and its stale reason, if any. The job merges the
+It takes a `fetch.Provider`, the admitted target, the old pin, the time `now`, the limits and the
+baseline instant. It calls `Fetch` with `WithValidators` from the old pin and returns the new pin
+and the outcome: the row of the table and its stale reason, if any. The job merges the
 outcomes of a record into one stale mark.
 
 The baseline instant is `source_baseline_at`. A record without that key uses `created_at`. The
@@ -263,6 +265,13 @@ callers:
   `egress.New`, as it does today.
 - `egress.WithValidators(etag, lastModified string)` is an option of `Client.Get` that sets
   `If-None-Match` and `If-Modified-Since`. With no option, `Get` sends the request it sends today.
+  `fetch.Provider.Fetch` gains the same variadic options, and `fetch.Builtin` passes them to
+  `Get`. A call with no option compiles and behaves as today.
+
+Revalidation fetches through `fetch.Provider` (`internal/fetch/fetch.go`), the interface that the
+fetch tool uses. Its `Page` already holds the status, the validators, the media class, the hash
+and the fetch time, and a failure is an `*egress.Failure`. `fetch.Builtin` runs `Extract` and
+takes a clock. The worker builds it with `fetch.NewBuiltin(egress.New(...), now)`.
 
 The three `ENGRAM_EGRESS_*` keys are shared. One allowlist grants a host to the fetch tool and to
 revalidation. Both features are off by default.
@@ -271,6 +280,9 @@ revalidation. Both features are off by default.
   duplicates `internal/egress`, which #1106 built for both features.
 - Alternative: copy the `Shape` and `Check` sequence into the job. Rejected. Two copies of the
   admit rule can drift.
+- Alternative: a new `Getter` interface over `Client.Get` in `internal/revalidate`. Rejected. It
+  duplicates `fetch.Provider`, and `Check` then runs `Extract` itself, a second home for the hash
+  rule.
 - Alternative: a client constructor `(*config.Config).EgressClient`. Rejected. No `Config`
   method builds a client today, and with it the test seam must replace the allowlist that the
   constructor returns.
@@ -280,7 +292,8 @@ revalidation. Both features are off by default.
 ### D8: Canonical URLs and the main-content hash
 
 The canonical URL is `Target.URL` from `egress.Shape`. It keys `url_pins` and is the URL that the
-job requests. The media class and the content hash are `egress.Extract` on the answer, the rules
+job requests. The media class and the content hash are `egress.Extract` on the answer, run by
+`fetch.Builtin` and read from `fetch.Page`. They are the rules
 of the requirement "The main text and its hash" of `outbound-guard`. An `ETag` or a
 `Last-Modified` that `Get` drops as too long or not printable reads as absent, so the pin falls
 under the limit by media class.
@@ -381,8 +394,9 @@ which arrived without a step. `schema_version` keeps its current value.
 | Client verbs show the stale state | scenario, `cmd/engram` client tests |
 
 The scenarios of the outcome requirements (a 304, a changed source, a failed check, the
-baseline and `unverified`) run in `internal/revalidate` against `Check`, with a scripted `Getter`.
-The failed-check scenarios use a real `egress.Client` behind the test seam. The job scenarios run
+baseline and `unverified`) run in `internal/revalidate` against `Check`, with a scripted
+`fetch.Provider`. The failed-check scenarios use `fetch.Builtin` over a real `egress.Client`
+behind the test seam. The job scenarios run
 in `internal/worker`.
 
 The model for `TestModelRevalidateJob` is an in-memory map from record id to its content keys,
