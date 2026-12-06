@@ -1,1 +1,0 @@
-import{Vt as e}from"./C14Yqi1N.js";e();
