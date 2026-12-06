@@ -1379,10 +1379,6 @@ type PurgeManifest struct {
 
 	// verified is set ONLY by PreviewPurge, mirroring
 	// internal/surfaces.ConditionalRule's declared field verbatim.
-	// Separated into its own gofmt alignment group (a blank line above)
-	// so its declaration reads as exactly "verified bool", not
-	// "verified  bool" -- the literal key-link pattern 03-07-PLAN.md's
-	// key_links table pins.
 	verified bool
 }
 
