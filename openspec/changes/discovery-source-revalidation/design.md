@@ -44,6 +44,15 @@ Facts in the code today, each read at commit `5d2b0244`:
   a null value, so the method can write a key as null.
 - `workerJobs` in `cmd/engram/worker.go` builds the jobs from `ENGRAM_WORKER_JOBS`.
   `internal/config/worker.go` accepts the job name `due` only.
+- `workerBackend` in `cmd/engram/worker.go` is `worker.DueStore` plus `HealthCheck`, and
+  `workerJobs` takes `st worker.DueStore`. The command tests put `fakeWorkerStore`
+  (`cmd/engram/worker_test.go`) behind the seam `workerNewStore`.
+- `Config.Validate` in `internal/config/validate.go` has a cyclomatic complexity of 111 by
+  `gocyclo`, the highest of any function outside the tests. Its newer sections are methods whose
+  errors it appends: `validateEgress` and `validateFetch` (`internal/config/fetch.go`),
+  `validateDue` (`internal/config/worker.go`) and `validateDiscovery`
+  (`internal/config/discovery.go`). `engram serve` and `engram worker` both call `Validate`, and
+  `engram worker` then calls `ValidateWorker`.
 - `flags.WorkerDue` in `internal/flags/registry.go` is the only declared flag. Each declared flag
   has a row on docs-site `reference/flags.md`. docs-site `contributing/feature-flags.md` puts a
   rollout or kill switch in a flag, wiring and limits in `internal/config`, and an invariant in
@@ -58,6 +67,18 @@ Facts in the code today, each read at commit `5d2b0244`:
   `Store.IncrementAccess` writes them with a targeted `SetPayload`, and the get path enqueues it
   on `usageQueue` (`internal/server/usagequeue.go`), a bounded, non-blocking, nil-safe worker
   pool.
+- `server.Register` in `internal/server/tools.go` takes nine positional parameters, two of them
+  `sqm *telemetry.SummaryQueueMetrics` and `uqm *telemetry.UsageQueueMetrics`, and then the
+  variadic `opts ...RegisterOption`. `runServe` in `cmd/engram/serve.go` builds both metrics.
+  `provision` there calls `Register` with them and with `registerOpts`. That list holds
+  `WithFlags` (`internal/server/flagctx.go`) and, with a cookie key set, `WithConsentCookieKey`
+  (`internal/server/tools.go`).
+- `buildDepsFromEnv` in `internal/server/tools.go` builds and starts `summaryQueue` and
+  `usageQueue` with the concrete `*store.Store`. `Register` applies each option after
+  `buildDepsFromEnv` returns. The shutdown closure that `Register` returns drains both queues,
+  and `serve.go` calls it once, after every server shut down. The only test in
+  `internal/server` that calls `Register` covers a start failure, so no test there reaches the
+  closure.
 - The derived-state words come from two derivations that must agree: `memoryStateWords` in
   `cmd/engram/memory_state.go` and `memoryStateWords` with `STATE_WORD_ORDER` in
   `ui/src/lib/memorystate.ts`. `isPastState` dims `archived`, `superseded` and `expired`.
@@ -166,6 +187,24 @@ the mark queue uses `engram.revalidate_queue.*`. A queue worker writes the mark 
 `Store.SetServerFields` and the match `store.RevalidateUnmarkedMatch()`, so a mark that exists is
 never overwritten, even by two lookups at once.
 
+The mark queue is wired as the usage queue is, with one difference: its metrics arrive in an
+option. `runServe` in `cmd/engram/serve.go` builds the `IDQueueMetrics` of the mark queue beside
+`sqm` and `uqm`. `provision` appends a new option, `server.WithRevalidateQueueMetrics`, to
+`registerOpts`. The option follows `WithFlags` in `internal/server/flagctx.go` and
+`WithConsentCookieKey`. `Register` gains no positional parameter.
+
+`buildDepsFromEnv` builds the mark queue with `buildRevalidateQueue`
+(`internal/server/revalidate.go`), beside `buildUsageQueue`. The settings and the concrete
+`*store.Store` are in scope there. It does not start the queue. `Register` applies its
+options after `buildDepsFromEnv` returns, so `Register` starts the mark queue after the option
+loop. The metrics are then in place before a queue worker runs. With no option, the queue runs
+and counts nothing.
+
+The shutdown closure that `Register` returns also drains the mark queue, after the summary queue
+and the usage queue. `serve.go` already calls the closure once, after every server shut down, so
+its shutdown path does not change. The body of the closure moves to a `deps` method,
+`drainQueues`, so that `TestRevalidateQueueDrain` can call it on a `deps` value with no Qdrant.
+
 The lookups are `searchDiscovery` (with a `query` and with a `url`) and `getMemory` in
 `internal/server/tools.go`, which the MCP tools and the Connect `SearchDiscoveries` and
 `GetMemory` share. The mark is a server-owned key, so a shared note found by another caller is
@@ -182,6 +221,9 @@ off, the handler enqueues nothing.
   then move the mark and break "An open mark is not written twice".
 - Alternative: a new `revalidateQueue` that copies `usageQueue`. Rejected. It is a third copy of
   the shutdown code that `summaryQueue` and `usageQueue` already share, and copies drift.
+- Alternative: pass the metrics of the mark queue as one more positional parameter of
+  `Register`, beside `sqm` and `uqm`. Rejected. `Register` already takes nine positional
+  parameters, and `RegisterOption` is the pattern for a dependency that `serve.go` supplies.
 
 ### D5: The job is a worker `Job` that writes through the job store
 
@@ -198,6 +240,13 @@ The job reads through its own scan interface, `RevalidateScanner`, with
 `limitedStore` with `revalidateJobKey`, which allows `url_pins`, `stale_at`, `stale_reason`,
 `revalidate_requested_at` and `revalidated_at`. `serverFieldKey` in `internal/store/due.go` gains
 the same five keys.
+
+`engram worker` opens one store for every job. `workerBackend` in `cmd/engram/worker.go` is
+`worker.DueStore` plus `HealthCheck` today, and `workerJobs` takes `st worker.DueStore`. Both
+widen to include `worker.RevalidateStore`. `*store.Store` gains `ListMarked`, so
+`server.StoreFromEnv` still returns a `workerBackend`. `fakeWorkerStore` in
+`cmd/engram/worker_test.go`, which the command tests put behind `workerNewStore`, gains
+`ListMarked`.
 
 For each record, the job admits each `url` citation with `Allowlist.Admit` (D7) and calls
 `revalidate.Check` (D6) on it in turn. The job holds no check rule of its own: it scans, calls
@@ -325,8 +374,12 @@ Both roles check every revalidation key, because the serve role computes "due" t
 `worker.*` values render only in the worker Deployment.
 
 All keys load through `internal/config` (koanf, env first, `--flag` override), with rows in
-`internal/config/registry.go` and checks in `internal/config/validate.go` and
-`internal/config/worker.go`.
+`internal/config/registry.go`. The checks of the four `ENGRAM_REVALIDATE_*` keys go in one
+section method, `validateRevalidate()`, in `internal/config/revalidate.go` (new). `Validate` in
+`internal/config/validate.go` appends its errors, as it appends the errors of `validateEgress`,
+`validateFetch`, `validateDue` and `validateDiscovery`. `Validate` gains that one line and no
+inline check. The job name and the allowlist rule go in `internal/config/worker.go`, which only
+`engram worker` checks.
 
 Both roles read `worker.revalidate` with `flags.ServerContext()`.
 
@@ -338,6 +391,8 @@ Both roles read `worker.revalidate` with `flags.ServerContext()`.
 - Alternative: keep the old name `ENGRAM_REVALIDATE_INTERVAL` for the age of a check. Rejected.
   `ENGRAM_DUE_INTERVAL` names the tick of a job, and two meanings of "interval" in one worker
   confuse an operator.
+- Alternative: write the checks of the four keys inline in `Validate`. Rejected. `Validate` is
+  the most complex function outside the tests, and each newer section is already a method.
 
 ### D10: Lanes
 
@@ -467,6 +522,10 @@ the same with the stale flag set as with it unset.
 - The mark queue reuses `usageQueue` in `internal/server/usagequeue.go`, renamed to `idQueue` in
   `internal/server/idqueue.go`. `UsageQueueMetrics` in `internal/telemetry/metrics.go` becomes
   `IDQueueMetrics`. The lookup wiring is `internal/server/revalidate.go` (new).
+- The mark queue is built in `buildDepsFromEnv` in `internal/server/tools.go`, on the pattern of
+  `buildUsageQueue`. Its metrics come from `cmd/engram/serve.go` through the option
+  `WithRevalidateQueueMetrics`, on the pattern of `WithFlags` in `internal/server/flagctx.go`.
+  `Register` in `internal/server/tools.go` starts the queue, and its shutdown closure drains it.
 - The job follows `internal/worker/due.go`. The new job is `internal/worker/revalidate.go` (new),
   and its allowlist `revalidateJobKey` goes in `internal/worker/jobstore.go` beside `dueJobKey`.
 - The job writes through `Store.SetServerFields` in `internal/store/due.go`. `ListMarked` and the
@@ -475,14 +534,17 @@ the same with the stale flag set as with it unset.
 - The due function and `Check`, which applies the outcome table, are in
   `internal/revalidate/revalidate.go` (new). It imports `internal/egress` and `internal/store`,
   and `internal/store` imports neither it nor `internal/egress`.
-- The job registers in `workerJobs` in `cmd/engram/worker.go`, and the job name joins
-  `internal/config/worker.go`.
+- The job registers in `workerJobs` in `cmd/engram/worker.go`, where `workerBackend` and the
+  `st` parameter of `workerJobs` widen to include `worker.RevalidateStore`. `fakeWorkerStore` in
+  `cmd/engram/worker_test.go` gains `ListMarked`. The job name joins `internal/config/worker.go`.
 - The flag follows `WorkerDue` in `internal/flags/registry.go`, with a row on
   `docs-site/src/content/docs/reference/flags.md`.
 - The integer index for `revalidate_requested_at` follows the `not_before` index in
   `ensureIndexes` in `internal/store/store.go`.
-- The new keys follow `internal/config/registry.go` and `internal/config/validate.go`. The chart
-  values go in `charts/engram/values.yaml`, and the env renders in
+- The new keys follow `internal/config/registry.go`. Their checks go in `validateRevalidate()` in
+  `internal/config/revalidate.go` (new), on the pattern of `validateDue` in
+  `internal/config/worker.go`, with one append in `Validate` in `internal/config/validate.go`.
+  The chart values go in `charts/engram/values.yaml`, and the env renders in
   `charts/engram/templates/_helpers.tpl`.
 - The state words extend `cmd/engram/memory_state.go` and `ui/src/lib/memorystate.ts`.
 - The compact view extends `internal/server/summary.go`. The Connect mapping extends
