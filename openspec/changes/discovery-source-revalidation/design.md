@@ -155,9 +155,14 @@ owner direction allows no new datastore. So the request for a check is a payload
 
 After a lookup returns its results, the handler finds each result that needs a mark. Such a
 result is a discovery with a `url` citation that `Allowlist.Admit` accepts (D7), whose check is
-due (D6), and that has no `revalidate_requested_at`. The handler enqueues its id on a new
-`revalidateQueue`, which copies `usageQueue`: bounded, non-blocking and nil-safe. A full queue
-drops the id, and a later lookup tries again. A queue worker writes the mark with
+due (D6), and that has no `revalidate_requested_at`. The handler enqueues its id on a second
+instance of the server's id queue: bounded, non-blocking and nil-safe. A full queue drops the id,
+and a later lookup tries again.
+
+The id queue is `usageQueue`, renamed to `idQueue`. It already takes its per-id write as a
+function, so only its name and its metrics change. `UsageQueueMetrics` becomes `IDQueueMetrics`,
+which takes the metric name prefix. The usage queue keeps the names `engram.usage_queue.*`, and
+the mark queue uses `engram.revalidate_queue.*`. A queue worker writes the mark with
 `Store.SetServerFields` and the match `store.RevalidateUnmarkedMatch()`, so a mark that exists is
 never overwritten, even by two lookups at once.
 
@@ -174,7 +179,9 @@ off, the handler enqueues nothing.
 - Alternative: a sweep over every note with a `url` citation. Rejected by the owner direction.
 - Alternative: check inline in the lookup. Rejected. It adds a network round trip to a read.
 - Alternative: a write with no match, as `IncrementAccess` does. Rejected. Two lookups at once
-  would move the mark and break "An open mark is not written twice".
+  then move the mark and break "An open mark is not written twice".
+- Alternative: a new `revalidateQueue` that copies `usageQueue`. Rejected. It is a third copy of
+  the shutdown code that `summaryQueue` and `usageQueue` already share, and copies drift.
 
 ### D5: The job is a worker `Job` that writes through the job store
 
@@ -189,7 +196,10 @@ The job reads through its own scan interface, `RevalidateScanner`, with
 `revalidate_requested_at` and `revalidated_at`. `serverFieldKey` in `internal/store/due.go` gains
 the same five keys.
 
-For each record, the job checks each admitted `url` citation in turn. It then writes
+For each record, the job admits each `url` citation with `Allowlist.Admit` (D7) and calls
+`revalidate.Check` (D6) on it in turn. The job holds no check rule of its own: it scans, calls
+`Check`, merges the outcomes and writes, as `DueJob` scans, calls `store.DueKindOf` and writes.
+It then writes
 `url_pins`, `revalidated_at`, any stale keys and `revalidate_requested_at: null` in one
 `SetServerFields` call. The match is `store.RevalidateMarkMatch(mark)`: the record still carries
 the mark value that the job read. An owner content write removes the mark (D2), so after such a
@@ -197,6 +207,8 @@ write the job's write lands on no record. The scan reads the mark with an intege
 which skips a null value, and every reader treats a null mark as absent. A run on a state with no
 marks sends nothing and writes nothing.
 
+- Alternative: check each citation inside `internal/worker`. Rejected. The outcome rules then
+  test only through the job runner, and the worker package gains policy that `DueJob` keeps out.
 - Alternative: add a `ClearServerFields` method to `JobStore`. Rejected. `TestJobStoreMethodSet`
   pins one method, and the null write does the same work.
 - Alternative: write with no match and accept a lost update, as the first plan did. Rejected.
@@ -224,6 +236,13 @@ share:
 | `http_error` with status `404` or `410` | Keep, move `checked_at` | `gone` |
 | Any other failure class or status | Keep | `unverified` only for a pin whose `checked_at` is older than its limit |
 
+`revalidate.Check` in `internal/revalidate/revalidate.go` applies this table to one citation.
+It takes a `Getter` (the method set of `Client.Get` that it uses, so a test can script the
+source), the admitted target, the old pin, the clock, the limits and the baseline instant. It
+sends `Get` with `WithValidators` from the old pin, runs `Extract` on a `200`, and returns the new
+pin and the outcome: the row of the table and its stale reason, if any. The job merges the
+outcomes of a record into one stale mark.
+
 The baseline instant is `source_baseline_at`. A record without that key uses `created_at`. The
 job counts each outcome and each failure class in a metric. It writes no failure class onto the
 record.
@@ -236,11 +255,12 @@ callers:
 - `Allowlist.Admit(raw string, ports []int) (Target, error)` runs `Shape`, then `Check`.
   `fetchArgs` and `fetchSource` call it in place of their two steps, with the same
   `field=url` hints. The lookup (D4) and the job call it for each `url` citation.
-- `(*config.Config).EgressClient(userAgent string, opt egress.Options) (*egress.Client,
-  egress.Allowlist, error)` in `internal/config/fetch.go` parses the allowlist and the two bounds
-  and builds the client. `buildFetcher` calls it with `engram-fetch`, and `engram worker` calls it
-  with `engram-revalidate`. It lives in `internal/config`, because `internal/config` already
-  imports `internal/egress` for `validateEgress`.
+- `(*config.Config).EgressSettings() (config.EgressSettings, error)` in
+  `internal/config/fetch.go` parses the allowlist, the timeout and the byte bound into one value,
+  as `DueInterval` and `WorkerJobs` return parsed values. `buildFetcher` and `engram worker` call
+  it and then `egress.New` with the user agent `engram-fetch` or `engram-revalidate`. The test
+  seam stays at the call site: `egressSeam` swaps the allowlist and the options before
+  `egress.New`, as it does today.
 - `egress.WithValidators(etag, lastModified string)` is an option of `Client.Get` that sets
   `If-None-Match` and `If-Modified-Since`. With no option, `Get` sends the request it sends today.
 
@@ -251,7 +271,10 @@ revalidation. Both features are off by default.
   duplicates `internal/egress`, which #1106 built for both features.
 - Alternative: copy the `Shape` and `Check` sequence into the job. Rejected. Two copies of the
   admit rule can drift.
-- Alternative: a separate `ENGRAM_REVALIDATE_ALLOWED_HOSTS`. Rejected for now. No one has asked
+- Alternative: a client constructor `(*config.Config).EgressClient`. Rejected. No `Config`
+  method builds a client today, and with it the test seam must replace the allowlist that the
+  constructor returns.
+- Alternative: a separate `ENGRAM_REVALIDATE_ALLOWED_HOSTS`. Rejected for now. No one asked
   for a smaller list, and a subset key can come later with no change to the stored keys.
 
 ### D8: Canonical URLs and the main-content hash
@@ -280,11 +303,11 @@ under the limit by media class.
 | `ENGRAM_REVALIDATE_BATCH` | `20` | integer from `1` to `200` | `memory.worker.revalidateBatch` | Limit |
 
 The Kind column applies the table of `contributing/feature-flags.md`. The job limit, which keys
-a job may write, is an invariant and stays in code (`revalidateJobKey`).
+a job can write, is an invariant and stays in code (`revalidateJobKey`).
 
 `ENGRAM_REVALIDATE_INTERVAL` is the tick of the job, as `ENGRAM_DUE_INTERVAL` is for the due job.
 `ENGRAM_REVALIDATE_MAX_AGE` is how old a check with validators must be before it is due again.
-Both roles validate every revalidation key, because the serve role computes "due" too. The
+Both roles check every revalidation key, because the serve role computes "due" too. The
 `maxAge` and `noValidatorLimits` values render in the shared container environment, and the
 `worker.*` values render only in the worker Deployment.
 
@@ -298,7 +321,7 @@ Both roles read `worker.revalidate` with `flags.ServerContext()`.
   table puts it in a flag, and `worker.due` set the pattern.
 - Alternative: evaluate the flag in the lookup with the caller's owner, client and scope.
   Rejected. The worker evaluates with `ServerContext`, so a mark that a targeted rule allowed
-  would wait for a job that the default turns off.
+  then waits for a job that the default turns off.
 - Alternative: keep the old name `ENGRAM_REVALIDATE_INTERVAL` for the age of a check. Rejected.
   `ENGRAM_DUE_INTERVAL` names the tick of a job, and two meanings of "interval" in one worker
   confuse an operator.
@@ -357,6 +380,11 @@ which arrived without a step. `schema_version` keeps its current value.
 | Rows and detail show derived state in canonical order | scenario, `cmd/engram` TUI tests |
 | Client verbs show the stale state | scenario, `cmd/engram` client tests |
 
+The scenarios of the outcome requirements (a 304, a changed source, a failed check, the
+baseline and `unverified`) run in `internal/revalidate` against `Check`, with a scripted `Getter`.
+The failed-check scenarios use a real `egress.Client` behind the test seam. The job scenarios run
+in `internal/worker`.
+
 The model for `TestModelRevalidateJob` is an in-memory map from record id to its content keys,
 its five job keys and `source_baseline_at`. A scripted source returns a drawn answer for each
 URL. The operations are store, lookup, owner update with content, owner update with tags,
@@ -377,8 +405,9 @@ the same with the stale flag set as with it unset.
 - [One allowlist grants a host to both the fetch tool and revalidation.] → Both are off by
   default, and revalidation sends only a conditional GET for a page that a note already cites.
   A smaller list for revalidation stays possible (D7).
-- [A refactor of the fetch tool rides in this change.] → `Admit` and `EgressClient` keep the
-  fetch behaviour, and the fetch tests run unchanged as the check.
+- [A refactor of the fetch tool and the usage queue rides in this change.] → `Admit`,
+  `EgressSettings` and `idQueue` keep the behaviour and the usage metric names. The fetch tests
+  and the usage queue tests run with no change other than the type name, as the check.
 - [An allowlisted host can serve content that changes each request.] → The note goes stale on
   each check. The operator removes the host from the allowlist.
 - [Outbound requests leak which pages the notes cite to the source hosts.] → Off by default, and
@@ -419,16 +448,19 @@ the same with the stale flag set as with it unset.
 
 - The admit check and the conditional option extend `internal/egress/target.go` and
   `internal/egress/egress.go`. The fetch tool in `internal/server/fetch.go` moves to them.
-- The client constructor `EgressClient` goes in `internal/config/fetch.go`, beside
-  `validateEgress`.
-- The mark queue follows `internal/server/usagequeue.go`. The new queue is
-  `internal/server/revalidatequeue.go` (new).
+- The settings getter `EgressSettings` goes in `internal/config/fetch.go`, beside
+  `validateEgress`, on the pattern of `DueInterval` in `internal/config/worker.go`.
+- The mark queue reuses `usageQueue` in `internal/server/usagequeue.go`, renamed to `idQueue` in
+  `internal/server/idqueue.go`. `UsageQueueMetrics` in `internal/telemetry/metrics.go` becomes
+  `IDQueueMetrics`. The lookup wiring is `internal/server/revalidate.go` (new).
 - The job follows `internal/worker/due.go`. The new job is `internal/worker/revalidate.go` (new),
   and its allowlist `revalidateJobKey` goes in `internal/worker/jobstore.go` beside `dueJobKey`.
 - The job writes through `Store.SetServerFields` in `internal/store/due.go`. `ListMarked` and the
   two match constructors are in `internal/store/revalidate.go` (new), on the pattern of
   `ScanDueUnnoticed` and `DueUnnoticedMatch`.
-- The due function and the outcome table are in `internal/revalidate/revalidate.go` (new).
+- The due function and `Check`, which applies the outcome table, are in
+  `internal/revalidate/revalidate.go` (new). It imports `internal/egress` and `internal/store`,
+  and `internal/store` imports neither it nor `internal/egress`.
 - The job registers in `workerJobs` in `cmd/engram/worker.go`, and the job name joins
   `internal/config/worker.go`.
 - The flag follows `WorkerDue` in `internal/flags/registry.go`, with a row on
@@ -448,7 +480,7 @@ the same with the stale flag set as with it unset.
 
 - I1: The revalidation job writes no key outside `url_pins`, `stale_at`, `stale_reason`, `revalidate_requested_at` and `revalidated_at`. Enforced: `internal/worker/jobstore.go`. Test: `TestJobStoreAllowlist` and `TestModelRevalidateJob`.
 - I2: For any caller and any set of records, recall results and hidden counts are the same whether or not a record carries `stale_at`. Enforced: `internal/store/store.go`. Test: `TestModelStaleRecall`.
-- I3: While `worker.revalidate` resolves to off, the server makes no outbound request for a citation and writes no revalidation key. Enforced: `internal/worker/worker.go` and `internal/server/revalidatequeue.go`. Test: `TestRevalidateDisabled`.
+- I3: While `worker.revalidate` resolves to off, the server makes no outbound request for a citation and writes no revalidation key. Enforced: `internal/worker/worker.go` and `internal/server/revalidate.go`. Test: `TestRevalidateDisabled`.
 - I4: On each hop, a URL that the server dials for a check is `https` on port 443, has no user information, and has an allowlisted canonical host. Enforced: `internal/egress/target.go`. Test: `FuzzEgressTarget`.
 - I5: The Go and the TypeScript derivations return the same words in the same order for any record. Enforced: `cmd/engram/memory_state.go`. Test: `TestPropertyDerivedState`.
 - I6: Only an owner write with `content` removes `stale_at`. Enforced: `internal/store/store.go`. Test: `TestModelRevalidateJob`.
