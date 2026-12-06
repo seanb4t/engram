@@ -38,8 +38,7 @@ import (
 
 // sessionCookieName restates internal/webauth/handlers.go:17's unexported
 // sessionCookieName ("engram_session"). It is unexported there, so this test
-// necessarily restates the literal; a key_links entry in 05-04-PLAN.md binds
-// the two so a rename on either side is caught by inspection.
+// necessarily restates the literal.
 const sessionCookieName = "engram_session"
 
 // testFixtureOwner is the identity the sealed session cookie carries.
@@ -56,10 +55,9 @@ const testFixtureOwner = "console-e2e-owner@example.com"
 const fixtureScope = "repo:e2e-console-roundtrip"
 
 // consoleAssetPathPrefix is the served path prefix for every immutable SPA
-// asset — the segment a key_links entry in 05-04-PLAN.md binds to
-// internal/webauth/static.go through. It is the SINGLE source for the
-// browser-observed-failure filter, the success counter, and the asset sweep
-// below — never reassembled from fragments at any of those three sites.
+// asset. It is the SINGLE source for the browser-observed-failure filter, the
+// success counter, and the asset sweep below — never reassembled from
+// fragments at any of those three sites.
 const consoleAssetPathPrefix = "/ui/_app/immutable/"
 
 // requireBrowser mirrors storetest.RequireQdrant byte-for-byte in shape:
