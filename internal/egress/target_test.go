@@ -4,7 +4,9 @@
 package egress
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -100,6 +102,7 @@ func FuzzEgressTarget(f *testing.F) {
 	}
 	a := TestAllowlist("pkg.go.dev", "go.dev", "xn--bcher-kva.example")
 	f.Fuzz(func(t *testing.T, raw string) {
+		fuzzAdmitOracle(t, a, raw)
 		tg, err := check(a, raw)
 		if err != nil {
 			if hintOf(err) == "" {
@@ -121,4 +124,58 @@ func FuzzEgressTarget(f *testing.F) {
 			t.Fatalf("accepted %q is not canonical: %q", tg.URL, u.Href(true))
 		}
 	})
+}
+
+// fuzzAdmitOracle holds that Admit accepts raw exactly when Shape accepts it
+// and Check accepts the target, and that it then returns that target.
+func fuzzAdmitOracle(t *testing.T, a Allowlist, raw string) {
+	t.Helper()
+	got, gotErr := a.Admit(raw, nil)
+	want, shapeErr := Shape(raw, nil)
+	wantOK := shapeErr == nil && a.Check(want) == nil
+	if (gotErr == nil) != wantOK {
+		t.Fatalf("Admit(%q) err = %v, want accepted = %v", raw, gotErr, wantOK)
+	}
+	if gotErr == nil && got != want {
+		t.Fatalf("Admit(%q) = %+v, want %+v", raw, got, want)
+	}
+	if gotErr != nil && hintOf(gotErr) == "" {
+		t.Fatalf("Admit refusal %v carries no hint", gotErr)
+	}
+}
+
+func TestEgressAdmit(t *testing.T) {
+	cases := []struct {
+		name, list, url, want string
+		hint                  TargetHint
+	}{
+		{"A host on the allowlist is checked", "pkg.go.dev", "https://PKG.go.dev./net/http", "https://pkg.go.dev/net/http", ""},
+		{"A host off the allowlist is never fetched", "pkg.go.dev", "https://example.org/page", "", HintEnum},
+		{"A subdomain is not covered by its parent", "go.dev", "https://pkg.go.dev/net/http", "", HintEnum},
+		{"An http URL is never fetched", "pkg.go.dev", "http://pkg.go.dev/net/http", "", HintFormat},
+		{"A URL with user information is never fetched", "pkg.go.dev", "https://user:secret@pkg.go.dev/x", "", HintFormat},
+		{"A port other than 443 is never fetched", "pkg.go.dev", "https://pkg.go.dev:8443/x", "", HintFormat},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			prev := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+			t.Cleanup(func() { slog.SetDefault(prev) })
+
+			tg, err := mustAllow(t, c.list).Admit(c.url, nil)
+			if c.hint == "" {
+				if err != nil || tg.URL != c.want {
+					t.Fatalf("Admit = %+v, %v; want %q", tg, err, c.want)
+				}
+				return
+			}
+			if got := hintOf(err); got != c.hint {
+				t.Fatalf("hint = %q (%v), want %q", got, err, c.hint)
+			}
+			if strings.Contains(err.Error(), "secret") || strings.Contains(logs.String(), "secret") {
+				t.Fatalf("the refusal or a log record holds the password: %v / %q", err, logs.String())
+			}
+		})
+	}
 }

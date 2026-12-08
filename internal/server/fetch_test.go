@@ -36,7 +36,7 @@ type scriptedProvider struct {
 	calls atomic.Int64
 }
 
-func (p *scriptedProvider) Fetch(_ context.Context, t egress.Target) (fetch.Page, error) {
+func (p *scriptedProvider) Fetch(_ context.Context, t egress.Target, _ ...egress.GetOption) (fetch.Page, error) {
 	p.calls.Add(1)
 	pg := p.page
 	pg.URL = t.URL

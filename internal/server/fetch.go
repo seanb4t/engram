@@ -114,17 +114,9 @@ func buildFetcher(cfg *config.Config, seam *egressSeam) (*fetcher, error) {
 	if cfg.Fetch.Provider != config.FetchProviderBuiltin {
 		return nil, fmt.Errorf("ENGRAM_FETCH_PROVIDER: unknown provider %q", cfg.Fetch.Provider)
 	}
-	allow, err := egress.ParseAllowlist(cfg.Egress.AllowedHosts)
+	eg, err := cfg.EgressSettings()
 	if err != nil {
-		return nil, fmt.Errorf("ENGRAM_EGRESS_ALLOWED_HOSTS: %w", err)
-	}
-	timeout, err := config.ParseDurationRange(cfg.Egress.Timeout, config.EgressTimeoutFloor, config.EgressTimeoutCeiling)
-	if err != nil {
-		return nil, fmt.Errorf("ENGRAM_EGRESS_TIMEOUT: %w", err)
-	}
-	maxBytes, err := config.ParseIntRange(cfg.Egress.MaxBytes, config.EgressMaxBytesMin, config.EgressMaxBytesMax)
-	if err != nil {
-		return nil, fmt.Errorf("ENGRAM_EGRESS_MAX_BYTES: %w", err)
+		return nil, err
 	}
 	answerChars, err := config.ParseIntRange(cfg.Fetch.MaxAnswerChars, config.FetchMaxAnswerCharsMin, config.FetchMaxAnswerCharsMax)
 	if err != nil {
@@ -138,11 +130,12 @@ func buildFetcher(cfg *config.Config, seam *egressSeam) (*fetcher, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ENGRAM_FETCH_REDUCE_TIMEOUT: %w", err)
 	}
+	allow := eg.Allow
 	var opts egress.Options
 	if seam != nil {
 		allow, opts = seam.allow, seam.opts
 	}
-	client := egress.New(allow, timeout, int64(maxBytes), fetchUserAgent, opts)
+	client := egress.New(allow, eg.Timeout, eg.MaxBytes, fetchUserAgent, opts)
 	red := summarize.New(cmp.Or(cfg.OpenAI.ChatBaseURL, cfg.OpenAI.BaseURL), cmp.Or(cfg.OpenAI.ChatAPIKey, cfg.OpenAI.APIKey),
 		cfg.Summarize.Model, answerChars,
 		summarize.WithHTTPTransport(otelhttp.NewTransport(http.DefaultTransport)),
@@ -208,7 +201,8 @@ func (d *deps) fetchSource(ctx context.Context, c caller, a fetchSourceArgs) (fe
 		d.auditFetch(ctx, c, t, fetchDisabled, 0, "", start)
 		return fetchSourceResult{}, nil
 	}
-	if err := d.fetch.allow.Check(t); err != nil {
+	t, err = d.fetch.allow.Admit(t.URL, d.fetchPorts())
+	if err != nil {
 		return fetchSourceResult{}, targetArgErr(err)
 	}
 	res, err := d.runFetch(ctx, c, t, question)
