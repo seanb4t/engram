@@ -146,13 +146,21 @@ read, the server joins each entry onto the matching citation as a read-only `url
 `stale_at` is the check time in RFC 3339. `stale_reason` is one of `changed`, `gone` and
 `unverified`. A later `304` or an equal hash never clears them. The note text still reflects
 the old page, so only the owner can decide that the note is current again. An owner write that
-replaces `content` (`update_memory` with `content`, or `store_discovery` with an `id`) removes
-`stale_at`, `stale_reason`, `url_pins` and `revalidate_requested_at`. It also writes
+sends `content` (`update_memory` with `content`, or `store_discovery` with an `id`) removes
+`stale_at`, `stale_reason`, `url_pins` and `revalidate_requested_at`, even when the content is
+equal to the stored content (clarify.md Q5). `updateMemory` passes `clearStale` to `Store.Update`,
+true when the call sends `content`. `Store.Update` also serves a tags-only or queries-only
+update, and it upserts the whole payload from the caller's snapshot. So its in-lock re-read copies
+the five job keys (`url_pins`, `stale_at`, `stale_reason`, `revalidate_requested_at` and
+`revalidated_at`) from the fresh record, as it copies the due marks, and a job write that lands
+after the snapshot survives an update that sends no `content`. It also writes
 `source_baseline_at`, the write time, which the next first check compares against (D6). The
 owner-write path writes `source_baseline_at`, so no job writes it. Removing the mark also drops
 the result of a check that is in progress (D5).
 
 - Alternative: a stale flag on each citation only. Rejected. The state words describe a record.
+- Alternative: clear only when `contentChanged` is true. Rejected. An owner who checks the note
+  against the source then cannot clear the mark without editing the text (clarify.md Q5).
 - Alternative: clear the mark on the next `304`. Rejected. The `304` compares against the new
   pin, so it says nothing about the note text.
 
@@ -184,8 +192,12 @@ The id queue is `usageQueue`, renamed to `idQueue`. It already takes its per-id 
 function, so only its name and its metrics change. `UsageQueueMetrics` becomes `IDQueueMetrics`,
 which takes the metric name prefix. The usage queue keeps the names `engram.usage_queue.*`, and
 the mark queue uses `engram.revalidate_queue.*`. A queue worker writes the mark with
-`Store.SetServerFields` and the match `store.RevalidateUnmarkedMatch()`, so a mark that exists is
-never overwritten, even by two lookups at once.
+`Store.MarkRevalidation` in `internal/store/revalidate.go`. That method writes
+`revalidate_requested_at` through `SetServerFields` with the match `RevalidateUnmarkedMatch()`, so
+a mark that exists is never overwritten, even by two lookups at once. `internal/server` never
+names `SetServerFields`: `TestServeRunsNoJob` in `cmd/engram/worker_serve_test.go` fails when a
+file outside `internal/worker` and `internal/store` does. `IncrementAccess` wraps the usage write
+the same way.
 
 The mark queue is wired as the usage queue is, with one difference: its metrics arrive in an
 option. `runServe` in `cmd/engram/serve.go` builds the `IDQueueMetrics` of the mark queue beside
@@ -219,6 +231,8 @@ off, the handler enqueues nothing.
 - Alternative: check inline in the lookup. Rejected. It adds a network round trip to a read.
 - Alternative: a write with no match, as `IncrementAccess` does. Rejected. Two lookups at once
   then move the mark and break "An open mark is not written twice".
+- Alternative: call `SetServerFields` from `internal/server` and widen `TestServeRunsNoJob` to
+  allow it. Rejected. It weakens the proof that `engram serve` runs no job.
 - Alternative: a new `revalidateQueue` that copies `usageQueue`. Rejected. It is a third copy of
   the shutdown code that `summaryQueue` and `usageQueue` already share, and copies drift.
 - Alternative: pass the metrics of the mark queue as one more positional parameter of
@@ -286,7 +300,7 @@ share:
 | `200`, equal hash | New validators, move `checked_at` and `fetched_at` | No change |
 | `200`, new hash | New validators and hash | `changed` |
 | `http_error` with status `404` or `410` | Keep, move `checked_at` | `gone` |
-| Any other failure class or status | Keep | `unverified` only for a pin whose `checked_at` is older than its limit |
+| Any other failure class or status | Keep | `unverified` only when the last good check is older than the media-class limit: a pin's `checked_at` against the limit of its media class, with or without validators, or, for a citation with no pin, the baseline instant against the `other` limit |
 
 `revalidate.Check` in `internal/revalidate/revalidate.go` applies this table to one citation.
 It takes a `fetch.Provider`, the admitted target, the old pin, the time `now`, the limits and the
@@ -304,8 +318,9 @@ The job reuses `internal/egress` and adds nothing to the guard rules. Three addi
 callers:
 
 - `Allowlist.Admit(raw string, ports []int) (Target, error)` runs `Shape`, then `Check`.
-  `fetchArgs` and `fetchSource` call it in place of their two steps, with the same
-  `field=url` hints. The lookup (D4) and the job call it for each `url` citation.
+  `fetchArgs` keeps `Shape` alone, so a disabled fetch still returns `enabled=false` before any
+  allowlist check. `fetchSource` calls `Admit` after the `fetchEnabled` gate, in place of
+  `Check`, with the same `field=url` hints. The lookup (D4) and the job call it for each `url` citation.
 - `(*config.Config).EgressSettings() (config.EgressSettings, error)` in
   `internal/config/fetch.go` parses the allowlist, the timeout and the byte bound into one value,
   as `DueInterval` and `WorkerJobs` return parsed values. `buildFetcher` and `engram worker` call
@@ -521,15 +536,17 @@ the same with the stale flag set as with it unset.
   `validateEgress`, on the pattern of `DueInterval` in `internal/config/worker.go`.
 - The mark queue reuses `usageQueue` in `internal/server/usagequeue.go`, renamed to `idQueue` in
   `internal/server/idqueue.go`. `UsageQueueMetrics` in `internal/telemetry/metrics.go` becomes
-  `IDQueueMetrics`. The lookup wiring is `internal/server/revalidate.go` (new).
+  `IDQueueMetrics`. The lookup wiring is `internal/server/revalidate.go` (new). Its per-id write is
+  `Store.MarkRevalidation`, on the pattern of `IncrementAccess`, so `internal/server` never names
+  `SetServerFields`.
 - The mark queue is built in `buildDepsFromEnv` in `internal/server/tools.go`, on the pattern of
   `buildUsageQueue`. Its metrics come from `cmd/engram/serve.go` through the option
   `WithRevalidateQueueMetrics`, on the pattern of `WithFlags` in `internal/server/flagctx.go`.
   `Register` in `internal/server/tools.go` starts the queue, and its shutdown closure drains it.
 - The job follows `internal/worker/due.go`. The new job is `internal/worker/revalidate.go` (new),
   and its allowlist `revalidateJobKey` goes in `internal/worker/jobstore.go` beside `dueJobKey`.
-- The job writes through `Store.SetServerFields` in `internal/store/due.go`. `ListMarked` and the
-  two match constructors are in `internal/store/revalidate.go` (new), on the pattern of
+- The job writes through `Store.SetServerFields` in `internal/store/due.go`. `ListMarked`,
+  `MarkRevalidation` and the two match constructors are in `internal/store/revalidate.go` (new), on the pattern of
   `ScanDueUnnoticed` and `DueUnnoticedMatch`.
 - The due function and `Check`, which applies the outcome table, are in
   `internal/revalidate/revalidate.go` (new). It imports `internal/egress` and `internal/store`,

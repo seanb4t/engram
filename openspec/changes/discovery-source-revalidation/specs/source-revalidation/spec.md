@@ -284,7 +284,7 @@ WHERE a pin holds neither `etag` nor `last_modified`, its check SHALL be due onl
 
 ### Requirement: A source that keeps failing becomes stale after its limit
 
-IF a check fails and the last good check is older than the media-class limit, THEN the server SHALL set `stale_reason` `unverified`.
+IF a check fails and the last good check is older than the media-class limit, THEN the server SHALL set `stale_reason` `unverified`. For a pin, the last good check is its `checked_at` and the limit is the one of its media class, whether or not the pin holds validators. For a citation with no pin, the server SHALL count from the baseline instant with the `other` limit.
 
 #### Scenario: Repeated failures past the limit
 
@@ -296,6 +296,24 @@ IF a check fails and the last good check is older than the media-class limit, TH
 
 - **GIVEN** the `html` limit is 168h, and a pin with media class `html` whose `checked_at` is 2 hours ago
 - **WHEN** a check fails with class `timeout`
+- **THEN** the note is not stale
+
+#### Scenario: A pin with validators uses its media-class limit
+
+- **GIVEN** `ENGRAM_REVALIDATE_MAX_AGE` is 24h, the `html` limit is 168h, and a pin with `etag` `"v1"`, media class `html` and `checked_at` 30 hours ago
+- **WHEN** a check fails with class `timeout`
+- **THEN** the note is not stale
+
+#### Scenario: A source that never answered
+
+- **GIVEN** the `other` limit is 720h, and a note created 800 hours ago whose `url` citation has no pin
+- **WHEN** a check fails with class `http_error` and status `401`
+- **THEN** the note carries `stale_reason` `unverified`
+
+#### Scenario: A source that never answered, inside the limit
+
+- **GIVEN** the `other` limit is 720h, and a note created 2 hours ago whose `url` citation has no pin
+- **WHEN** a check fails with class `http_error` and status `401`
 - **THEN** the note is not stale
 
 ### Requirement: A worker job never changes what a note says
@@ -310,13 +328,25 @@ The revalidation job SHALL write only `url_pins`, `stale_at`, `stale_reason`, `r
 
 ### Requirement: An explicit owner write clears the stale state
 
-WHEN the owner writes new `content` to a note, the server SHALL remove `stale_at`, `stale_reason`, `url_pins` and `revalidate_requested_at`. The baseline instant SHALL become the write time. The writes are `update_memory` with `content` and `store_discovery` with the `id` of the note.
+WHEN the owner sends `content` for a note, even content equal to the stored content, the server SHALL remove `stale_at`, `stale_reason`, `url_pins` and `revalidate_requested_at`. The baseline instant SHALL become the write time. The writes are `update_memory` with `content` and `store_discovery` with the `id` of the note.
 
 #### Scenario: Update with new content
 
 - **GIVEN** a note owned by the caller with `stale_reason` `changed`
 - **WHEN** the caller sends `update_memory` with new `content`
 - **THEN** the note has no `stale_at`, no `stale_reason` and no `url_pins`
+
+#### Scenario: Update with the same content clears the stale state
+
+- **GIVEN** a note owned by the caller with `stale_reason` `changed`
+- **WHEN** the caller sends `update_memory` with `content` equal to the stored content
+- **THEN** the note has no `stale_at`, no `stale_reason` and no `url_pins`
+
+#### Scenario: A replace by id clears the stale state
+
+- **GIVEN** a note owned by the caller with `stale_reason` `changed` and a `revalidate_requested_at`
+- **WHEN** the caller sends `store_discovery` with the `id` of the note
+- **THEN** the note has no `stale_at`, no `stale_reason`, no `url_pins` and no `revalidate_requested_at`, and its baseline instant is the write time
 
 #### Scenario: Update of tags only keeps the stale state
 
