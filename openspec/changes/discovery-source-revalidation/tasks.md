@@ -68,7 +68,7 @@
 ## 9. Measurement and gates
 
 - [ ] 9.1 Take the hash-stability measurement of design.md Risks on 50 documentation pages, 24 hours apart. Record the counts in a comment on #1094. Verify with `gh issue view 1094 -R seanb4t/engram --comments`. Covers: none
-- [ ] 9.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none
+- [x] 9.2 Run the full gates. Verify with `task && task chart:validate`. Covers: none
 
 ## Workflow follow-up
 
