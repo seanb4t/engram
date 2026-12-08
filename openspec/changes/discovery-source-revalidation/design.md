@@ -184,8 +184,12 @@ The id queue is `usageQueue`, renamed to `idQueue`. It already takes its per-id 
 function, so only its name and its metrics change. `UsageQueueMetrics` becomes `IDQueueMetrics`,
 which takes the metric name prefix. The usage queue keeps the names `engram.usage_queue.*`, and
 the mark queue uses `engram.revalidate_queue.*`. A queue worker writes the mark with
-`Store.SetServerFields` and the match `store.RevalidateUnmarkedMatch()`, so a mark that exists is
-never overwritten, even by two lookups at once.
+`Store.MarkRevalidation` in `internal/store/revalidate.go`. That method writes
+`revalidate_requested_at` through `SetServerFields` with the match `RevalidateUnmarkedMatch()`, so
+a mark that exists is never overwritten, even by two lookups at once. `internal/server` never
+names `SetServerFields`: `TestServeRunsNoJob` in `cmd/engram/worker_serve_test.go` fails when a
+file outside `internal/worker` and `internal/store` does. `IncrementAccess` wraps the usage write
+the same way.
 
 The mark queue is wired as the usage queue is, with one difference: its metrics arrive in an
 option. `runServe` in `cmd/engram/serve.go` builds the `IDQueueMetrics` of the mark queue beside
@@ -219,6 +223,8 @@ off, the handler enqueues nothing.
 - Alternative: check inline in the lookup. Rejected. It adds a network round trip to a read.
 - Alternative: a write with no match, as `IncrementAccess` does. Rejected. Two lookups at once
   then move the mark and break "An open mark is not written twice".
+- Alternative: call `SetServerFields` from `internal/server` and widen `TestServeRunsNoJob` to
+  allow it. Rejected. It weakens the proof that `engram serve` runs no job.
 - Alternative: a new `revalidateQueue` that copies `usageQueue`. Rejected. It is a third copy of
   the shutdown code that `summaryQueue` and `usageQueue` already share, and copies drift.
 - Alternative: pass the metrics of the mark queue as one more positional parameter of
@@ -521,15 +527,17 @@ the same with the stale flag set as with it unset.
   `validateEgress`, on the pattern of `DueInterval` in `internal/config/worker.go`.
 - The mark queue reuses `usageQueue` in `internal/server/usagequeue.go`, renamed to `idQueue` in
   `internal/server/idqueue.go`. `UsageQueueMetrics` in `internal/telemetry/metrics.go` becomes
-  `IDQueueMetrics`. The lookup wiring is `internal/server/revalidate.go` (new).
+  `IDQueueMetrics`. The lookup wiring is `internal/server/revalidate.go` (new). Its per-id write is
+  `Store.MarkRevalidation`, on the pattern of `IncrementAccess`, so `internal/server` never names
+  `SetServerFields`.
 - The mark queue is built in `buildDepsFromEnv` in `internal/server/tools.go`, on the pattern of
   `buildUsageQueue`. Its metrics come from `cmd/engram/serve.go` through the option
   `WithRevalidateQueueMetrics`, on the pattern of `WithFlags` in `internal/server/flagctx.go`.
   `Register` in `internal/server/tools.go` starts the queue, and its shutdown closure drains it.
 - The job follows `internal/worker/due.go`. The new job is `internal/worker/revalidate.go` (new),
   and its allowlist `revalidateJobKey` goes in `internal/worker/jobstore.go` beside `dueJobKey`.
-- The job writes through `Store.SetServerFields` in `internal/store/due.go`. `ListMarked` and the
-  two match constructors are in `internal/store/revalidate.go` (new), on the pattern of
+- The job writes through `Store.SetServerFields` in `internal/store/due.go`. `ListMarked`,
+  `MarkRevalidation` and the two match constructors are in `internal/store/revalidate.go` (new), on the pattern of
   `ScanDueUnnoticed` and `DueUnnoticedMatch`.
 - The due function and `Check`, which applies the outcome table, are in
   `internal/revalidate/revalidate.go` (new). It imports `internal/egress` and `internal/store`,
