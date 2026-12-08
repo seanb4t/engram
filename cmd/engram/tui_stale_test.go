@@ -19,6 +19,9 @@ func staleMemory(id, summary string) *engramv1.Memory {
 	return m
 }
 
+// The summaries hold no state word, so a check of a state word can match
+// only the state cell of the row.
+
 // rawLine returns the rendered line of the console view that holds sub, with
 // its escape sequences.
 func rawLine(h *consoleHarness, sub string) string {
@@ -35,35 +38,35 @@ var mutedDecision = sgrFor(engramTheme.dark.muted) + "decision"
 // TestTUIStaleState covers the modified terminal-console requirement "Rows
 // and detail show derived state in canonical order".
 func TestTUIStaleState(t *testing.T) {
-	both := testMemory("aaaaaaaaa1", "archived superseded one")
+	both := testMemory("aaaaaaaaa1", "first note")
 	both.ArchivedAt, both.SupersededBy = timestamppb.New(consoleNow), stringPtr("id-x")
-	expiredStale := staleMemory("bbbbbbbbb2", "expired stale one")
+	expiredStale := staleMemory("bbbbbbbbb2", "second note")
 	expiredStale.NotAfter = timestamppb.New(consoleNow.Add(-time.Hour))
-	onlyStale := staleMemory("ccccccccc3", "only stale one")
+	onlyStale := staleMemory("ccccccccc3", "third note")
 	rows := []*engramv1.Memory{onlyStale, both, expiredStale}
 	h := newConsoleHarness(t, &stubEngramService{listFn: listOf(rows...), getFn: getFrom(nil, rows...)})
 
 	t.Run("Record that is archived and superseded", func(t *testing.T) {
-		if !strings.Contains(h.line("archived superseded one"), "archived superseded") {
-			t.Fatalf("row %q, want the state archived superseded", h.line("archived superseded one"))
+		if !strings.Contains(h.line("first note"), "archived superseded") {
+			t.Fatalf("row %q, want the state archived superseded", h.line("first note"))
 		}
 	})
 
 	t.Run("Record that is expired and stale", func(t *testing.T) {
-		if !strings.Contains(h.line("expired stale one"), "expired stale") {
-			t.Fatalf("row %q, want the state expired stale", h.line("expired stale one"))
+		if !strings.Contains(h.line("second note"), "expired stale") {
+			t.Fatalf("row %q, want the state expired stale", h.line("second note"))
 		}
-		if !strings.Contains(rawLine(h, "expired stale one"), mutedDecision) {
+		if !strings.Contains(rawLine(h, "second note"), mutedDecision) {
 			t.Fatal("the expired and stale row is not muted")
 		}
 	})
 
 	t.Run("Record that is only stale", func(t *testing.T) {
-		row := h.line("only stale one")
+		row := h.line("third note")
 		if !strings.Contains(row, "stale") || strings.Contains(row, "expired") {
 			t.Fatalf("row %q, want the state stale alone", row)
 		}
-		if strings.Contains(rawLine(h, "only stale one"), mutedDecision) {
+		if strings.Contains(rawLine(h, "third note"), mutedDecision) {
 			t.Fatal("the stale row is muted")
 		}
 		// The first row is selected, so the preview shows its state and
@@ -78,22 +81,22 @@ func TestTUIStaleState(t *testing.T) {
 // terminal console.
 func TestTUIStaleDim(t *testing.T) {
 	lead := testMemory("aaaaaaaaa1", "selected first")
-	onlyStale := staleMemory("bbbbbbbbb2", "only stale one")
-	expiredStale := staleMemory("ccccccccc3", "expired stale one")
+	onlyStale := staleMemory("bbbbbbbbb2", "third note")
+	expiredStale := staleMemory("ccccccccc3", "second note")
 	expiredStale.NotAfter = timestamppb.New(consoleNow.Add(-time.Hour))
 	h := newConsoleHarness(t, &stubEngramService{listFn: listOf(lead, onlyStale, expiredStale)})
 
 	t.Run("A stale row is not muted", func(t *testing.T) {
-		if strings.Contains(rawLine(h, "only stale one"), mutedDecision) {
+		if strings.Contains(rawLine(h, "third note"), mutedDecision) {
 			t.Fatal("the stale row is muted")
 		}
-		if !strings.Contains(h.line("only stale one"), "stale") {
-			t.Fatalf("row %q lacks the stale word", h.line("only stale one"))
+		if !strings.Contains(h.line("third note"), "stale") {
+			t.Fatalf("row %q lacks the stale word", h.line("third note"))
 		}
 	})
 
 	t.Run("An expired and stale row is muted", func(t *testing.T) {
-		if !strings.Contains(rawLine(h, "expired stale one"), mutedDecision) {
+		if !strings.Contains(rawLine(h, "second note"), mutedDecision) {
 			t.Fatal("the expired and stale row is not muted")
 		}
 	})

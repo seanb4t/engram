@@ -373,6 +373,46 @@ func TestWorkerCommand(t *testing.T) {
 		}
 	})
 
+	t.Run("Each job reads its own flag", func(t *testing.T) {
+		const due, revalidate = 7 * time.Minute, 11 * time.Minute
+		h := newWorkerHarness(t, map[string]string{
+			"ENGRAM_WORKER_JOBS":          "due,revalidate",
+			"ENGRAM_EGRESS_ALLOWED_HOSTS": "pkg.go.dev",
+			"ENGRAM_FLAGS":                `{"worker.due":{"default":"on"},"worker.revalidate":{"default":"off"}}`,
+			"ENGRAM_DUE_INTERVAL":         due.String(),
+			"ENGRAM_REVALIDATE_INTERVAL":  revalidate.String(),
+		})
+		fc := clockwork.NewFakeClock()
+		workerClock = fc
+		h.start()
+		// The clock moves one minute at a time for three intervals of the
+		// revalidation job, and until the due job ran three times.
+		scans, minutes := 0, 0
+		for scans < 3 || minutes < 3*int(revalidate/time.Minute) {
+			select {
+			case <-h.fake.scanned:
+				scans++
+				continue
+			default:
+			}
+			if minutes == 1000 {
+				t.Fatal("no third due run after 1000 minutes")
+			}
+			if err := fc.BlockUntilContext(t.Context(), 2); err != nil {
+				t.Fatal(err)
+			}
+			fc.Advance(time.Minute)
+			minutes++
+			runtime.Gosched()
+		}
+		if err := h.shutdown(); err != nil {
+			t.Fatalf("exit: %v", err)
+		}
+		if n := len(h.fake.marked); n != 0 {
+			t.Fatalf("the revalidation job read the marks %d times with worker.revalidate off", n)
+		}
+	})
+
 	t.Run("The flag is off by default", func(t *testing.T) {
 		h := newWorkerHarness(t, nil)
 		base := h.start()
