@@ -205,6 +205,9 @@
             {#if stateWords.includes('expired') && memory.notAfter}
               <div>expired until {fullTimestamp(timestampDate(memory.notAfter))}</div>
             {/if}
+            {#if stateWords.includes('stale') && memory.staleAt}
+              <div>stale since {fullTimestamp(timestampDate(memory.staleAt))} · source {memory.staleReason}</div>
+            {/if}
             {#if stateWords.includes('scheduled') && memory.notBefore}
               <div>opens {fullTimestamp(timestampDate(memory.notBefore))}</div>
               {#if closesInFuture && memory.notAfter}

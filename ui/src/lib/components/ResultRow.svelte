@@ -64,6 +64,7 @@
 
   function stateClass(word: RecordStateWord): string {
     if (word === 'expired') return 'expired';
+    if (word === 'stale') return 'stale';
     if (word === 'scheduled') return 'scheduled';
     return '';
   }
@@ -301,7 +302,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .st.expired {
+  .st.expired,
+  .st.stale {
     color: var(--warning);
     border-color: color-mix(in srgb, var(--warning) 45%, transparent);
   }
