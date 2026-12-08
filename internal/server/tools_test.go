@@ -267,7 +267,7 @@ func (r *usageQueueRecorder) recorded() []string {
 }
 
 // testDepsWithUsageQueue builds the same Qdrant-backed deps as testDeps plus a
-// live, test-controlled *usageQueue wired onto deps.usageQueue and a
+// live, test-controlled *idQueue wired onto deps.usageQueue and a
 // *usageQueueRecorder capturing every id the queue's fill receives, so
 // D-01/D-02 enqueue-on-success (and enqueue-never) tests can drive the queue
 // through the real getMemory/Connect GetMemory handlers. The queue is shut
@@ -276,7 +276,7 @@ func testDepsWithUsageQueue(t *testing.T, workers, queueSize int) (*deps, *usage
 	t.Helper()
 	d := testDeps(t)
 	rec := &usageQueueRecorder{}
-	q := newUsageQueue(workers, queueSize, nil, rec.fill)
+	q := newIDQueue(workers, queueSize, nil, rec.fill)
 	q.Start(context.Background())
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

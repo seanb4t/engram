@@ -68,7 +68,7 @@ func TestPropertyFetchWritesNothing(t *testing.T) {
 		egress.ClassTimeout, egress.ClassHTTPError, egress.ClassNetwork}
 	rapid.Check(t, func(rt *rapid.T) {
 		sq := &summaryQueue{ch: make(chan string, 8)}
-		uq := &usageQueue{ch: make(chan string, 8)}
+		uq := &idQueue{ch: make(chan string, 8)}
 		prov := &scriptedProvider{page: htmlPage(rapid.SampledFrom([]string{"", "text", strings.Repeat("z", 3000)}).Draw(rt, "text"))}
 		if c := rapid.SampledFrom(classes).Draw(rt, "class"); c != "" {
 			prov.err = &egress.Failure{Class: c, Status: rapid.SampledFrom([]int{0, 200, 302, 404}).Draw(rt, "status")}

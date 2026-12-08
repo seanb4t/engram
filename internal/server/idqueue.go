@@ -11,16 +11,17 @@ import (
 	"github.com/seanb4t/engram/internal/telemetry"
 )
 
-// usageQueue is a bounded, non-blocking, nil-safe in-process worker pool that
-// drains record ids through an injected single-attempt fill (production
-// wiring passes st.IncrementAccess in Plan 06). It reuses the Phase 11
+// idQueue is a bounded, non-blocking, nil-safe in-process worker pool that
+// drains record ids through an injected single-attempt fill. The usage queue
+// passes st.IncrementAccess (Plan 06), and the revalidation mark queue passes
+// st.MarkRevalidation (discovery-source-revalidation D4). It reuses the Phase 11
 // summaryQueue's shutdown-safety kernel (RWMutex closed guard + inFlight
 // reserve-before-send, the CR-01 fix) but drops all retry/backoff machinery
 // (D-10): the get-path counter bump is fire-and-forget, so a lost bump is
-// acceptable and never worth stalling a worker on. A nil *usageQueue is the
+// acceptable and never worth stalling a worker on. A nil *idQueue is the
 // disabled state: every method is a no-op guarded by a receiver nil check, so
 // call sites never need to branch on whether usage signals are enabled.
-type usageQueue struct {
+type idQueue struct {
 	ch chan string
 
 	// mu guards ch's closed state so a late tryEnqueue can never send on a
@@ -46,17 +47,20 @@ type usageQueue struct {
 	fill func(ctx context.Context, id string) error
 
 	workers int
-	metrics *telemetry.UsageQueueMetrics
+	metrics *telemetry.IDQueueMetrics
+	// name labels the log lines of the queue, such as "usage" or
+	// "revalidate". The builder sets it.
+	name string
 }
 
-// newUsageQueue constructs a usageQueue with a bounded channel of capacity
+// newIDQueue constructs an idQueue with a bounded channel of capacity
 // queueSize and workers worker goroutines (started separately via Start).
 // Unlike newSummaryQueue there is no attemptTimeout/maxElapsed parameter: D-10
 // mandates a single fill attempt with no retry budget to derive. metrics may
 // be nil (all record calls below are nil-guarded) though production wiring
 // always supplies one.
-func newUsageQueue(workers, queueSize int, metrics *telemetry.UsageQueueMetrics, fill func(ctx context.Context, id string) error) *usageQueue {
-	return &usageQueue{
+func newIDQueue(workers, queueSize int, metrics *telemetry.IDQueueMetrics, fill func(ctx context.Context, id string) error) *idQueue {
+	return &idQueue{
 		ch:      make(chan string, queueSize),
 		fill:    fill,
 		workers: workers,
@@ -68,7 +72,7 @@ func newUsageQueue(workers, queueSize int, metrics *telemetry.UsageQueueMetrics,
 // queue is a no-op), non-blocking (a full queue drops and counts instead of
 // stalling the caller — D-04), and never returns an error since the caller
 // must never be slowed down by this best-effort path.
-func (q *usageQueue) tryEnqueue(id string) {
+func (q *idQueue) tryEnqueue(id string) {
 	if q == nil {
 		return
 	}
@@ -82,7 +86,7 @@ func (q *usageQueue) tryEnqueue(id string) {
 		if q.metrics != nil {
 			q.metrics.Dropped(context.Background())
 		}
-		slog.Warn("usage queue closed; dropped access-count increment", "id", id)
+		slog.Warn("id queue closed; dropped id", "queue", q.name, "id", id)
 		return
 	}
 	// Reserve the in-flight slot BEFORE the send so a fast worker cannot run
@@ -99,14 +103,14 @@ func (q *usageQueue) tryEnqueue(id string) {
 		if q.metrics != nil {
 			q.metrics.Dropped(context.Background())
 		}
-		slog.Warn("usage queue full; dropped access-count increment", "id", id)
+		slog.Warn("id queue full; dropped id", "queue", q.name, "id", id)
 	}
 }
 
 // Start launches q.workers long-lived worker goroutines that range over the
 // enqueue channel until it is closed (by Shutdown). Nil-safe no-op on a
 // disabled queue.
-func (q *usageQueue) Start(ctx context.Context) {
+func (q *idQueue) Start(ctx context.Context) {
 	if q == nil {
 		return
 	}
@@ -118,7 +122,7 @@ func (q *usageQueue) Start(ctx context.Context) {
 
 // worker drains ids off the channel until it is closed, processing each one
 // in turn.
-func (q *usageQueue) worker(ctx context.Context) {
+func (q *idQueue) worker(ctx context.Context) {
 	defer q.wg.Done()
 	for id := range q.ch {
 		q.process(ctx, id)
@@ -130,11 +134,11 @@ func (q *usageQueue) worker(ctx context.Context) {
 // fill panics. A panicking fill is recovered here so it counts as a failed
 // outcome and the worker keeps draining subsequent ids; the pool can never
 // wedge and Wait() always eventually returns.
-func (q *usageQueue) process(ctx context.Context, id string) {
+func (q *idQueue) process(ctx context.Context, id string) {
 	defer q.itemDone()
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Error("usage queue: fill panicked; recovered", "id", id, "panic", r)
+			slog.Error("id queue: fill panicked; recovered", "queue", q.name, "id", id, "panic", r)
 			if q.metrics != nil {
 				q.metrics.Failed(context.Background())
 			}
@@ -147,14 +151,14 @@ func (q *usageQueue) process(ctx context.Context, id string) {
 		if q.metrics != nil {
 			q.metrics.Failed(context.Background())
 		}
-		slog.Warn("usage queue: fill failed", "id", id, "err", err)
+		slog.Warn("id queue: fill failed", "queue", q.name, "id", id, "err", err)
 	}
 }
 
 // itemDone balances one successfully-enqueued id's in-flight accounting.
 // Always called via defer in process, regardless of how process exits
 // (success, error, or a recovered panic), so Wait() can never wedge.
-func (q *usageQueue) itemDone() {
+func (q *idQueue) itemDone() {
 	q.inFlight.Done()
 }
 
@@ -164,7 +168,7 @@ func (q *usageQueue) itemDone() {
 // outlives the server's shutdown grace window is dropped by tryEnqueue rather
 // than panicking on send-to-closed (CR-01). Idempotent, and never hangs past
 // ctx's deadline. Nil-safe no-op on a disabled queue.
-func (q *usageQueue) Shutdown(ctx context.Context) {
+func (q *idQueue) Shutdown(ctx context.Context) {
 	if q == nil {
 		return
 	}
@@ -190,7 +194,7 @@ func (q *usageQueue) Shutdown(ctx context.Context) {
 // depth samples the current enqueue channel occupancy for a future D-09-style
 // OTel queue-depth gauge, mirroring summaryQueue.depth. Nil-safe: a disabled
 // queue reports depth 0.
-func (q *usageQueue) depth() int64 {
+func (q *idQueue) depth() int64 {
 	if q == nil {
 		return 0
 	}

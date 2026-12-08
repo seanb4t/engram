@@ -270,6 +270,19 @@ type Memory struct {
 	// pointer (like NotBefore/NotAfter) so json omitempty actually fires and a
 	// never-accessed record omits the field rather than emitting 0001-01-01.
 	LastAccessedAt *time.Time `json:"last_accessed_at,omitempty"`
+	// URLPins, StaleAt and StaleReason are the server's record of the source
+	// checks of the url citations and the stale mark (design D1 and D2 of
+	// discovery-source-revalidation). Only the revalidation job writes them,
+	// and only an owner content write removes them. RevalidateRequestedAt is
+	// the open mark of a lookup, RevalidatedAt the last job write, and
+	// SourceBaselineAt the time of the last owner content write. A null or
+	// absent key reads as nil.
+	URLPins               []URLPin   `json:"-"`
+	StaleAt               *time.Time `json:"stale_at,omitempty"`
+	StaleReason           string     `json:"stale_reason,omitempty"`
+	RevalidateRequestedAt *time.Time `json:"-"`
+	RevalidatedAt         *time.Time `json:"-"`
+	SourceBaselineAt      *time.Time `json:"-"`
 	// Kind is discovery-only (zero-valued for the curated categories): "map" |
 	// "fact" | "source" | "negative".
 	Kind string `json:"kind,omitempty"`
@@ -470,6 +483,22 @@ type Citation struct {
 	Locator string `json:"locator,omitempty"` // e.g. "200-240" line range
 	Pin     string `json:"pin,omitempty"`     // aging anchor captured at store time
 	Excerpt string `json:"excerpt,omitempty"` // cached substance
+	// URLPin is the server's typed pin of a checked url citation. It is
+	// joined on read from the record's url_pins key and never stored in the
+	// citations key.
+	URLPin *URLPin `json:"url_pin,omitempty"`
+}
+
+// URLPin is the server's record of one check of a url citation's source
+// (design D1 of discovery-source-revalidation). Ref is the canonical URL.
+type URLPin struct {
+	Ref          string    `json:"ref"`
+	ETag         string    `json:"etag,omitempty"`
+	LastModified string    `json:"last_modified,omitempty"`
+	ContentHash  string    `json:"content_hash,omitempty"`
+	MediaClass   string    `json:"media_class,omitempty"`
+	FetchedAt    time.Time `json:"fetched_at"`
+	CheckedAt    time.Time `json:"checked_at"`
 }
 
 // Store persists and queries memories in a Qdrant collection.
@@ -766,6 +795,8 @@ func (s *Store) ensureIndexes(ctx context.Context, name string) error {
 		{dueNoticedKindKey, qdrant.FieldType_FieldTypeKeyword, nil},
 		{dueAckKindKey, qdrant.FieldType_FieldTypeKeyword, nil},
 		{dueDoneAtKey, qdrant.FieldType_FieldTypeInteger, nil},
+		// The scan of the revalidation job reads the open marks oldest first.
+		{RevalidateRequestedAtKey, qdrant.FieldType_FieldTypeInteger, nil},
 		{"not_before", qdrant.FieldType_FieldTypeInteger, nil},
 		{"not_after", qdrant.FieldType_FieldTypeInteger, nil},
 		// The URL lookup of search_discovery (discovery-research-notes D8)
@@ -858,6 +889,7 @@ func payload(m Memory) map[string]any {
 	if m.DueDoneAt != nil {
 		p[dueDoneAtKey] = m.DueDoneAt.Unix()
 	}
+	writeRevalidationKeys(p, m)
 	p["access_count"] = m.AccessCount
 	p[embedderIdentityKey] = m.EmbedderIdentity
 	p[idempotencyFingerprintKey] = m.IdempotencyFingerprint
@@ -992,6 +1024,7 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 	m.DueAckKind = p[dueAckKindKey].GetStringValue()
 	m.DueAckAt = epochFromPayload(p, dueAckAtKey)
 	m.DueDoneAt = epochFromPayload(p, dueDoneAtKey)
+	readRevalidationKeys(p, &m)
 	if v, ok := p["access_count"]; ok {
 		m.AccessCount = uint64(v.GetIntegerValue())
 	}
@@ -1066,7 +1099,8 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 // keeps the stored supersession links, so a replace by id never breaks a
 // chain, and keeps an external origin, so the mark never reverts. It takes
 // the per-record lock that Update and Supersede take, so a link or a mark
-// that lands before the write survives it.
+// that lands before the write survives it. It removes the stale state of
+// the record.
 func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 	unlock, err := s.locker.Lock(ctx, m.ID)
 	if err != nil {
@@ -1081,6 +1115,9 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 	} else if !errors.Is(gerr, ErrNotFound) {
 		return gerr
 	}
+	// A replace by id is an owner content write (design D2 of
+	// discovery-source-revalidation).
+	clearSourceState(&m, s.now())
 	return s.Upsert(ctx, m, vec)
 }
 
@@ -2652,8 +2689,11 @@ var updateAfterReadHook func()
 // the same presence-signal contract: non-nil replaces the full set (an empty
 // slice clears), nil leaves the existing tags untouched. summary follows the
 // same presence-signal contract: non-nil replaces the summary (empty string
-// clears), nil leaves the existing summary untouched.
-func (s *Store) Update(ctx context.Context, cur Memory, content string, shared *bool, tags *[]string, summary *string, vec []float32) (err error) {
+// clears), nil leaves the existing summary untouched. clearStale is true
+// when the owner sent content, equal to the stored content or not: the write
+// then removes the stale keys, the pins and the open mark, and sets the
+// source baseline to now (design D2 of discovery-source-revalidation).
+func (s *Store) Update(ctx context.Context, cur Memory, content string, shared *bool, tags *[]string, summary *string, clearStale bool, vec []float32) (err error) {
 	ctx, span := tracer.Start(ctx, "store.Update")
 	defer span.End()
 	start := time.Now()
@@ -2702,6 +2742,10 @@ func (s *Store) Update(ctx context.Context, cur Memory, content string, shared *
 		cur.NotBefore = fresh.NotBefore
 		cur.DueNoticedKind, cur.DueNoticedAt = fresh.DueNoticedKind, fresh.DueNoticedAt
 		cur.DueAckKind, cur.DueAckAt, cur.DueDoneAt = fresh.DueAckKind, fresh.DueAckAt, fresh.DueDoneAt
+		// The keys of the revalidation job, which writes without the lock:
+		// a job write that landed after the snapshot survives an update
+		// that sends no content.
+		copyJobKeys(&cur, fresh)
 		// An external mark that a concurrent replace stored never reverts
 		// (discovery-research-notes D4).
 		if fresh.Origin == OriginExternal {
@@ -2723,6 +2767,9 @@ func (s *Store) Update(ctx context.Context, cur Memory, content string, shared *
 	}
 
 	cur.Content = content
+	if clearStale {
+		clearSourceState(&cur, s.now())
+	}
 	// D-04: the bump piggybacks the already-in-flight Upsert below — zero extra
 	// store round-trip.
 	cur.AccessCount++

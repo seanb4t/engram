@@ -120,11 +120,14 @@ func runServe(cmd *cobra.Command) error {
 	// buildDepsFromEnv, via telemetry.RegisterSummaryQueueDepth(meter,
 	// q.depth), once a live queue exists to sample (D-09, Codex finding #1).
 	sqm := telemetry.NewSummaryQueueMetrics(otel.Meter("github.com/seanb4t/engram"))
-	// UsageQueueMetrics mirrors sqm: only the static enqueue/drop/fail
+	// IDQueueMetrics mirrors sqm: only the static enqueue/drop/fail
 	// instruments are built here (no queue exists yet); the queue itself is
 	// constructed later inside buildDepsFromEnv (buildUsageQueue) once
 	// ENGRAM_USAGE_SIGNALS is resolved.
-	uqm := telemetry.NewUsageQueueMetrics(otel.Meter("github.com/seanb4t/engram"))
+	uqm := telemetry.NewIDQueueMetrics(otel.Meter("github.com/seanb4t/engram"), "engram.usage_queue")
+	// The revalidation mark queue counts apart from the usage queue, and
+	// reaches Register as an option (discovery-source-revalidation D4).
+	rqm := telemetry.NewIDQueueMetrics(otel.Meter("github.com/seanb4t/engram"), "engram.revalidate_queue")
 	// Install the store/embed/auth latency instruments as telemetry package
 	// state so the layer Record* helpers emit (no-op until this runs).
 	telemetry.InitLayerMetrics(otel.Meter("github.com/seanb4t/engram"))
@@ -210,7 +213,7 @@ func runServe(cmd *cobra.Command) error {
 	slog.Info("engram listening; provisioning", listening...)
 	sv := startServing(bound)
 	drain, err := startServe(sigCtx, sv, func(ctx context.Context) (func(context.Context), error) {
-		return serveSetup{cfg: cfg, tm: tm, sqm: sqm, uqm: uqm, mcpPath: resolvedMCPPath, resource: resource, streams: streams, listeners: listeners, health: health, flags: flagClient}.provision(ctx)
+		return serveSetup{cfg: cfg, tm: tm, sqm: sqm, uqm: uqm, rqm: rqm, mcpPath: resolvedMCPPath, resource: resource, streams: streams, listeners: listeners, health: health, flags: flagClient}.provision(ctx)
 	})
 	if err != nil {
 		return startupResult(sigCtx, err)
@@ -225,7 +228,8 @@ type serveSetup struct {
 	cfg       *config.Config
 	tm        *telemetry.ToolMetrics
 	sqm       *telemetry.SummaryQueueMetrics
-	uqm       *telemetry.UsageQueueMetrics
+	uqm       *telemetry.IDQueueMetrics
+	rqm       *telemetry.IDQueueMetrics
 	mcpPath   string
 	resource  *protectedResource
 	streams   context.Context
@@ -360,7 +364,7 @@ func (in serveSetup) provision(ctx context.Context) (func(context.Context), erro
 
 	// The consent gate shares ui.cookie_key with the console, so replicas
 	// accept each other's answers. It applies with the UI off too.
-	registerOpts := []server.RegisterOption{server.WithFlags(in.flags)}
+	registerOpts := []server.RegisterOption{server.WithFlags(in.flags), server.WithRevalidateQueueMetrics(in.rqm)}
 	if cfg.UI.CookieKey != "" {
 		key, err := decodeCookieKey(cfg.UI.CookieKey)
 		if err != nil {

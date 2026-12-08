@@ -92,7 +92,7 @@ func TestEveryFullWriteMethodStampsSchemaVersion(t *testing.T) {
 		if err != nil {
 			t.Fatalf("update: FetchForUpdate: %v", err)
 		}
-		if err := s.Update(ctx, cur, "v2", nil, nil, nil, vec); err != nil {
+		if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, vec); err != nil {
 			t.Fatalf("update: Update: %v", err)
 		}
 		got, err := s.Get(ctx, id)
@@ -127,7 +127,7 @@ func TestEveryFullWriteMethodStampsSchemaVersion(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("update-preserves-newer: raw SetPayload (simulated concurrent raise): %v", err)
 		}
-		if err := s.Update(ctx, cur, "v2", nil, nil, nil, vec); err != nil {
+		if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, vec); err != nil {
 			t.Fatalf("update-preserves-newer: Update: %v", err)
 		}
 		got, err := s.Get(ctx, id)

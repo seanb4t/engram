@@ -197,7 +197,7 @@ func TestUpdateRefreshesSchemaVersionUnderLock(t *testing.T) {
 		t.Fatalf("raw SetPayload (simulated concurrent raise): %v", err)
 	}
 
-	if err := s.Update(ctx, cur, "v2", nil, nil, nil, []float32{0.2, 0.3, 0.4}); err != nil {
+	if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, []float32{0.2, 0.3, 0.4}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 

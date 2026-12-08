@@ -80,7 +80,12 @@ type deps struct {
 	// analytics are independent of this flag. Its methods are nil-safe
 	// no-ops, so getMemory/Connect GetMemory never branch on whether it's
 	// enabled.
-	usageQueue *usageQueue
+	usageQueue *idQueue
+	// revalidateQueue writes the revalidation marks of the lookups, and
+	// revalidateRules pick the ids (discovery-source-revalidation D4). A
+	// nil queue marks nothing.
+	revalidateQueue *idQueue
+	revalidateRules revalidateRules
 	// consent signs the request states of the MCP consent gate (consent.go).
 	// Set by WithConsentCookieKey; otherwise registerTools creates one with a
 	// per-process key.
@@ -431,10 +436,10 @@ func StoreAndEmbedderFromEnvNoEnsure() (*store.Store, uint64, *embed.Client, str
 // is the pre-built static SummaryQueueMetrics (from serve.go, threaded through
 // Register); it is used only when the D-01 AND-gate enables the async summary
 // worker (buildSummaryQueue), and may be nil in tests exercising the disabled
-// path. uqm is the pre-built static UsageQueueMetrics (also from serve.go),
+// path. uqm is the pre-built static IDQueueMetrics (also from serve.go),
 // used only when ENGRAM_USAGE_SIGNALS enables the async usage-signal worker
 // (buildUsageQueue); may also be nil in tests exercising the disabled path.
-func buildDepsFromEnv(ctx context.Context, sqm *telemetry.SummaryQueueMetrics, uqm *telemetry.UsageQueueMetrics) (*deps, error) {
+func buildDepsFromEnv(ctx context.Context, sqm *telemetry.SummaryQueueMetrics, uqm *telemetry.IDQueueMetrics) (*deps, error) {
 	cfg, err := loadAndValidate()
 	if err != nil {
 		return nil, err
@@ -513,6 +518,10 @@ func buildDepsFromEnv(ctx context.Context, sqm *telemetry.SummaryQueueMetrics, u
 	if err != nil {
 		return nil, err
 	}
+	rq, rrules, err := buildRevalidateQueue(cfg, st)
+	if err != nil {
+		return nil, err
+	}
 	uAudit := understandingAudit(cfg)
 	if uAudit {
 		logUnderstandingAuditEnabled(udec != nil)
@@ -525,6 +534,8 @@ func buildDepsFromEnv(ctx context.Context, sqm *telemetry.SummaryQueueMetrics, u
 		maxSummaryBytes:  maxMemorySummaryBytes(cfg),
 		summaryQueue:     buildSummaryQueue(cfg, st, sqm),
 		usageQueue:       buildUsageQueue(cfg, st, uqm),
+		revalidateQueue:  rq,
+		revalidateRules:  rrules,
 		embedderIdentity: identity,
 		writeCaps:        memoryWriteCapsFromConfig(cfg),
 		decider:          dec,
@@ -594,7 +605,7 @@ func buildSummaryQueue(cfg *config.Config, st *store.Store, sqm *telemetry.Summa
 // buildSummaryQueue there are no dedicated env-configurable worker/queue-size
 // knobs this phase — a small fixed pool is sufficient for a lightweight,
 // single-attempt, drop-on-full best-effort counter bump.
-func buildUsageQueue(cfg *config.Config, st *store.Store, uqm *telemetry.UsageQueueMetrics) *usageQueue {
+func buildUsageQueue(cfg *config.Config, st *store.Store, uqm *telemetry.IDQueueMetrics) *idQueue {
 	signals, err := strconv.ParseBool(cfg.Usage.Signals)
 	if err != nil || !signals {
 		return nil
@@ -604,7 +615,8 @@ func buildUsageQueue(cfg *config.Config, st *store.Store, uqm *telemetry.UsageQu
 	fill := func(ctx context.Context, id string) error {
 		return st.IncrementAccess(ctx, id)
 	}
-	q := newUsageQueue(workers, queueSize, uqm, fill)
+	q := newIDQueue(workers, queueSize, uqm, fill)
+	q.name = "usage"
 	q.Start(context.Background())
 	slog.Info("usage signals enabled", "workers", workers, "queue_size", queueSize)
 	return q
@@ -2371,7 +2383,17 @@ func recallResultMap(base map[string]any, crossSpine bool, cov scopeCoverage) ma
 	return base
 }
 
+// searchDiscovery runs a discovery lookup and marks each result that is due
+// for a source check (discovery-source-revalidation D4).
 func (d *deps) searchDiscovery(ctx context.Context, c caller, a searchDiscoveryArgs) ([]store.Memory, error) {
+	ms, err := d.searchDiscoveryRecords(ctx, c, a)
+	if err == nil {
+		d.markForRevalidation(ctx, ms...)
+	}
+	return ms, err
+}
+
+func (d *deps) searchDiscoveryRecords(ctx context.Context, c caller, a searchDiscoveryArgs) ([]store.Memory, error) {
 	// The argument checks of both lanes: MCP search_discovery and Connect
 	// SearchDiscoveries both build searchDiscoveryArgs and call here.
 	if a.Query != "" && a.URL != "" {
@@ -2573,7 +2595,7 @@ func (d *deps) updateMemory(ctx context.Context, c caller, a updateArgs) (mutati
 	// payload(), so this persists the CURRENT identity even if the embedder
 	// config changed since the record was first written (D-05).
 	cur.EmbedderIdentity = d.embedderIdentity
-	if err := d.st.Update(ctx, cur, contentToStore, a.Shared, a.Tags, sumArg, vec); err != nil {
+	if err := d.st.Update(ctx, cur, contentToStore, a.Shared, a.Tags, sumArg, a.Content != nil, vec); err != nil {
 		return mutationResult{}, err
 	}
 	return mutationResult{ID: cur.ID, ShortID: cur.ShortID}, nil
@@ -2599,6 +2621,7 @@ func (d *deps) getMemory(ctx context.Context, c caller, a idArgs) (store.Memory,
 		// D-01: count only on a successful fetch-by-id; call-and-ignore — the
 		// read's latency/success is never coupled to the counter write.
 		d.usageQueue.tryEnqueue(pid)
+		d.markForRevalidation(ctx, m)
 	}
 	return m, err
 }
@@ -3100,7 +3123,7 @@ func WithConsentCookieKey(cookieKey []byte) RegisterOption {
 // *telemetry.ToolMetrics (constructed once in runServe and reused for both tool
 // instrumentation and auth-failure recording) so there is a single instrument
 // instance rather than two disjoint ones, and pre-built
-// *telemetry.SummaryQueueMetrics / *telemetry.UsageQueueMetrics (also built
+// *telemetry.SummaryQueueMetrics / *telemetry.IDQueueMetrics (also built
 // once in runServe) threaded into buildDepsFromEnv so each async queue's
 // static instruments share the same meter. Returns a shutdown closure the
 // caller invokes on shutdown to drain BOTH the summary queue and the usage
@@ -3110,7 +3133,7 @@ func WithConsentCookieKey(cookieKey []byte) RegisterOption {
 //
 // ctx is serve's signal context: a signal stops the startup retry and
 // schema convergence. ping is the Qdrant health check behind /readyz.
-func Register(ctx context.Context, s *mcp.Server, mux *http.ServeMux, tm *telemetry.ToolMetrics, sqm *telemetry.SummaryQueueMetrics, uqm *telemetry.UsageQueueMetrics, resolve connectResolver, csrfVerify func(owner, token string) bool, reseal resealFunc, opts ...RegisterOption) (shutdown func(context.Context), ping func(context.Context) error, err error) {
+func Register(ctx context.Context, s *mcp.Server, mux *http.ServeMux, tm *telemetry.ToolMetrics, sqm *telemetry.SummaryQueueMetrics, uqm *telemetry.IDQueueMetrics, resolve connectResolver, csrfVerify func(owner, token string) bool, reseal resealFunc, opts ...RegisterOption) (shutdown func(context.Context), ping func(context.Context) error, err error) {
 	d, err := buildDepsFromEnv(ctx, sqm, uqm)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build deps: %w", err)
@@ -3120,6 +3143,7 @@ func Register(ctx context.Context, s *mcp.Server, mux *http.ServeMux, tm *teleme
 			return nil, nil, err
 		}
 	}
+	d.revalidateQueue.Start(context.Background())
 	if err := d.mountConnect(mux, resolve, csrfVerify, reseal); err != nil {
 		return nil, nil, fmt.Errorf("mount connect: %w", err)
 	}
@@ -3130,14 +3154,9 @@ func Register(ctx context.Context, s *mcp.Server, mux *http.ServeMux, tm *teleme
 		return nil, nil, fmt.Errorf("register tools: %w", err)
 	}
 
-	// Compose both queues' shutdown into a single closure: the caller
-	// (serve.go) invokes this once, strictly after every server's Shutdown returns,
-	// draining the summary queue then the usage queue (both nil-safe no-ops
-	// when disabled).
-	return func(ctx context.Context) {
-		d.summaryQueue.Shutdown(ctx)
-		d.usageQueue.Shutdown(ctx)
-	}, d.ping, nil
+	// The caller (serve.go) invokes the shutdown closure once, strictly after
+	// every server's Shutdown returns.
+	return d.drainQueues, d.ping, nil
 }
 
 // supersedeMemoryInputSchema builds supersede_memory's advertised input
