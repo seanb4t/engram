@@ -114,10 +114,13 @@ func New(allow Allowlist, timeout time.Duration, maxBytes int64, userAgent strin
 		AllowSendingCredentials: false,
 		IsIPv6Enabled:           true,
 		CheckRedirect:           c.checkRedirect,
-		Transport:               &http.Transport{MaxResponseHeaderBytes: maxHeaderBytes},
-	}
-	if opt.TestRootCAs != nil {
-		cfg.TlsConfig = &tls.Config{RootCAs: opt.TestRootCAs, MinVersion: tls.VersionTLS12}
+		// safeurl clones this transport and then sets its own DialContext. A
+		// transport with a custom dialer speaks HTTP/2 only when it is forced
+		// to, and without it a host that agrees h2 in TLS gets HTTP/1.1.
+		Transport: &http.Transport{MaxResponseHeaderBytes: maxHeaderBytes, ForceAttemptHTTP2: true},
+		// A nil RootCAs is the system roots, so a test and a real request
+		// take the same TLS path.
+		TlsConfig: &tls.Config{RootCAs: opt.TestRootCAs, MinVersion: tls.VersionTLS12},
 	}
 	c.wc = safeurl.Client(cfg)
 	return c

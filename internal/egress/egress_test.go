@@ -341,3 +341,31 @@ func failureOf(t *testing.T, err error) *Failure {
 	}
 	return f
 }
+
+// TestEgressHTTP2 covers a source host that offers HTTP/2, as most public
+// documentation hosts do: the client speaks the protocol that TLS agreed.
+func TestEgressHTTP2(t *testing.T) {
+	var proto atomic.Value
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		proto.Store(req.Proto)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	s.EnableHTTP2 = true
+	s.StartTLS()
+	t.Cleanup(s.Close)
+	pool := x509.NewCertPool()
+	pool.AddCert(s.Certificate())
+	_, lo, _ := net.ParseCIDR("127.0.0.1/32")
+	opt := Options{TestPorts: []int{443, portOf(t, s.URL)}, TestAllowedCIDRs: []net.IPNet{*lo}, TestRootCAs: pool}
+	tg, err := Shape(s.URL+"/x", opt.TestPorts)
+	if err != nil {
+		t.Fatalf("Shape = %v", err)
+	}
+	resp, err := New(TestAllowlist("127.0.0.1"), 5*time.Second, 1024, "engram-fetch", opt).Get(context.Background(), tg)
+	if err != nil {
+		t.Fatalf("Get = %v, want the page", err)
+	}
+	if resp.Status != http.StatusOK || proto.Load() != "HTTP/2.0" {
+		t.Fatalf("status %d over %v, want 200 over HTTP/2.0", resp.Status, proto.Load())
+	}
+}
