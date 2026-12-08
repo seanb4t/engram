@@ -14,9 +14,11 @@ import (
 // state label (D-13). It derives from the same wire fields the console's TS
 // derivation reads, so neither surface can invent a state the other cannot
 // express: archived_at present -> "archived", superseded_by present ->
-// "superseded", the validity window closed -> "expired" or "scheduled".
-// Words are appended in a fixed canonical order (descending operator-action
-// finality, per the UI-SPEC): archived, superseded, expired, scheduled.
+// "superseded", the validity window closed -> "expired" or "scheduled",
+// stale_at present -> "stale". Words are appended in a fixed canonical order
+// (descending operator-action finality, per the UI-SPEC): archived,
+// superseded, expired, stale, scheduled. stale is independent of the other
+// four: it never suppresses a word and no word suppresses it.
 //
 // expired and scheduled are mutually exclusive by construction: expired is
 // evaluated FIRST and, when emitted, suppresses scheduled. This precedence
@@ -55,6 +57,9 @@ func memoryStateWords(m *engramv1.Memory, now time.Time) []string {
 		// not_after == now is already expired).
 		words = append(words, "expired")
 		expired = true
+	}
+	if m.GetStaleAt() != nil {
+		words = append(words, "stale")
 	}
 	if !expired {
 		if nb := m.GetNotBefore(); nb != nil && nb.AsTime().After(now) {

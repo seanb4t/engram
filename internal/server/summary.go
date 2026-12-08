@@ -71,6 +71,11 @@ type recallView struct {
 	// and has no stored origin shows no mark here (design "Not covered").
 	Origin string `json:"origin,omitempty"`
 	Notice string `json:"notice,omitempty"`
+	// StaleAt and StaleReason are the stale mark of a discovery (design D10
+	// of discovery-source-revalidation). Both are absent on a record that is
+	// not stale.
+	StaleAt     *time.Time `json:"stale_at,omitempty"`
+	StaleReason string     `json:"stale_reason,omitempty"`
 }
 
 // summaryOrTruncation is the value the recall path shows in place of content:
@@ -123,5 +128,7 @@ func toRecallView(m store.Memory, maxChars int) recallView {
 		Relevance:      relevance,
 		Origin:         m.Origin,
 		Notice:         m.Notice,
+		StaleAt:        m.StaleAt,
+		StaleReason:    m.StaleReason,
 	}
 }

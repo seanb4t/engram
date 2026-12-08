@@ -306,13 +306,21 @@ func (m *consoleModel) columns(s *screen, w int) rowColumns {
 	return c
 }
 
+// dimsRow reports whether a row with the state words is drawn muted: only
+// archived, superseded and expired dim it. stale and scheduled never do.
+func dimsRow(words []string) bool {
+	return slices.ContainsFunc(words, func(w string) bool {
+		return w == "archived" || w == "superseded" || w == "expired"
+	})
+}
+
 // rowLine renders one record row at width w.
 func (m *consoleModel) rowLine(s *screen, idx int, w int, c rowColumns, selected bool) string {
 	r := s.rows[idx]
 	now := m.now()
 	st := m.st
 	words := memoryStateWords(r, now)
-	past := slices.ContainsFunc(words, func(w string) bool { return w != "scheduled" })
+	past := dimsRow(words)
 	text, cat := st.text, st.category(r.GetCategory())
 	if past {
 		text, cat = st.muted, st.muted
@@ -346,7 +354,7 @@ func (m *consoleModel) rowLine(s *screen, idx int, w int, c rowColumns, selected
 		used += c.state + 1
 		stateStyle := st.muted
 		switch {
-		case slices.Contains(words, "expired"):
+		case slices.Contains(words, "expired"), slices.Contains(words, "stale"):
 			stateStyle = st.warning
 		case len(words) == 1 && words[0] == "scheduled":
 			stateStyle = st.accent

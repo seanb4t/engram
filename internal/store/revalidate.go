@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/seanb4t/engram/internal/egress"
 	"github.com/seanb4t/engram/internal/telemetry"
 )
 
@@ -112,6 +113,31 @@ func readRevalidationKeys(p map[string]*qdrant.Value, m *Memory) {
 	m.RevalidateRequestedAt = nullableEpoch(p, RevalidateRequestedAtKey)
 	m.RevalidatedAt = nullableEpoch(p, RevalidatedAtKey)
 	m.SourceBaselineAt = nullableEpoch(p, sourceBaselineAtKey)
+}
+
+// joinURLPins sets the URLPin of each url citation of m whose canonical
+// URL keys a pin of m.URLPins (design D1). The pin is a copy: the citations
+// key never stores it.
+func joinURLPins(m *Memory) {
+	if len(m.URLPins) == 0 {
+		return
+	}
+	for i, c := range m.Citations {
+		if c.Kind != "url" {
+			continue
+		}
+		t, err := egress.Shape(c.Ref, nil)
+		if err != nil {
+			continue
+		}
+		for _, pin := range m.URLPins {
+			if pin.Ref == t.URL {
+				pin := pin
+				m.Citations[i].URLPin = &pin
+				break
+			}
+		}
+	}
 }
 
 // nullableEpoch reads an epoch-second key, with a null value read as absent.

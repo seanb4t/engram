@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -551,6 +552,11 @@ func TestRevalidateJobLimit(t *testing.T) {
 		// outside zeroes the keys of the revalidation allowlist.
 		outside := func(m store.Memory) store.Memory {
 			m.URLPins, m.StaleAt, m.StaleReason, m.RevalidateRequestedAt, m.RevalidatedAt = nil, nil, "", nil, nil
+			// A citation's URLPin is the read-side join of url_pins.
+			m.Citations = slices.Clone(m.Citations)
+			for i := range m.Citations {
+				m.Citations[i].URLPin = nil
+			}
 			return m
 		}
 		before := map[string]store.Memory{}

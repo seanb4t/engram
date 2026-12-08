@@ -1077,6 +1077,7 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 			}
 		}
 	}
+	joinURLPins(&m)
 	if v, ok := p["queries"]; ok {
 		m.Queries = stringsFromPayload(v)
 	}
