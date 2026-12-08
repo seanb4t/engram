@@ -295,3 +295,68 @@ func TestRevalidateQueueDrain(t *testing.T) {
 		t.Fatal("drainQueues left the mark queue open")
 	}
 }
+
+// TestRevalidateNoValidators covers the serve side of the requirement "A
+// source with no validators has a time limit by media class".
+func TestRevalidateNoValidators(t *testing.T) {
+	d, st := newMarkDeps(t)
+	a := newOriginOwner("novalidators")
+
+	t.Run("A validator-less page is not checked before its limit", func(t *testing.T) {
+		disc, _ := originScopes()
+		checked := time.Now().UTC().Truncate(time.Second).Add(-100 * time.Hour)
+		id := putNote(t, st, a.name, disc, markRef, func(m *store.Memory) {
+			m.URLPins = []store.URLPin{{Ref: markRef, ContentHash: "h1", MediaClass: "html", FetchedAt: checked, CheckedAt: checked}}
+		})
+		if _, err := d.searchDiscovery(context.Background(), a.c, searchDiscoveryArgs{Query: "a note about a doc", Scope: disc}); err != nil {
+			t.Fatalf("searchDiscovery: %v", err)
+		}
+		wantUnmarked(t, d, st, id)
+	})
+}
+
+// TestRevalidateDisabled covers the serve side of the requirement
+// "Revalidation is off until the operator turns it on". The serve role
+// sends no request of its own for a citation: its only revalidation write
+// is the mark, so no mark means no later request.
+func TestRevalidateDisabled(t *testing.T) {
+	t.Run("Default install fetches nothing", func(t *testing.T) {
+		d, st := newMarkDeps(t)
+		client, err := flags.New(context.Background(), flags.Declared, flags.Options{MeterProvider: noop.NewMeterProvider()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.flags = client
+		a := newOriginOwner("disabled-default")
+		disc, _ := originScopes()
+		id := putNote(t, st, a.name, disc, markRef, nil)
+		for range 10 {
+			if _, err := d.searchDiscovery(context.Background(), a.c, searchDiscoveryArgs{Query: "a note about a doc", Scope: disc}); err != nil {
+				t.Fatalf("searchDiscovery: %v", err)
+			}
+		}
+		wantUnmarked(t, d, st, id)
+		if m := mustGet(t, st, id); m.StaleAt != nil || len(m.URLPins) != 0 {
+			t.Fatalf("stale_at=%v url_pins=%v, want none", m.StaleAt, m.URLPins)
+		}
+	})
+
+	t.Run("The flag turns off while the worker runs", func(t *testing.T) {
+		d, st := newMarkDeps(t)
+		a := newOriginOwner("disabled-switch")
+		disc, _ := originScopes()
+		first := putNote(t, st, a.name, disc, markRef, nil)
+		if _, err := d.getMemory(context.Background(), a.c, idArgs{ID: first}); err != nil {
+			t.Fatalf("getMemory: %v", err)
+		}
+		wantMarked(t, d, st, first)
+		// The flag is read at each lookup, so a new client that resolves
+		// it to off is the provider turning it off.
+		d.flags = newRevalidateFlags(t, false)
+		second := putNote(t, st, a.name, disc, markRef, nil)
+		if _, err := d.getMemory(context.Background(), a.c, idArgs{ID: second}); err != nil {
+			t.Fatalf("getMemory: %v", err)
+		}
+		wantUnmarked(t, d, st, second)
+	})
+}

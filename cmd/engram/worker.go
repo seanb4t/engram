@@ -67,9 +67,8 @@ type workerJobSettings struct {
 	dueInterval, dueLead time.Duration
 	revalidateInterval   time.Duration
 	revalidate           worker.RevalidateSettings
-	// provider fetches the sources of the revalidation job. It is nil
-	// while ENGRAM_WORKER_JOBS does not name revalidate.
-	provider fetch.Provider
+	// egress is the shared egress settings of the revalidation job.
+	egress config.EgressSettings
 }
 
 // The seams of engram worker that the command tests replace.
@@ -230,13 +229,18 @@ func revalidateSettings(cfg *config.Config, js workerJobSettings) (workerJobSett
 	if js.revalidate.Limits.NoValidator, err = cfg.RevalidateNoValidatorLimits(); err != nil {
 		return js, err
 	}
-	eg, err := cfg.EgressSettings()
-	if err != nil {
+	if js.egress, err = cfg.EgressSettings(); err != nil {
 		return js, err
 	}
-	js.revalidate.Allow = eg.Allow
-	js.provider = fetch.NewBuiltin(egress.New(eg.Allow, eg.Timeout, eg.MaxBytes, worker.RevalidateUserAgent, egress.Options{}), nil)
+	js.revalidate.Allow = js.egress.Allow
 	return js, nil
+}
+
+// newRevalidateProvider builds the fetch provider of the revalidation job:
+// the builtin provider over the egress guard, with the job's User-Agent.
+// Only tests pass a non-zero opt.
+func newRevalidateProvider(eg config.EgressSettings, opt egress.Options) fetch.Provider {
+	return fetch.NewBuiltin(egress.New(eg.Allow, eg.Timeout, eg.MaxBytes, worker.RevalidateUserAgent, opt), nil)
 }
 
 // workerJobs builds the jobs that names enable, in the given order.
@@ -256,7 +260,7 @@ func workerJobs(names []string, st workerStore, js workerJobSettings, opts worke
 				Name:     config.WorkerJobRevalidate,
 				Interval: js.revalidateInterval,
 				Flag:     flags.WorkerRevalidate,
-				Run:      worker.RevalidateJob(st, js.provider, js.revalidate, opts.Clock.Now),
+				Run:      worker.RevalidateJob(st, newRevalidateProvider(js.egress, egress.Options{}), js.revalidate, opts.Clock.Now),
 			})
 		}
 	}

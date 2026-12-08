@@ -36,7 +36,7 @@ type RevalidateSettings struct {
 // owner content write after the read wins. The job holds no outcome rule of
 // its own, and writes only the keys of revalidateJobKey.
 func RevalidateJob(st RevalidateStore, p fetch.Provider, s RevalidateSettings, now func() time.Time) func(context.Context) error {
-	w := limitedStore{backend: st, allowed: revalidateJobKey}
+	w := revalidateJobStore(st)
 	return func(ctx context.Context) error {
 		notes, err := st.ListMarked(ctx, s.Batch)
 		if err != nil {

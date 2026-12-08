@@ -84,6 +84,12 @@ func dueJobStore(backend JobStore) JobStore {
 	return limitedStore{backend: backend, allowed: dueJobKey}
 }
 
+// revalidateJobStore wraps backend in the allowlist of the revalidation
+// job. RevalidateJob applies it itself.
+func revalidateJobStore(backend JobStore) JobStore {
+	return limitedStore{backend: backend, allowed: revalidateJobKey}
+}
+
 func (l limitedStore) SetServerFields(ctx context.Context, id string, match store.Match, fields map[string]any) error {
 	if len(fields) == 0 {
 		return fmt.Errorf("worker job store: no field to write: %w", ErrKeyNotAllowed)
