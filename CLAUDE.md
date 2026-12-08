@@ -189,7 +189,12 @@ its own server keys and never the content, and a record you do not own reads `no
 worker`, chart `memory.worker.enabled`, off by default) runs the jobs that
 `ENGRAM_WORKER_JOBS` names, each only while its flag is on: the due job needs `due` in that
 list and the flag `worker.due` (default off, read at each run). `engram serve` runs no job. The
-due job stamps `due_noticed_kind` / `due_noticed_at` once per kind. The job limit is code, never
+due job stamps `due_noticed_kind` / `due_noticed_at` once per kind. The revalidate job needs
+`revalidate` in that list and the flag `worker.revalidate` (default off, read at each run, and by
+`engram serve` at each lookup that marks a note for a check): it checks the `url` citations of
+the marked discoveries through the fetch egress and writes only `url_pins`, `stale_at`,
+`stale_reason`, `revalidated_at` and the mark (`ENGRAM_REVALIDATE_*` sets the interval, batch,
+max age and per-media limits). The job limit is code, never
 a flag or a setting: a job writes only an allowlist of server-owned keys, never changes content,
 and never supersedes, archives or deletes a record.
 
@@ -245,11 +250,14 @@ but-still-fetchable-by-id contract: an archived record drops out of
 `search_memory`/`list_memory`/`search_discovery`/`list_scheduled` but stays reachable by id via `get_memory`.
 Archiving is an orthogonal key — it never writes an expiry and never writes a
 supersession link, and each of a record's derived states clears independently
-of the others. Every surface renders a record's derived state as up to four
-words, in canonical order: `archived`, `superseded`, `expired`, `scheduled` —
-descending by finality. `expired` is evaluated first and, when present,
-suppresses `scheduled`; the window-boundary rule that decides each state
-lives on `reference/memory-record.md`, not restated here.
+of the others. Every surface renders a record's derived state as up to five
+words, in canonical order: `archived`, `superseded`, `expired`, `stale`,
+`scheduled` — descending by finality. `expired` is evaluated first and, when
+present, suppresses `scheduled`; the window-boundary rule that decides each state
+lives on `reference/memory-record.md`, not restated here. `stale` (a discovery
+whose cited `url` source changed, went away or stayed unverified: `stale_at`,
+`stale_reason`) hides nothing from recall and dims nothing; an owner content
+write clears it.
 
 Discovery tools: `store_discovery` / `search_discovery` (CLI: `engram store-discovery` /
 `engram search-discovery`). A discovery is a 5th

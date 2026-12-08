@@ -44,26 +44,26 @@
 
 ## 6. Wire shapes
 
-- [ ] 6.1 In `proto/engram/v1/engram.proto`, add `stale_at` and `stale_reason` to `Memory`. Add a `UrlPin` message as `url_pin` on `Citation`. Use the next free field numbers. Regenerate. Verify with `task proto:lint && task proto:gen`. Covers: none
-- [ ] 6.2 Map the new fields in `internal/server/connectapi.go`. Add them to `recallView` and `toRecallView` in `internal/server/summary.go`. Join `url_pins` onto the citations on read. Add `TestStaleShapes` with one subtest per scenario of its requirement. Verify with `go test -v ./internal/server -run TestStaleShapes`, which prints `--- PASS: TestStaleShapes`. Covers: Record shapes carry the stale fields
+- [x] 6.1 In `proto/engram/v1/engram.proto`, add `stale_at` and `stale_reason` to `Memory`. Add a `UrlPin` message as `url_pin` on `Citation`. Use the next free field numbers. Regenerate. Verify with `task proto:lint && task proto:gen`. Covers: none
+- [x] 6.2 Map the new fields in `internal/server/connectapi.go`. Add them to `recallView` and `toRecallView` in `internal/server/summary.go`. Join `url_pins` onto the citations on read. Add `TestStaleShapes` with one subtest per scenario of its requirement. Verify with `go test -v ./internal/server -run TestStaleShapes`, which prints `--- PASS: TestStaleShapes`. Covers: Record shapes carry the stale fields
 
 ## 7. State words on every surface
 
-- [ ] 7.1 Add `stale` in the fourth place to `memoryStateWords` in `cmd/engram/memory_state.go`. Extend `TestPropertyDerivedState` to draw `stale_at`. Verify with `go test -v ./cmd/engram -run TestPropertyDerivedState`, which prints `--- PASS: TestPropertyDerivedState`. Covers: Five derived states in one canonical order
-- [ ] 7.2 Add `TestDerivedStateOrder` with one subtest per scenario of "Five derived states in one canonical order". Verify with `go test -v ./cmd/engram -run TestDerivedStateOrder`, which prints `--- PASS: TestDerivedStateOrder`. Covers: Five derived states in one canonical order
-- [ ] 7.3 Render the word and the reason in `engram get`, `engram search-discovery`, `engram list` and `engram search`. Add `TestClientStale` with one subtest per scenario of its requirement. Verify with `go test -v ./cmd/engram -run TestClientStale`, which prints `--- PASS: TestClientStale`. Covers: Client verbs show the stale state
-- [ ] 7.4 Render `stale` in the terminal console rows and preview. Add `TestTUIStaleState` with one subtest per scenario of the modified terminal-console requirement. Verify with `go test -v ./cmd/engram -run TestTUIStaleState`, which prints `--- PASS: TestTUIStaleState`. Covers: Rows and detail show derived state in canonical order
-- [ ] 7.5 Add `TestTUIStaleDim` with one subtest per scenario of "Stale never dims a record". Verify with `go test -v ./cmd/engram -run TestTUIStaleDim`, which prints `--- PASS: TestTUIStaleDim`. Covers: Stale never dims a record
-- [ ] 7.6 Add `stale` to `RecordStateWord` and `STATE_WORD_ORDER` in `ui/src/lib/memorystate.ts`. Extend `ui/src/lib/memorystate.test.ts` with a `fast-check` property for the order. Verify with `cd ui && pnpm test -- memorystate`. Covers: Five derived states in one canonical order
-- [ ] 7.7 Add the `--warning` chip to `ResultRow.svelte`, and the reason to the State section of `DetailPane.svelte` and `MemoryDetail.svelte`. Add a browser test `it('A stale row is not muted')`. Verify with `cd ui && pnpm test:browser -- ResultRow`. Covers: Stale never dims a record
-- [ ] 7.8 Rebuild the vendored console. Verify with `task ui:build`. Covers: none
+- [x] 7.1 Add `stale` in the fourth place to `memoryStateWords` in `cmd/engram/memory_state.go`. Extend `TestPropertyDerivedState` to draw `stale_at`. Verify with `go test -v ./cmd/engram -run TestPropertyDerivedState`, which prints `--- PASS: TestPropertyDerivedState`. Covers: Five derived states in one canonical order
+- [x] 7.2 Add `TestDerivedStateOrder` with one subtest per scenario of "Five derived states in one canonical order". Verify with `go test -v ./cmd/engram -run TestDerivedStateOrder`, which prints `--- PASS: TestDerivedStateOrder`. Covers: Five derived states in one canonical order
+- [x] 7.3 Render the word and the reason in `engram get`, `engram search-discovery`, `engram list` and `engram search`. Add `TestClientStale` with one subtest per scenario of its requirement. Verify with `go test -v ./cmd/engram -run TestClientStale`, which prints `--- PASS: TestClientStale`. Covers: Client verbs show the stale state
+- [x] 7.4 Render `stale` in the terminal console rows and preview. Add `TestTUIStaleState` with one subtest per scenario of the modified terminal-console requirement. Verify with `go test -v ./cmd/engram -run TestTUIStaleState`, which prints `--- PASS: TestTUIStaleState`. Covers: Rows and detail show derived state in canonical order
+- [x] 7.5 Add `TestTUIStaleDim` with one subtest per scenario of "Stale never dims a record". Verify with `go test -v ./cmd/engram -run TestTUIStaleDim`, which prints `--- PASS: TestTUIStaleDim`. Covers: Stale never dims a record
+- [x] 7.6 Add `stale` to `RecordStateWord` and `STATE_WORD_ORDER` in `ui/src/lib/memorystate.ts`. Extend `ui/src/lib/memorystate.test.ts` with a `fast-check` property for the order. Verify with `cd ui && pnpm test -- memorystate`. Covers: Five derived states in one canonical order
+- [x] 7.7 Add the `--warning` chip to `ResultRow.svelte`, and the reason to the State section of `DetailPane.svelte` and `MemoryDetail.svelte`. Add a browser test `it('A stale row is not muted')`. Verify with `cd ui && pnpm test:browser -- ResultRow`. Covers: Stale never dims a record
+- [x] 7.8 Rebuild the vendored console. Verify with `task ui:build`. Covers: none
 
 ## 8. Guidance and documentation
 
-- [ ] 8.1 In the `discovering` skill, say what a stale note means. Its claims can be out of date. Read `stale_reason` and the `url_pin`, and refresh only with an explicit write. Add the fifth word to `curating-memory`. Re-vendor the skills. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
-- [ ] 8.2 Update the state-word section of `.claude/skills/engram-console-conventions/SKILL.md` with the order, the dim rule and the `--warning` chip. Verify with `task lint:markdown`. Covers: none
-- [ ] 8.3 Update the CLAUDE.md memory contract with "up to five words" and the new order. Name the `revalidate` job and its flag in the worker paragraph, with the job limit. Verify with `task lint:markdown`. Covers: none
-- [ ] 8.4 Update docs-site `reference/memory-record.md` with the order, the stale keys, the typed pin and a revalidation section. Update `reference/tools.md` with the new output fields, `guides/cli.md` with the state words and the `revalidate` job. Verify with `task lint:markdown`. Covers: none
+- [x] 8.1 In the `discovering` skill, say what a stale note means. Its claims can be out of date. Read `stale_reason` and the `url_pin`, and refresh only with an explicit write. Add the fifth word to `curating-memory`. Re-vendor the skills. Verify with `task skills:vendor && go test ./internal/skills -run TestSkillsEmbedMatchesVendored`. Covers: none
+- [x] 8.2 Update the state-word section of `.claude/skills/engram-console-conventions/SKILL.md` with the order, the dim rule and the `--warning` chip. Verify with `task lint:markdown`. Covers: none
+- [x] 8.3 Update the CLAUDE.md memory contract with "up to five words" and the new order. Name the `revalidate` job and its flag in the worker paragraph, with the job limit. Verify with `task lint:markdown`. Covers: none
+- [x] 8.4 Update docs-site `reference/memory-record.md` with the order, the stale keys, the typed pin and a revalidation section. Update `reference/tools.md` with the new output fields, `guides/cli.md` with the state words and the `revalidate` job. Verify with `task lint:markdown`. Covers: none
 
 ## 9. Measurement and gates
 

@@ -603,6 +603,16 @@ same batch as your own principal, with the same per-id outcomes. Operators
 reach the identical effect via `engram spine-review archive` / `restore`
 directly against the store; every lane shares one gate.
 
+## Derived state words
+
+Every surface renders the derived state of a record as up to five words, in
+this order: `archived`, `superseded`, `expired`, `stale`, `scheduled`.
+`expired` suppresses `scheduled`. Recall hides `archived`, `superseded`,
+`expired` and `scheduled` records unless you ask for them. `stale` hides
+nothing and dims nothing. It marks a discovery whose cited source changed,
+went away or stayed unverified. Read `stale_reason`, then refresh the note
+with an explicit owner write, as the `discovering` skill describes.
+
 ## Citations (structured provenance)
 
 A memory may optionally carry structured **citations** — the same shape
