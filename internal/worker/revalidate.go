@@ -11,6 +11,7 @@ import (
 	"github.com/seanb4t/engram/internal/fetch"
 	"github.com/seanb4t/engram/internal/revalidate"
 	"github.com/seanb4t/engram/internal/store"
+	"github.com/seanb4t/engram/internal/telemetry"
 )
 
 // RevalidateUserAgent is the User-Agent of each request of the
@@ -35,22 +36,22 @@ type RevalidateSettings struct {
 // lands only while the note still carries the mark that the run read, so an
 // owner content write after the read wins. The job holds no outcome rule of
 // its own, and writes only the keys of revalidateJobKey.
-func RevalidateJob(st RevalidateStore, p fetch.Provider, s RevalidateSettings, now func() time.Time) func(context.Context) error {
+func RevalidateJob(st RevalidateStore, p fetch.Provider, s RevalidateSettings, now func() time.Time, m *telemetry.WorkerMetrics) func(context.Context) error {
 	w := revalidateJobStore(st)
 	return func(ctx context.Context) error {
 		notes, err := st.ListMarked(ctx, s.Batch)
 		if err != nil {
 			return err
 		}
-		for _, m := range notes {
+		for _, note := range notes {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if m.RevalidateRequestedAt == nil {
+			if note.RevalidateRequestedAt == nil {
 				continue
 			}
-			fields := checkNote(ctx, p, s, m, now().UTC())
-			if err := w.SetServerFields(ctx, m.ID, store.RevalidateMarkMatch(*m.RevalidateRequestedAt), fields); err != nil {
+			fields := checkNote(ctx, p, s, note, now().UTC(), m)
+			if err := w.SetServerFields(ctx, note.ID, store.RevalidateMarkMatch(*note.RevalidateRequestedAt), fields); err != nil {
 				return err
 			}
 		}
@@ -60,7 +61,7 @@ func RevalidateJob(st RevalidateStore, p fetch.Provider, s RevalidateSettings, n
 
 // checkNote checks the url citations of m and returns the fields of the job
 // write.
-func checkNote(ctx context.Context, p fetch.Provider, s RevalidateSettings, m store.Memory, at time.Time) map[string]any {
+func checkNote(ctx context.Context, p fetch.Provider, s RevalidateSettings, m store.Memory, at time.Time, metrics *telemetry.WorkerMetrics) map[string]any {
 	baseline := m.CreatedAt
 	if m.SourceBaselineAt != nil {
 		baseline = *m.SourceBaselineAt
@@ -90,6 +91,7 @@ func checkNote(ctx context.Context, p fetch.Provider, s RevalidateSettings, m st
 		}
 		r := revalidate.Check(ctx, p, revalidate.Input{Target: t, Pin: old, Now: at, Limits: s.Limits, Baseline: baseline})
 		results = append(results, r)
+		metrics.Checked(ctx, string(r.Outcome), string(r.Failure))
 		if r.Pin != nil {
 			if _, ok := pins[t.URL]; !ok {
 				order = append(order, t.URL)

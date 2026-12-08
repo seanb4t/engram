@@ -260,7 +260,7 @@ func workerJobs(names []string, st workerStore, js workerJobSettings, opts worke
 				Name:     config.WorkerJobRevalidate,
 				Interval: js.revalidateInterval,
 				Flag:     flags.WorkerRevalidate,
-				Run:      worker.RevalidateJob(st, newRevalidateProvider(js.egress, egress.Options{}), js.revalidate, opts.Clock.Now),
+				Run:      worker.RevalidateJob(st, newRevalidateProvider(js.egress, egress.Options{}), js.revalidate, opts.Clock.Now, opts.Metrics),
 			})
 		}
 	}

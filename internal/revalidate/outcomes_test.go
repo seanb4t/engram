@@ -193,7 +193,7 @@ func TestRevalidateUnverified(t *testing.T) {
 		t.Helper()
 		// A source that answers after the client timeout fails with the
 		// class timeout.
-		p, target := tlsSourceTimeout(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, "/doc", 50*time.Millisecond)
+		p, target := tlsSourceTimeout(t, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, "/doc", 50*time.Millisecond)
 		if pin != nil {
 			pin.Ref = target.URL
 		}

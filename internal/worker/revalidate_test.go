@@ -129,7 +129,7 @@ func (e *jobEnv) get(id string) store.Memory {
 
 func (e *jobEnv) run(st RevalidateStore, p fetch.Provider, s RevalidateSettings) {
 	e.t.Helper()
-	if err := RevalidateJob(st, p, s, func() time.Time { return e.now })(context.Background()); err != nil {
+	if err := RevalidateJob(st, p, s, func() time.Time { return e.now }, nil)(context.Background()); err != nil {
 		e.t.Fatalf("revalidate job: %v", err)
 	}
 }
@@ -292,7 +292,7 @@ func TestRevalidateDisabled(t *testing.T) {
 		t.Helper()
 		fc := clockwork.NewFakeClock()
 		ran := make(chan struct{}, 10)
-		run := RevalidateJob(e.st, src, pkgSettings(t, 10), func() time.Time { return e.now })
+		run := RevalidateJob(e.st, src, pkgSettings(t, 10), func() time.Time { return e.now }, nil)
 		job := Job{Name: "revalidate", Interval: time.Minute, Flag: flags.WorkerRevalidate, Run: func(ctx context.Context) error {
 			defer func() { ran <- struct{}{} }()
 			return run(ctx)
@@ -422,7 +422,7 @@ func TestWorkerJobFlags(t *testing.T) {
 		rf.on[flags.WorkerRevalidate.Key].Store(revalidate)
 		ds, ms := &countingStore{}, &markCounter{}
 		dueRun := DueJob(ds, time.Hour, time.Minute, fc.Now, nil)
-		revRun := RevalidateJob(ms, nil, RevalidateSettings{Batch: 10}, fc.Now)
+		revRun := RevalidateJob(ms, nil, RevalidateSettings{Batch: 10}, fc.Now, nil)
 		// A run that passes its flag reports on the same channel as a run
 		// that the flag stops.
 		jobs := []Job{
@@ -528,7 +528,7 @@ func TestRevalidateJobLimit(t *testing.T) {
 		const changed, gone, failing = "https://pkg.go.dev/changed", "https://pkg.go.dev/gone", "https://pkg.go.dev/failing"
 		mark := now.Add(-time.Minute)
 		old := now.Add(-2000 * time.Hour)
-		var ids []string
+		ids := make([]string, 0, 8)
 		for _, owner := range []string{"alice", "bob"} {
 			for _, ref := range []string{changed, gone, failing} {
 				m := store.Memory{
@@ -570,8 +570,14 @@ func TestRevalidateJobLimit(t *testing.T) {
 			}
 			return fetch.Page{}, &egress.Failure{Class: egress.ClassTimeout}
 		}}
-		if err := RevalidateJob(st, src, pkgSettings(t, 10), func() time.Time { return now })(ctx); err != nil {
+		reader := sdkmetric.NewManualReader()
+		m := telemetry.NewWorkerMetrics(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)).Meter("test"))
+		if err := RevalidateJob(st, src, pkgSettings(t, 10), func() time.Time { return now }, m)(ctx); err != nil {
 			t.Fatalf("revalidate job: %v", err)
+		}
+		want := map[string]int64{"changed/": 2, "gone/": 2, "failed/timeout": 2}
+		if got := checkCounts(t, reader); !reflect.DeepEqual(got, want) {
+			t.Errorf("engram.revalidate.checks = %v, want %v", got, want)
 		}
 		for _, id := range ids {
 			m, err := st.Get(ctx, id)
@@ -590,4 +596,28 @@ func TestRevalidateJobLimit(t *testing.T) {
 			t.Fatalf("the store holds %d records, want %d", n, len(ids))
 		}
 	})
+}
+
+// checkCounts sums engram.revalidate.checks by outcome/class.
+func checkCounts(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, mt := range sm.Metrics {
+			sum, ok := mt.Data.(metricdata.Sum[int64])
+			if mt.Name != "engram.revalidate.checks" || !ok {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				outcome, _ := dp.Attributes.Value("outcome")
+				class, _ := dp.Attributes.Value("class")
+				out[outcome.AsString()+"/"+class.AsString()] += dp.Value
+			}
+		}
+	}
+	return out
 }
