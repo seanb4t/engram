@@ -269,8 +269,8 @@ github.com/muesli/cancelreader v0.2.2 h1:3I4Kt4BQjOR54NavqnDogx/MIoWBFa0StPA8ELU
 github.com/muesli/cancelreader v0.2.2/go.mod h1:3XuTXfFS2VjM+HTLZY9Ak0l6eUKfijIfMUZ4EgX0QYo=
 github.com/nationallibraryofnorway/whatwg-url v0.9.1 h1:kGyhz2uSi70VS1JxgSZwZjpmrV8bM5PercNlxhMlls8=
 github.com/nationallibraryofnorway/whatwg-url v0.9.1/go.mod h1:3KSm5/kiby6KExnnCXZ1Vmdwc+pLZokAdtJavchDKwg=
-github.com/open-feature/go-sdk v1.20.0 h1:cQV15LaPAQi1bLEoR2KHlzVxm6UuEqrohJ7qXVq+ZAk=
-github.com/open-feature/go-sdk v1.20.0/go.mod h1:lnLzUUPhw3J9gfj1utYmc7vXG9eM0apShLvr/rGAyCs=
+github.com/open-feature/go-sdk v1.20.1 h1:HXSvpFCPBh+JOZbky2vW9wxT+GObZSJiHgIzPQ+hs/Q=
+github.com/open-feature/go-sdk v1.20.1/go.mod h1:Oav12dNgWWmBwmuGSE7ZghgMOcAzx9oN2QJwRENHzBM=
 github.com/open-feature/go-sdk-contrib/hooks/open-telemetry v0.3.8 h1:Q4qE8pJzHIUvUOxxOGCjVC6JCvwhEAhd1dORiqZRQkM=
 github.com/open-feature/go-sdk-contrib/hooks/open-telemetry v0.3.8/go.mod h1:tAfMn9uwFTEispHdfltEbmMJ+am+LqyNJwtB9KXMNdc=
 github.com/open-feature/go-sdk-contrib/providers/ofrep v0.1.7 h1:+w02ezTV6VpTkeUFD+w2j8T1sy4lNE0ogugTFkb4iGY=
