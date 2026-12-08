@@ -20,7 +20,7 @@
     "@testing-library/jest-dom": "8.0.0",
     "@types/d3-drag": "3.0.7",
     "@types/d3-force": "3.0.10",
-    "@types/d3-selection": "3.0.13",
+    "@types/d3-selection": "3.0.14",
     "@types/d3-zoom": "3.0.9",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/browser": "5.1.2",
