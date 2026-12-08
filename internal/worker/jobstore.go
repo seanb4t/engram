@@ -47,6 +47,30 @@ func dueJobKey(key string) bool {
 	return false
 }
 
+// RevalidateScanner is the read of the revalidation job: the open marks,
+// oldest first.
+type RevalidateScanner interface {
+	ListMarked(ctx context.Context, limit int) ([]store.Memory, error)
+}
+
+// RevalidateStore is the store that the revalidation job gets: its scan and
+// the job write.
+type RevalidateStore interface {
+	RevalidateScanner
+	JobStore
+}
+
+// revalidateJobKey reports whether the revalidation job may write key
+// (design D5 of discovery-source-revalidation). The allowlist is code, as
+// dueJobKey is. TestJobStoreAllowlist pins it.
+func revalidateJobKey(key string) bool {
+	switch key {
+	case store.URLPinsKey, store.StaleAtKey, store.StaleReasonKey, store.RevalidateRequestedAtKey, store.RevalidatedAtKey:
+		return true
+	}
+	return false
+}
+
 // limitedStore is a JobStore that rejects a write with any key outside its
 // allowlist before the write reaches the store.
 type limitedStore struct {

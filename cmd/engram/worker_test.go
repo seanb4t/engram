@@ -40,12 +40,13 @@ type fakeWorkerStore struct {
 
 	scans   atomic.Int32
 	scanned chan time.Time // the clock time of each scan
+	marked  chan time.Time // the clock time of each scan of the marks
 	mu      sync.Mutex
 	stamps  map[string]map[string]any
 }
 
 func newFakeWorkerStore() *fakeWorkerStore {
-	return &fakeWorkerStore{scanned: make(chan time.Time, 100), stamps: map[string]map[string]any{}}
+	return &fakeWorkerStore{scanned: make(chan time.Time, 100), marked: make(chan time.Time, 100), stamps: map[string]map[string]any{}}
 }
 
 func (f *fakeWorkerStore) ScanDueUnnoticed(ctx context.Context, now time.Time, _ time.Duration, fn func(store.DueCandidate) error) error {
@@ -81,6 +82,13 @@ func (f *fakeWorkerStore) SetServerFields(_ context.Context, id string, _ store.
 }
 
 func (f *fakeWorkerStore) HealthCheck(context.Context) error { return f.healthErr }
+
+// ListMarked records the clock time of the scan of the revalidation job and
+// returns no mark.
+func (f *fakeWorkerStore) ListMarked(context.Context, int) ([]store.Memory, error) {
+	f.marked <- workerClock.Now()
+	return nil, nil
+}
 
 type lockedBuffer struct {
 	mu sync.Mutex
@@ -246,6 +254,52 @@ func TestWorkerCommand(t *testing.T) {
 			}
 			fc.Advance(time.Minute)
 			runtime.Gosched()
+		}
+	})
+
+	t.Run("The revalidation job is enabled", func(t *testing.T) {
+		const due, revalidate = 7 * time.Minute, 11 * time.Minute
+		h := newWorkerHarness(t, map[string]string{
+			"ENGRAM_WORKER_JOBS":          "due,revalidate",
+			"ENGRAM_EGRESS_ALLOWED_HOSTS": "pkg.go.dev",
+			"ENGRAM_FLAGS":                `{"worker.due":{"default":"on"},"worker.revalidate":{"default":"on"}}`,
+			"ENGRAM_DUE_INTERVAL":         due.String(),
+			"ENGRAM_REVALIDATE_INTERVAL":  revalidate.String(),
+		})
+		fc := clockwork.NewFakeClock()
+		workerClock = fc
+		h.start()
+		firstDue, firstMark := <-h.fake.scanned, <-h.fake.marked
+		var dueGap, markGap time.Duration
+		// The clock moves one minute at a time until each job ran twice. A
+		// gap can pass its interval but can never be shorter, as in "The due
+		// job is enabled".
+		for i := 0; dueGap == 0 || markGap == 0; i++ {
+			select {
+			case next := <-h.fake.scanned:
+				if dueGap == 0 {
+					dueGap = next.Sub(firstDue)
+				}
+			case next := <-h.fake.marked:
+				if markGap == 0 {
+					markGap = next.Sub(firstMark)
+				}
+			default:
+				if i == 1000 {
+					t.Fatal("no second run of each job after 1000 minutes")
+				}
+				if err := fc.BlockUntilContext(t.Context(), 2); err != nil {
+					t.Fatal(err)
+				}
+				fc.Advance(time.Minute)
+				runtime.Gosched()
+			}
+		}
+		if dueGap < due || dueGap >= 8*due {
+			t.Fatalf("due job: second run %s after the first, want at least %s and under %s", dueGap, due, 8*due)
+		}
+		if markGap < revalidate || markGap >= 8*revalidate {
+			t.Fatalf("revalidate job: second run %s after the first, want at least %s and under %s", markGap, revalidate, 8*revalidate)
 		}
 	})
 
@@ -423,4 +477,7 @@ func TestWorkerCommand(t *testing.T) {
 	})
 }
 
-var _ worker.DueStore = (*fakeWorkerStore)(nil)
+var (
+	_ worker.DueStore        = (*fakeWorkerStore)(nil)
+	_ worker.RevalidateStore = (*fakeWorkerStore)(nil)
+)
