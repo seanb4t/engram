@@ -10,3 +10,4 @@ If you configure nothing, each flag resolves to its default variant. The variant
 | Key | Type | Variants | Default | Issue | Remove when |
 |-----|------|----------|---------|-------|-------------|
 | `worker.due` | bool | off=false, on=true | `off` | #1078 | The chart turns the due job on by default for one release with no incident |
+| `worker.revalidate` | bool | off=false, on=true | `off` | #1094 | The chart turns the revalidation job on by default for one release with no incident |

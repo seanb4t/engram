@@ -34,6 +34,7 @@ type Config struct {
 	Flags       FlagsConfig       `koanf:"flags"`
 	Worker      WorkerConfig      `koanf:"worker"`
 	Due         DueConfig         `koanf:"due"`
+	Revalidate  RevalidateConfig  `koanf:"revalidate"`
 	Discovery   DiscoveryConfig   `koanf:"discovery"`
 	OIDC        OIDCConfig        `koanf:"oidc"`
 	ServiceAuth ServiceAuthConfig `koanf:"service_auth"`

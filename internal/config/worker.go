@@ -23,7 +23,7 @@ const (
 const WorkerJobDue = "due"
 
 // workerJobs is every job name that ENGRAM_WORKER_JOBS accepts.
-var workerJobs = []string{WorkerJobDue}
+var workerJobs = []string{WorkerJobDue, WorkerJobRevalidate}
 
 // WorkerConfig is the wiring of `engram worker`: the jobs that this process
 // can run and the address of its health routes. Whether a named job runs is
@@ -105,12 +105,26 @@ func (c *Config) WorkerJobs() ([]string, error) {
 }
 
 // ValidateWorker checks the keys that only `engram worker` reads: the job
-// list, the listen address and the due interval. Config.Validate already
-// checked the shape of every due key that holds a value.
+// list, the listen address, the due interval and, with the revalidation job
+// named, the allowlist, the revalidation interval and the batch.
+// Config.Validate already checked the shape of every due and revalidation
+// key that holds a value.
 func (c *Config) ValidateWorker() error {
 	var errs []error
-	if _, err := c.WorkerJobs(); err != nil {
+	jobs, err := c.WorkerJobs()
+	if err != nil {
 		errs = append(errs, err)
+	}
+	if slices.Contains(jobs, WorkerJobRevalidate) {
+		if strings.TrimSpace(c.Egress.AllowedHosts) == "" {
+			errs = append(errs, errors.New("ENGRAM_EGRESS_ALLOWED_HOSTS: must not be empty while ENGRAM_WORKER_JOBS names revalidate"))
+		}
+		if _, err := c.RevalidateInterval(); err != nil {
+			errs = append(errs, err)
+		}
+		if _, err := c.RevalidateBatch(); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if strings.TrimSpace(c.Worker.ListenAddr) == "" {
 		errs = append(errs, errors.New("ENGRAM_WORKER_LISTEN_ADDR: must not be empty"))

@@ -259,9 +259,9 @@ func TestWorkerCommand(t *testing.T) {
 	})
 
 	t.Run("An unknown job name", func(t *testing.T) {
-		h := newWorkerHarness(t, map[string]string{"ENGRAM_WORKER_JOBS": "due,revalidate"})
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_WORKER_JOBS": "due,sweep"})
 		_, _, err := runClient(t, "worker")
-		wantUsage(t, err, "ENGRAM_WORKER_JOBS", "revalidate")
+		wantUsage(t, err, "ENGRAM_WORKER_JOBS", "sweep")
 		if h.storeCalls.Load() != 0 {
 			t.Fatal("the worker opened the store")
 		}
@@ -403,6 +403,15 @@ func TestWorkerCommand(t *testing.T) {
 		}
 		if !strings.Contains(h.logs.String(), "level=INFO msg=\"worker job did not run: its flag is off\" job=due") {
 			t.Fatalf("log = %q, want an Info line that the due job did not run", h.logs.String())
+		}
+	})
+
+	t.Run("A batch above the ceiling", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_REVALIDATE_BATCH": "201"})
+		_, _, err := runClient(t, "worker")
+		wantUsage(t, err, "ENGRAM_REVALIDATE_BATCH")
+		if h.storeCalls.Load() != 0 {
+			t.Fatal("the worker opened the store")
 		}
 	})
 

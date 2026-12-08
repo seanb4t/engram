@@ -53,9 +53,22 @@ var WorkerDue = Bool(Decl{
 	RemoveWhen:  "The chart turns the due job on by default for one release with no incident",
 })
 
+// WorkerRevalidate is the rollout switch and the kill switch of source
+// revalidation: the mark on use in `engram serve` and the revalidation job of
+// `engram worker`. Both roles read it with ServerContext. It never gates the
+// job limit, which is code.
+var WorkerRevalidate = Bool(Decl{
+	Key:         "worker.revalidate",
+	Description: "Marks looked-up discovery notes for a source check and runs the revalidation job of engram worker.",
+	Variants:    map[string]any{"off": false, "on": true},
+	Default:     "off",
+	Issue:       1094,
+	RemoveWhen:  "The chart turns the revalidation job on by default for one release with no incident",
+})
+
 // Declared is every production flag. A change that adds a flag adds its Decl
 // here and its row to docs-site reference/flags.md.
-var Declared = []Decl{WorkerDue.Decl}
+var Declared = []Decl{WorkerDue.Decl, WorkerRevalidate.Decl}
 
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 

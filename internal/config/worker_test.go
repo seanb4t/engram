@@ -80,8 +80,8 @@ func TestWorkerSettings(t *testing.T) {
 	})
 	t.Run("An unknown job name", func(t *testing.T) {
 		c := workerConfig()
-		c.Worker.Jobs = "due,revalidate"
-		wantWorkerRefused(t, c, "ENGRAM_WORKER_JOBS", "revalidate")
+		c.Worker.Jobs = "due,sweep"
+		wantWorkerRefused(t, c, "ENGRAM_WORKER_JOBS", "sweep")
 	})
 	t.Run("a job named twice", func(t *testing.T) {
 		c := workerConfig()
