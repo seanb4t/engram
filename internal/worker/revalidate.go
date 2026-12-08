@@ -33,8 +33,8 @@ type RevalidateSettings struct {
 // oldest mark first. For each note it admits each url citation, checks each
 // canonical URL once with revalidate.Check, and writes the pins, the check
 // time, a new stale mark and the end of the mark in one write. The write
-// lands only while the note still carries the mark that the run read, so an
-// owner content write after the read wins. The job holds no outcome rule of
+// lands only while the note still carries the mark and the baseline that the
+// run read, so an owner content write after the read wins. The job holds no outcome rule of
 // its own, and writes only the keys of revalidateJobKey.
 func RevalidateJob(st RevalidateStore, p fetch.Provider, s RevalidateSettings, now func() time.Time, m *telemetry.WorkerMetrics) func(context.Context) error {
 	w := revalidateJobStore(st)
@@ -51,7 +51,7 @@ func RevalidateJob(st RevalidateStore, p fetch.Provider, s RevalidateSettings, n
 				continue
 			}
 			fields := checkNote(ctx, p, s, note, now().UTC(), m)
-			if err := w.SetServerFields(ctx, note.ID, store.RevalidateMarkMatch(*note.RevalidateRequestedAt), fields); err != nil {
+			if err := w.SetServerFields(ctx, note.ID, store.RevalidateReadMatch(*note.RevalidateRequestedAt, note.SourceBaselineAt), fields); err != nil {
 				return err
 			}
 		}

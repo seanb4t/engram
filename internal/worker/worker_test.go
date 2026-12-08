@@ -317,7 +317,7 @@ func TestJobStoreAllowlist(t *testing.T) {
 		"visibility", "citations", "archived_at", "superseded_by", "not_after", "source_baseline_at",
 	} {
 		t.Run("revalidate "+key, func(t *testing.T) {
-			err := rs.SetServerFields(ctx, n.ID, store.RevalidateMarkMatch(mark), map[string]any{key: "x"})
+			err := rs.SetServerFields(ctx, n.ID, store.RevalidateReadMatch(mark, nil), map[string]any{key: "x"})
 			if !errors.Is(err, ErrKeyNotAllowed) {
 				t.Fatalf("SetServerFields(%s) = %v, want ErrKeyNotAllowed", key, err)
 			}

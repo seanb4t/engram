@@ -242,6 +242,35 @@ func TestRevalidateJob(t *testing.T) {
 		}
 	})
 
+	t.Run("An owner write and a new mark in the second of the read mark drop the result", func(t *testing.T) {
+		e := newJobEnv(t)
+		var id string
+		ctx := context.Background()
+		src := &scriptedSource{answer: func(tg egress.Target) (fetch.Page, error) {
+			cur, err := e.st.FetchForUpdate(ctx, id, store.Authenticated("owner"))
+			if err != nil {
+				t.Errorf("FetchForUpdate: %v", err)
+			} else if err := e.st.Update(ctx, cur, "new content", nil, nil, nil, true, []float32{0.2, 0.3, 0.4}); err != nil {
+				t.Errorf("Update: %v", err)
+			}
+			if err := e.st.MarkRevalidation(ctx, id); err != nil {
+				t.Errorf("MarkRevalidation: %v", err)
+			}
+			return pageWithHash("h2", e.now)(tg)
+		}}
+		id = e.putMarked(ref, e.now, func(m *store.Memory) {
+			m.URLPins = []store.URLPin{{Ref: ref, ContentHash: "h1", MediaClass: "html", FetchedAt: e.now.Add(-200 * time.Hour), CheckedAt: e.now.Add(-200 * time.Hour)}}
+		})
+		e.run(e.st, src, pkgSettings(t, 10))
+		m := e.get(id)
+		if len(m.URLPins) != 0 || m.StaleAt != nil {
+			t.Fatalf("url_pins=%v stale_at=%v, want none on the new content", m.URLPins, m.StaleAt)
+		}
+		if m.RevalidateRequestedAt == nil || !m.RevalidateRequestedAt.Equal(e.now) {
+			t.Fatalf("mark=%v, want the new mark %v kept for the next run", m.RevalidateRequestedAt, e.now)
+		}
+	})
+
 	t.Run("A stale note stays stale until an owner write", func(t *testing.T) {
 		e := newJobEnv(t)
 		t0 := e.now.Add(-24 * time.Hour)

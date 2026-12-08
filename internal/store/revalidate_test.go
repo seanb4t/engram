@@ -122,7 +122,7 @@ func TestRevalidateStore(t *testing.T) {
 		read := f.now.Add(-time.Hour)
 		id := f.put(markedAt(read))
 		f.setRaw(id, qdrant.NewValueMap(map[string]any{RevalidateRequestedAtKey: f.now.Unix()}))
-		if err := f.s.SetServerFields(f.ctx, id, RevalidateMarkMatch(read),
+		if err := f.s.SetServerFields(f.ctx, id, RevalidateReadMatch(read, nil),
 			map[string]any{StaleReasonKey: StaleChanged}); err != nil {
 			t.Fatal(err)
 		}

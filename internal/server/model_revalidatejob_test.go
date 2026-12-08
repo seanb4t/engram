@@ -136,10 +136,10 @@ type revalidateModel struct {
 
 func (m *revalidateModel) now() int64 { return m.clock.Load() }
 
-// advance moves the clock by at least one second: the mark is in epoch
-// seconds, and the job write matches the mark that the job read.
+// advance moves the clock. A step of zero lets an owner write and a new mark
+// land in the second of the mark that a job run read.
 func (m *revalidateModel) advance(t *rapid.T) {
-	step := rapid.SampledFrom([]time.Duration{time.Second, time.Hour, 100 * time.Hour, 200 * time.Hour}).Draw(t, "step")
+	step := rapid.SampledFrom([]time.Duration{0, time.Second, time.Hour, 100 * time.Hour, 200 * time.Hour}).Draw(t, "step")
 	m.clock.Add(int64(step / time.Second))
 }
 
@@ -286,7 +286,7 @@ func (m *revalidateModel) next(t *rapid.T) {
 }
 
 // apply releases the held write and applies its prediction: the write lands
-// only while the note keeps the mark that the job read.
+// only while the note keeps the mark and the baseline that the job read.
 func (m *revalidateModel) apply(t *rapid.T) {
 	w := m.job.pending
 	read, cur := m.job.read[w.id], m.notes[w.id]
@@ -297,7 +297,7 @@ func (m *revalidateModel) apply(t *rapid.T) {
 		t.Fatalf("requests for note %s = %+v, want one request of %s", w.id, log, read.ref)
 	}
 	f := log[0]
-	if cur.mark == 0 || cur.mark != read.mark {
+	if cur.mark == 0 || cur.mark != read.mark || cur.baseline != read.baseline {
 		return
 	}
 	reason := ""

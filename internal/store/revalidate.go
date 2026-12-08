@@ -68,7 +68,7 @@ func writeRevalidationKeys(p map[string]any, m Memory) {
 		p[RevalidatedAtKey] = m.RevalidatedAt.Unix()
 	}
 	if m.SourceBaselineAt != nil {
-		p[sourceBaselineAtKey] = m.SourceBaselineAt.Unix()
+		p[sourceBaselineAtKey] = m.SourceBaselineAt.UnixNano()
 	}
 }
 
@@ -112,7 +112,10 @@ func readRevalidationKeys(p map[string]*qdrant.Value, m *Memory) {
 	m.StaleReason = p[StaleReasonKey].GetStringValue()
 	m.RevalidateRequestedAt = nullableEpoch(p, RevalidateRequestedAtKey)
 	m.RevalidatedAt = nullableEpoch(p, RevalidatedAtKey)
-	m.SourceBaselineAt = nullableEpoch(p, sourceBaselineAtKey)
+	if v, ok := p[sourceBaselineAtKey].GetKind().(*qdrant.Value_IntegerValue); ok {
+		t := time.Unix(0, v.IntegerValue).UTC()
+		m.SourceBaselineAt = &t
+	}
 }
 
 // joinURLPins sets the URLPin of each url citation of m whose canonical
@@ -168,11 +171,19 @@ func RevalidateUnmarkedMatch() Match {
 	})}
 }
 
-// RevalidateMarkMatch matches a record that still carries the mark that the
-// job read. An owner content write removes the mark, so the job's write then
-// lands on no record (design D5).
-func RevalidateMarkMatch(mark time.Time) Match {
-	return Match{cond: qdrant.NewMatchInt(RevalidateRequestedAtKey, mark.Unix())}
+// RevalidateReadMatch matches a record that still carries the mark and the
+// source_baseline_at that the job read (design D5). Every owner content write
+// sets a new baseline in nanoseconds, so after such a write the job's write
+// lands on no record, even when a new mark has the value of the old one. A
+// nil baseline matches a record that has none.
+func RevalidateReadMatch(mark time.Time, baseline *time.Time) Match {
+	b := qdrant.NewIsEmpty(sourceBaselineAtKey)
+	if baseline != nil {
+		b = qdrant.NewMatchInt(sourceBaselineAtKey, baseline.UnixNano())
+	}
+	return Match{cond: qdrant.NewFilterAsCondition(&qdrant.Filter{Must: []*qdrant.Condition{
+		qdrant.NewMatchInt(RevalidateRequestedAtKey, mark.Unix()), b,
+	}})}
 }
 
 // MarkRevalidation asks the revalidation job to check the record id. It
