@@ -176,8 +176,8 @@ importers:
         specifier: ^2.1.1
         version: 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
       '@humanspeak/svelte-virtual-list':
-        specifier: 0.5.15
-        version: 0.5.15(svelte@5.60.2)
+        specifier: 0.5.16
+        version: 0.5.16(svelte@5.60.2)
       '@internationalized/date':
         specifier: ^3.12.2
         version: 3.12.4
@@ -404,8 +404,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@humanspeak/svelte-virtual-list@0.5.15':
-    resolution: {integrity: sha512-GzXFgcDCPOi9YFTWU1ae5T5IG6uo15XgDnQmGKop60ba/inmhv+0hLEyGC8MJyLYHJmH61OWLG+Guj5jCwZMsw==}
+  '@humanspeak/svelte-virtual-list@0.5.16':
+    resolution: {integrity: sha512-jWjCnLjYezTX0FsW0IDWyiToMXpwal0pgyGOP2ZXf48xMw8omHM2Np45cBtbJuomQEop95Wx5CFbQJoQAJcb4A==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1773,7 +1773,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@humanspeak/svelte-virtual-list@0.5.15(svelte@5.60.2)':
+  '@humanspeak/svelte-virtual-list@0.5.16(svelte@5.60.2)':
     dependencies:
       esm-env: 1.2.2
       svelte: 5.60.2
