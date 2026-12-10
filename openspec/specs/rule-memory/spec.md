@@ -2,9 +2,10 @@
 
 ## Purpose
 
-How a rule, the normative always-shared memory category, is written and read on each lane. This
-slice covers writing a rule over the Connect `EngramService`; the MCP `store_rule` and
-`list_rules` behaviour is unchanged and not restated here.
+How a rule, the normative memory category, is written and read on each lane. A rule's
+visibility follows its tier: a repository or project rule is shared, and a `rule:user` rule is
+private to its owner. This spec covers writing a rule over the Connect `EngramService`, the
+visibility of a rule on every lane, the console's rule list and the cross-scope rule read.
 
 ## Requirements
 
