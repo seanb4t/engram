@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -20,6 +21,8 @@ import (
 	"go.opentelemetry.io/otel"
 
 	"github.com/seanb4t/engram/internal/config"
+	"github.com/seanb4t/engram/internal/egress"
+	"github.com/seanb4t/engram/internal/fetch"
 	"github.com/seanb4t/engram/internal/flags"
 	"github.com/seanb4t/engram/internal/server"
 	"github.com/seanb4t/engram/internal/telemetry"
@@ -45,11 +48,27 @@ func init() {
 	rootCmd.AddCommand(workerCmd)
 }
 
+// workerStore is the store of every job: the scan of each job plus the job
+// write.
+type workerStore interface {
+	worker.DueStore
+	worker.RevalidateStore
+}
+
 // workerBackend is the store that engram worker opens: the job store
 // surface plus the health check of the readiness route.
 type workerBackend interface {
-	worker.DueStore
+	workerStore
 	HealthCheck(ctx context.Context) error
+}
+
+// workerJobSettings are the parsed settings of the jobs.
+type workerJobSettings struct {
+	dueInterval, dueLead time.Duration
+	revalidateInterval   time.Duration
+	revalidate           worker.RevalidateSettings
+	// egress is the shared egress settings of the revalidation job.
+	egress config.EgressSettings
 }
 
 // The seams of engram worker that the command tests replace.
@@ -82,8 +101,14 @@ func runWorker(cmd *cobra.Command) error {
 		return usageErrorf("%w", err)
 	}
 	names, _ := cfg.WorkerJobs()
-	interval, _ := cfg.DueInterval()
-	lead, _ := cfg.DueExpiryLead()
+	js := workerJobSettings{}
+	js.dueInterval, _ = cfg.DueInterval()
+	js.dueLead, _ = cfg.DueExpiryLead()
+	if slices.Contains(names, config.WorkerJobRevalidate) {
+		if js, err = revalidateSettings(cfg, js); err != nil {
+			return usageErrorf("%w", err)
+		}
+	}
 	if err := cfg.Flags.Validate(); err != nil {
 		return usageErrorf("%w", err)
 	}
@@ -132,7 +157,7 @@ func runWorker(cmd *cobra.Command) error {
 		Metrics:     telemetry.NewWorkerMetrics(meter),
 		Logger:      logger,
 	}
-	jobs := workerJobs(names, st, interval, lead, opts)
+	jobs := workerJobs(names, st, js, opts)
 
 	if workerOnce {
 		if err := worker.RunOnce(cmd.Context(), jobs, opts); err != nil {
@@ -188,16 +213,54 @@ func runWorker(cmd *cobra.Command) error {
 	return stopErr
 }
 
+// revalidateSettings parses the settings of the revalidation job and builds
+// its provider over the shared egress settings (design D7).
+func revalidateSettings(cfg *config.Config, js workerJobSettings) (workerJobSettings, error) {
+	var err error
+	if js.revalidateInterval, err = cfg.RevalidateInterval(); err != nil {
+		return js, err
+	}
+	if js.revalidate.Batch, err = cfg.RevalidateBatch(); err != nil {
+		return js, err
+	}
+	if js.revalidate.Limits.MaxAge, err = cfg.RevalidateMaxAge(); err != nil {
+		return js, err
+	}
+	if js.revalidate.Limits.NoValidator, err = cfg.RevalidateNoValidatorLimits(); err != nil {
+		return js, err
+	}
+	if js.egress, err = cfg.EgressSettings(); err != nil {
+		return js, err
+	}
+	js.revalidate.Allow = js.egress.Allow
+	return js, nil
+}
+
+// newRevalidateProvider builds the fetch provider of the revalidation job:
+// the builtin provider over the egress guard, with the job's User-Agent.
+// Only tests pass a non-zero opt.
+func newRevalidateProvider(eg config.EgressSettings, opt egress.Options) fetch.Provider {
+	return fetch.NewBuiltin(egress.New(eg.Allow, eg.Timeout, eg.MaxBytes, worker.RevalidateUserAgent, opt), nil)
+}
+
 // workerJobs builds the jobs that names enable, in the given order.
-func workerJobs(names []string, st worker.DueStore, interval, lead time.Duration, opts worker.Options) []worker.Job {
+func workerJobs(names []string, st workerStore, js workerJobSettings, opts worker.Options) []worker.Job {
 	jobs := make([]worker.Job, 0, len(names))
 	for _, name := range names {
-		if name == "due" {
+		switch name {
+		case config.WorkerJobDue:
 			jobs = append(jobs, worker.Job{
-				Name:     "due",
-				Interval: interval,
+				Name:     config.WorkerJobDue,
+				Interval: js.dueInterval,
 				Flag:     flags.WorkerDue,
-				Run:      worker.DueJob(st, lead, interval, opts.Clock.Now, opts.Metrics),
+				Run:      worker.DueJob(st, js.dueLead, js.dueInterval, opts.Clock.Now, opts.Metrics),
+			})
+		case config.WorkerJobRevalidate:
+			jobs = append(jobs, worker.Job{
+				Name:     config.WorkerJobRevalidate,
+				Interval: js.revalidateInterval,
+				Flag:     flags.WorkerRevalidate,
+				Run:      worker.RevalidateJob(st, newRevalidateProvider(js.egress, egress.Options{}), js.revalidate, opts.Clock.Now, opts.Metrics),
 			})
 		}
 	}

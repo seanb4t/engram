@@ -445,6 +445,9 @@ func (m *consoleModel) previewContent(w int) []string {
 		if ww := windowWords(r, now); ww != "" {
 			state += " · " + ww
 		}
+		if reason := r.GetStaleReason(); reason != "" {
+			state += " · stale: " + consoleText(reason, false)
+		}
 		out = append(out, st.warning.Render(clip("state: "+state, w)))
 	}
 	if sb := r.GetSupersededBy(); sb != "" {

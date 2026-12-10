@@ -295,4 +295,42 @@ func TestJobStoreAllowlist(t *testing.T) {
 			t.Fatalf("record changed:\nbefore %+v\nafter  %+v", before, after)
 		}
 	})
+	// The revalidation allowlist: a write of any key outside it fails
+	// before the store, the due keys included ("A job cannot write a key of
+	// another job"). The record is marked, so the mark clause matches.
+	mark := now.Add(-time.Minute)
+	n := store.Memory{
+		ID: uuid.NewString(), Content: "keep me", Scope: "discovery:repo:a", Category: "discovery", Kind: "source",
+		Owner: "alice", Actor: "alice", CreatedAt: now, RevalidateRequestedAt: &mark,
+		Citations: []store.Citation{{Kind: "url", Ref: "https://pkg.go.dev/net/http"}},
+	}
+	if err := st.Upsert(ctx, n, []float32{0.1, 0.2, 0.3}); err != nil {
+		t.Fatal(err)
+	}
+	noteBefore, err := st.Get(ctx, n.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := revalidateJobStore(st)
+	for _, key := range []string{
+		store.DueNoticedKindKey, store.DueNoticedAtKey, "content", "summary", "tags", "owner", "scope",
+		"visibility", "citations", "archived_at", "superseded_by", "not_after", "source_baseline_at",
+	} {
+		t.Run("revalidate "+key, func(t *testing.T) {
+			err := rs.SetServerFields(ctx, n.ID, store.RevalidateReadMatch(mark, nil), map[string]any{key: "x"})
+			if !errors.Is(err, ErrKeyNotAllowed) {
+				t.Fatalf("SetServerFields(%s) = %v, want ErrKeyNotAllowed", key, err)
+			}
+			if after, _ := st.Get(ctx, n.ID); !reflect.DeepEqual(noteBefore, after) {
+				t.Fatalf("record changed:\nbefore %+v\nafter  %+v", noteBefore, after)
+			}
+		})
+	}
+	t.Run("revalidate allowed keys", func(t *testing.T) {
+		for _, key := range []string{store.URLPinsKey, store.StaleAtKey, store.StaleReasonKey, store.RevalidateRequestedAtKey, store.RevalidatedAtKey} {
+			if !revalidateJobKey(key) {
+				t.Errorf("%s is outside the revalidation allowlist", key)
+			}
+		}
+	})
 }

@@ -40,12 +40,13 @@ type fakeWorkerStore struct {
 
 	scans   atomic.Int32
 	scanned chan time.Time // the clock time of each scan
+	marked  chan time.Time // the clock time of each scan of the marks
 	mu      sync.Mutex
 	stamps  map[string]map[string]any
 }
 
 func newFakeWorkerStore() *fakeWorkerStore {
-	return &fakeWorkerStore{scanned: make(chan time.Time, 100), stamps: map[string]map[string]any{}}
+	return &fakeWorkerStore{scanned: make(chan time.Time, 100), marked: make(chan time.Time, 100), stamps: map[string]map[string]any{}}
 }
 
 func (f *fakeWorkerStore) ScanDueUnnoticed(ctx context.Context, now time.Time, _ time.Duration, fn func(store.DueCandidate) error) error {
@@ -81,6 +82,13 @@ func (f *fakeWorkerStore) SetServerFields(_ context.Context, id string, _ store.
 }
 
 func (f *fakeWorkerStore) HealthCheck(context.Context) error { return f.healthErr }
+
+// ListMarked records the clock time of the scan of the revalidation job and
+// returns no mark.
+func (f *fakeWorkerStore) ListMarked(context.Context, int) ([]store.Memory, error) {
+	f.marked <- workerClock.Now()
+	return nil, nil
+}
 
 type lockedBuffer struct {
 	mu sync.Mutex
@@ -249,6 +257,52 @@ func TestWorkerCommand(t *testing.T) {
 		}
 	})
 
+	t.Run("The revalidation job is enabled", func(t *testing.T) {
+		const due, revalidate = 7 * time.Minute, 11 * time.Minute
+		h := newWorkerHarness(t, map[string]string{
+			"ENGRAM_WORKER_JOBS":          "due,revalidate",
+			"ENGRAM_EGRESS_ALLOWED_HOSTS": "pkg.go.dev",
+			"ENGRAM_FLAGS":                `{"worker.due":{"default":"on"},"worker.revalidate":{"default":"on"}}`,
+			"ENGRAM_DUE_INTERVAL":         due.String(),
+			"ENGRAM_REVALIDATE_INTERVAL":  revalidate.String(),
+		})
+		fc := clockwork.NewFakeClock()
+		workerClock = fc
+		h.start()
+		firstDue, firstMark := <-h.fake.scanned, <-h.fake.marked
+		var dueGap, markGap time.Duration
+		// The clock moves one minute at a time until each job ran twice. A
+		// gap can pass its interval but can never be shorter, as in "The due
+		// job is enabled".
+		for i := 0; dueGap == 0 || markGap == 0; i++ {
+			select {
+			case next := <-h.fake.scanned:
+				if dueGap == 0 {
+					dueGap = next.Sub(firstDue)
+				}
+			case next := <-h.fake.marked:
+				if markGap == 0 {
+					markGap = next.Sub(firstMark)
+				}
+			default:
+				if i == 1000 {
+					t.Fatal("no second run of each job after 1000 minutes")
+				}
+				if err := fc.BlockUntilContext(t.Context(), 2); err != nil {
+					t.Fatal(err)
+				}
+				fc.Advance(time.Minute)
+				runtime.Gosched()
+			}
+		}
+		if dueGap < due || dueGap >= 8*due {
+			t.Fatalf("due job: second run %s after the first, want at least %s and under %s", dueGap, due, 8*due)
+		}
+		if markGap < revalidate || markGap >= 8*revalidate {
+			t.Fatalf("revalidate job: second run %s after the first, want at least %s and under %s", markGap, revalidate, 8*revalidate)
+		}
+	})
+
 	t.Run("No job is enabled", func(t *testing.T) {
 		h := newWorkerHarness(t, map[string]string{"ENGRAM_WORKER_JOBS": ""})
 		_, _, err := runClient(t, "worker")
@@ -259,9 +313,9 @@ func TestWorkerCommand(t *testing.T) {
 	})
 
 	t.Run("An unknown job name", func(t *testing.T) {
-		h := newWorkerHarness(t, map[string]string{"ENGRAM_WORKER_JOBS": "due,revalidate"})
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_WORKER_JOBS": "due,sweep"})
 		_, _, err := runClient(t, "worker")
-		wantUsage(t, err, "ENGRAM_WORKER_JOBS", "revalidate")
+		wantUsage(t, err, "ENGRAM_WORKER_JOBS", "sweep")
 		if h.storeCalls.Load() != 0 {
 			t.Fatal("the worker opened the store")
 		}
@@ -316,6 +370,46 @@ func TestWorkerCommand(t *testing.T) {
 		base := h.start()
 		if got := httpStatus(t, http.MethodPost, base+"/mcp"); got != http.StatusNotFound {
 			t.Fatalf("POST /mcp = %d, want 404", got)
+		}
+	})
+
+	t.Run("Each job reads its own flag", func(t *testing.T) {
+		const due, revalidate = 7 * time.Minute, 11 * time.Minute
+		h := newWorkerHarness(t, map[string]string{
+			"ENGRAM_WORKER_JOBS":          "due,revalidate",
+			"ENGRAM_EGRESS_ALLOWED_HOSTS": "pkg.go.dev",
+			"ENGRAM_FLAGS":                `{"worker.due":{"default":"on"},"worker.revalidate":{"default":"off"}}`,
+			"ENGRAM_DUE_INTERVAL":         due.String(),
+			"ENGRAM_REVALIDATE_INTERVAL":  revalidate.String(),
+		})
+		fc := clockwork.NewFakeClock()
+		workerClock = fc
+		h.start()
+		// The clock moves one minute at a time for three intervals of the
+		// revalidation job, and until the due job ran three times.
+		scans, minutes := 0, 0
+		for scans < 3 || minutes < 3*int(revalidate/time.Minute) {
+			select {
+			case <-h.fake.scanned:
+				scans++
+				continue
+			default:
+			}
+			if minutes == 1000 {
+				t.Fatal("no third due run after 1000 minutes")
+			}
+			if err := fc.BlockUntilContext(t.Context(), 2); err != nil {
+				t.Fatal(err)
+			}
+			fc.Advance(time.Minute)
+			minutes++
+			runtime.Gosched()
+		}
+		if err := h.shutdown(); err != nil {
+			t.Fatalf("exit: %v", err)
+		}
+		if n := len(h.fake.marked); n != 0 {
+			t.Fatalf("the revalidation job read the marks %d times with worker.revalidate off", n)
 		}
 	})
 
@@ -406,6 +500,15 @@ func TestWorkerCommand(t *testing.T) {
 		}
 	})
 
+	t.Run("A batch above the ceiling", func(t *testing.T) {
+		h := newWorkerHarness(t, map[string]string{"ENGRAM_REVALIDATE_BATCH": "201"})
+		_, _, err := runClient(t, "worker")
+		wantUsage(t, err, "ENGRAM_REVALIDATE_BATCH")
+		if h.storeCalls.Load() != 0 {
+			t.Fatal("the worker opened the store")
+		}
+	})
+
 	t.Run("Bounds are accepted", func(t *testing.T) {
 		newWorkerHarness(t, map[string]string{"ENGRAM_DUE_INTERVAL": "10s", "ENGRAM_DUE_EXPIRY_LEAD": "720h"})
 		if _, _, err := runClient(t, "worker", "--once"); err != nil {
@@ -414,4 +517,7 @@ func TestWorkerCommand(t *testing.T) {
 	})
 }
 
-var _ worker.DueStore = (*fakeWorkerStore)(nil)
+var (
+	_ worker.DueStore        = (*fakeWorkerStore)(nil)
+	_ worker.RevalidateStore = (*fakeWorkerStore)(nil)
+)

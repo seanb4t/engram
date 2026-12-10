@@ -154,7 +154,8 @@ update, and it upserts the whole payload from the caller's snapshot. So its in-l
 the five job keys (`url_pins`, `stale_at`, `stale_reason`, `revalidate_requested_at` and
 `revalidated_at`) from the fresh record, as it copies the due marks, and a job write that lands
 after the snapshot survives an update that sends no `content`. It also writes
-`source_baseline_at`, the write time, which the next first check compares against (D6). The
+`source_baseline_at`, the write time in epoch nanoseconds, which the next first check compares
+against (D6) and which the job's write matches (D5). The
 owner-write path writes `source_baseline_at`, so no job writes it. Removing the mark also drops
 the result of a check that is in progress (D5).
 
@@ -267,9 +268,13 @@ For each record, the job admits each `url` citation with `Allowlist.Admit` (D7) 
 `Check`, merges the outcomes and writes, as `DueJob` scans, calls `store.DueKindOf` and writes.
 It then writes
 `url_pins`, `revalidated_at`, any stale keys and `revalidate_requested_at: null` in one
-`SetServerFields` call. The match is `store.RevalidateMarkMatch(mark)`: the record still carries
-the mark value that the job read. An owner content write removes the mark (D2), so after such a
-write the job's write lands on no record. The scan reads the mark with an integer range filter,
+`SetServerFields` call. The match is `store.RevalidateReadMatch(mark, baseline)`: the record
+still carries the mark value and the `source_baseline_at` value that the job read, or no baseline
+when it read none. An owner content write removes the mark and sets a new baseline (D2), so after
+such a write the job's write lands on no record. The baseline carries the guard, because the mark
+is a queue entry in epoch seconds: a lookup after the owner write can set a new mark with the
+value of the old one. The baseline is in epoch nanoseconds, so two owner writes do not share it.
+The scan reads the mark with an integer range filter,
 which skips a null value, and every reader treats a null mark as absent. A run on a state with no
 marks sends nothing and writes nothing.
 
@@ -277,6 +282,11 @@ marks sends nothing and writes nothing.
   test only through the job runner, and the worker package gains policy that `DueJob` keeps out.
 - Alternative: add a `ClearServerFields` method to `JobStore`. Rejected. `TestJobStoreMethodSet`
   pins one method, and the null write does the same work.
+- Alternative: match the mark alone, as the first implementation did. Rejected. An owner write
+  and a new mark in the second of the read mark let the old result land on the new content.
+- Alternative: store the mark in nanoseconds and keep it as the guard. Rejected. The mark is a
+  queue entry that a lookup rewrites, and the guard belongs on the content that the result
+  describes.
 - Alternative: write with no match and accept a lost update, as the first plan did. Rejected.
   The match costs one filter condition and keeps old pins off new content.
 - Alternative: an `ENGRAM_REVALIDATE` switch inside the job. Rejected. The worker role gives each

@@ -100,3 +100,29 @@ func (c *Config) validateFetch() []error {
 	}
 	return errs
 }
+
+// EgressSettings is the parsed egress configuration shared by every caller
+// of the outbound guard.
+type EgressSettings struct {
+	Allow    egress.Allowlist
+	Timeout  time.Duration
+	MaxBytes int64
+}
+
+// EgressSettings returns ENGRAM_EGRESS_ALLOWED_HOSTS, ENGRAM_EGRESS_TIMEOUT
+// and ENGRAM_EGRESS_MAX_BYTES, parsed and in range.
+func (c *Config) EgressSettings() (EgressSettings, error) {
+	allow, err := egress.ParseAllowlist(c.Egress.AllowedHosts)
+	if err != nil {
+		return EgressSettings{}, fmt.Errorf("ENGRAM_EGRESS_ALLOWED_HOSTS: %w", err)
+	}
+	timeout, err := ParseDurationRange(c.Egress.Timeout, EgressTimeoutFloor, EgressTimeoutCeiling)
+	if err != nil {
+		return EgressSettings{}, fmt.Errorf("ENGRAM_EGRESS_TIMEOUT: %w", err)
+	}
+	maxBytes, err := ParseIntRange(c.Egress.MaxBytes, EgressMaxBytesMin, EgressMaxBytesMax)
+	if err != nil {
+		return EgressSettings{}, fmt.Errorf("ENGRAM_EGRESS_MAX_BYTES: %w", err)
+	}
+	return EgressSettings{Allow: allow, Timeout: timeout, MaxBytes: int64(maxBytes)}, nil
+}

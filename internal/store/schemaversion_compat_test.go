@@ -366,7 +366,7 @@ func runCompatRow(ctx context.Context, t *testing.T, s *Store, row compatRow) {
 	if err != nil {
 		t.Fatalf("FetchForUpdate active: %v", err)
 	}
-	if err := s.Update(ctx, curActive, activeMem.Content+" (updated)", nil, nil, nil, activeVec); err != nil {
+	if err := s.Update(ctx, curActive, activeMem.Content+" (updated)", nil, nil, nil, false, activeVec); err != nil {
 		t.Fatalf("Update active: %v", err)
 	}
 	updatedActive, err := s.Get(ctx, activeID)

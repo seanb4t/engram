@@ -13,7 +13,7 @@ import (
 	"pgregory.net/rapid"
 )
 
-var canonicalStateOrder = []string{"archived", "superseded", "expired", "scheduled"}
+var canonicalStateOrder = []string{"archived", "superseded", "expired", "stale", "scheduled"}
 
 // windowOffset draws an optional bound around now, with now itself as a
 // likely value because the boundaries are where the rules differ.
@@ -36,6 +36,9 @@ func TestPropertyDerivedState(t *testing.T) {
 			succ := "0123456789"
 			m.SupersededBy = &succ
 		}
+		if rapid.Bool().Draw(t, "stale") {
+			m.StaleAt, m.StaleReason = timestamppb.New(now), "changed"
+		}
 
 		expired := m.NotAfter != nil && !m.NotAfter.AsTime().After(now)
 		var want []string
@@ -44,6 +47,7 @@ func TestPropertyDerivedState(t *testing.T) {
 			case w == "archived" && m.ArchivedAt != nil,
 				w == "superseded" && m.SupersededBy != nil,
 				w == "expired" && expired,
+				w == "stale" && m.StaleAt != nil,
 				w == "scheduled" && !expired && m.NotBefore != nil && m.NotBefore.AsTime().After(now):
 				want = append(want, w)
 			}
@@ -56,4 +60,30 @@ func TestPropertyDerivedState(t *testing.T) {
 			t.Fatalf("expired did not suppress scheduled: %v", got)
 		}
 	})
+}
+
+// TestDerivedStateOrder covers the requirement "Five derived states in one
+// canonical order".
+func TestDerivedStateOrder(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	past, future := timestamppb.New(now.Add(-time.Hour)), timestamppb.New(now.Add(time.Hour))
+	succ := "0123456789"
+	for _, tc := range []struct {
+		name string
+		m    *engramv1.Memory
+		want string
+	}{
+		{"A stale record alone", &engramv1.Memory{StaleAt: past}, "stale"},
+		{"Archived and stale", &engramv1.Memory{ArchivedAt: past, StaleAt: past}, "archived,stale"},
+		{"Expired and stale", &engramv1.Memory{NotAfter: past, StaleAt: past}, "expired,stale"},
+		{"Stale and scheduled", &engramv1.Memory{NotBefore: future, StaleAt: past}, "stale,scheduled"},
+		{"All five conditions", &engramv1.Memory{ArchivedAt: past, SupersededBy: &succ, StaleAt: past, NotAfter: past, NotBefore: future},
+			"archived,superseded,expired,stale"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := memoryStateCell(tc.m, now); got != tc.want {
+				t.Fatalf("state = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }

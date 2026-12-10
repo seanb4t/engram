@@ -208,52 +208,55 @@ func RegisterSummaryQueueDepth(m metric.Meter, depth func() int64) {
 	)
 }
 
-// UsageQueueMetrics holds the STATIC instruments for the async get-path
-// usage-signal incrementer (D-10): per-outcome counters only. Built once from
-// the global meter in serve.go, mirroring NewSummaryQueueMetrics. Deliberately
-// has NO retried counter — D-10 mandates single-attempt, no retry, so a failed
-// increment is simply lost (Failed is incremented and the record is dropped).
-type UsageQueueMetrics struct {
+// IDQueueMetrics holds the STATIC instruments of one id queue of the server:
+// per-outcome counters only. The usage queue (D-10) counts as
+// engram.usage_queue.* and the revalidation mark queue as
+// engram.revalidate_queue.*. Built once from the global meter in serve.go,
+// mirroring NewSummaryQueueMetrics. Deliberately has NO retried counter: a
+// queue makes a single attempt, so a failed write is simply lost.
+type IDQueueMetrics struct {
 	enqueued metric.Int64Counter
 	dropped  metric.Int64Counter
 	failed   metric.Int64Counter
 }
 
-// NewUsageQueueMetrics constructs the static enqueue/drop/fail counters from
-// m. Instrument creation errors are ignored: a nil instrument from the no-op
-// provider still records safely (same idiom as NewSummaryQueueMetrics).
-func NewUsageQueueMetrics(m metric.Meter) *UsageQueueMetrics {
-	enqueued, _ := m.Int64Counter("engram.usage_queue.enqueued")
-	dropped, _ := m.Int64Counter("engram.usage_queue.dropped")
-	failed, _ := m.Int64Counter("engram.usage_queue.failed")
-	return &UsageQueueMetrics{enqueued: enqueued, dropped: dropped, failed: failed}
+// NewIDQueueMetrics constructs the static enqueue/drop/fail counters from m,
+// named prefix.enqueued, prefix.dropped and prefix.failed. Instrument
+// creation errors are ignored: a nil instrument from the no-op provider
+// still records safely (same idiom as NewSummaryQueueMetrics).
+func NewIDQueueMetrics(m metric.Meter, prefix string) *IDQueueMetrics {
+	enqueued, _ := m.Int64Counter(prefix + ".enqueued")
+	dropped, _ := m.Int64Counter(prefix + ".dropped")
+	failed, _ := m.Int64Counter(prefix + ".failed")
+	return &IDQueueMetrics{enqueued: enqueued, dropped: dropped, failed: failed}
 }
 
-// Enqueued counts one record successfully enqueued for async access-count
-// increment.
-func (u *UsageQueueMetrics) Enqueued(ctx context.Context) {
+// Enqueued counts one record id successfully enqueued.
+func (u *IDQueueMetrics) Enqueued(ctx context.Context) {
 	u.enqueued.Add(ctx, 1)
 }
 
 // Dropped counts one record that could not be enqueued (queue full or closed).
-func (u *UsageQueueMetrics) Dropped(ctx context.Context) {
+func (u *IDQueueMetrics) Dropped(ctx context.Context) {
 	u.dropped.Add(ctx, 1)
 }
 
-// Failed counts one increment attempt that errored. There is no retry (D-10):
+// Failed counts one write attempt that errored. There is no retry (D-10):
 // the attempt is simply lost.
-func (u *UsageQueueMetrics) Failed(ctx context.Context) {
+func (u *IDQueueMetrics) Failed(ctx context.Context) {
 	u.failed.Add(ctx, 1)
 }
 
 // WorkerMetrics holds the instruments of engram worker: one run counter by
 // job and outcome (ok, error or disabled), one run-duration histogram by
-// job, and the due job's noticed counter by kind. Built once from the global
+// job, the due job's noticed counter by kind, and the revalidation job's
+// check counter by outcome and failure class. Built once from the global
 // meter, mirroring NewSummaryQueueMetrics.
 type WorkerMetrics struct {
 	runs     metric.Int64Counter
 	duration metric.Float64Histogram
 	noticed  metric.Int64Counter
+	checks   metric.Int64Counter
 }
 
 // NewWorkerMetrics constructs the worker instruments from m. Instrument
@@ -264,7 +267,9 @@ func NewWorkerMetrics(m metric.Meter) *WorkerMetrics {
 	duration, _ := m.Float64Histogram("engram.worker.job.duration",
 		metric.WithUnit("s"), metric.WithDescription("worker job run duration"))
 	noticed, _ := m.Int64Counter("engram.due.noticed")
-	return &WorkerMetrics{runs: runs, duration: duration, noticed: noticed}
+	checks, _ := m.Int64Counter("engram.revalidate.checks",
+		metric.WithDescription("revalidation checks of url citations by outcome and failure class"))
+	return &WorkerMetrics{runs: runs, duration: duration, noticed: noticed, checks: checks}
 }
 
 // Run counts one run of job with its outcome and, unless the run was
@@ -287,4 +292,13 @@ func (w *WorkerMetrics) Noticed(ctx context.Context, kind string) {
 		return
 	}
 	w.noticed.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", kind)))
+}
+
+// Checked counts one check of a url citation by the revalidation job, with
+// its outcome and, for a failed check, its failure class (empty otherwise).
+func (w *WorkerMetrics) Checked(ctx context.Context, outcome, class string) {
+	if w == nil {
+		return
+	}
+	w.checks.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome), attribute.String("class", class)))
 }

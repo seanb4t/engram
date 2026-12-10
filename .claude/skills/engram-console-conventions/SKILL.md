@@ -62,7 +62,7 @@ mono size in the console, not a token that does not exist.
 by `cmd/engram/memory_state.go` on the Go side — each surface has its own test proving the
 derivation agrees).
 
-- **Canonical order:** `archived › superseded › expired › scheduled` — this is
+- **Canonical order:** `archived › superseded › expired › stale › scheduled` — this is
   `memorystate.ts`'s exported `STATE_WORD_ORDER` constant. Every renderer filters that constant
   rather than ordering state words itself.
 - `expired` is evaluated before `scheduled` and, when both windows would otherwise apply
@@ -76,9 +76,13 @@ derivation agrees).
   contrast requirement. An active/opened row (background `var(--selected)`) falls back to the
   same `--muted-foreground` treatment for its category word even when NOT dim, since the raw
   category hues also fail against that tinted background. `scheduled` alone never dims — it
-  describes a record's future, not its past.
-- **Chip colour:** neutral mono chip by default; `expired` in `--warning`; `scheduled` in
-  `--primary`; `superseded` and `archived` stay neutral.
+  describes a record's future, not its past. `stale` never dims either, and never removes a dim
+  that another state adds: a stale discovery is live, its cited source changed
+  (discovery-source-revalidation). `expired stale` is drawn muted, `stale` alone is not.
+- **Chip colour:** neutral mono chip by default; `expired` and `stale` in `--warning`;
+  `scheduled` in `--primary`; `superseded` and `archived` stay neutral. The State section of the
+  detail pane shows a stale record's `stale_at` and `stale_reason` (`changed`, `gone` or
+  `unverified`).
 - **Overflow:** state chips first try to fit; on overflow they collapse to `first +N` (the
   ResizeObserver-driven `statesCollapsed` logic in `ResultRow.svelte`), never wrap or scroll. The
   full list is always available via the chip row's `title` tooltip.

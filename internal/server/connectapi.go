@@ -43,9 +43,19 @@ func citationsToProto(cs []store.Citation) []*engramv1.Citation {
 	}
 	out := make([]*engramv1.Citation, len(cs))
 	for i, c := range cs {
-		out[i] = &engramv1.Citation{Kind: c.Kind, Ref: c.Ref, Locator: c.Locator, Pin: c.Pin, Excerpt: c.Excerpt}
+		out[i] = &engramv1.Citation{Kind: c.Kind, Ref: c.Ref, Locator: c.Locator, Pin: c.Pin, Excerpt: c.Excerpt, UrlPin: urlPinToProto(c.URLPin)}
 	}
 	return out
+}
+
+func urlPinToProto(p *store.URLPin) *engramv1.UrlPin {
+	if p == nil {
+		return nil
+	}
+	return &engramv1.UrlPin{
+		Ref: p.Ref, Etag: p.ETag, LastModified: p.LastModified, ContentHash: p.ContentHash, MediaClass: p.MediaClass,
+		FetchedAt: timestamppb.New(p.FetchedAt), CheckedAt: timestamppb.New(p.CheckedAt),
+	}
 }
 
 func memoryToProto(m store.Memory) *engramv1.Memory {
@@ -121,6 +131,8 @@ func memoryToProto(m store.Memory) *engramv1.Memory {
 		Providers:       m.Providers,
 		Origin:          m.Origin,
 		Notice:          m.Notice,
+		StaleAt:         optionalTimestamp(m.StaleAt),
+		StaleReason:     m.StaleReason,
 	}
 }
 

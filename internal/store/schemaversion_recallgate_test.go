@@ -611,6 +611,10 @@ var otherNonRecallEmitters = []recallEmissionClassification{
 		enclosingFunc: "Store.MintShortID",
 		justification: "Emits Count (store.go:2705). A collision probe on a candidate short id during minting. It reads no caller-visible result set.",
 	},
+	{
+		enclosingFunc: "Store.ListMarked",
+		justification: "Emits Scroll (revalidate.go): the oldest-first scan of open revalidation marks for the worker job (discovery-source-revalidation D5). It serves no caller and returns no recall result set, and a version condition here would only skip a mark.",
+	},
 }
 
 func classificationNames(cs []recallEmissionClassification) map[string]bool {

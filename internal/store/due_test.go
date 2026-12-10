@@ -489,7 +489,7 @@ func TestDueMarksSurviveStaleUpdate(t *testing.T) {
 	// update applies a content edit from a snapshot read before the marks.
 	update := func(f *dueFixture, cur Memory) Memory {
 		f.t.Helper()
-		if err := s.Update(f.ctx, cur, "edited", nil, nil, nil, []float32{0.2, 0.3, 0.4}); err != nil {
+		if err := s.Update(f.ctx, cur, "edited", nil, nil, nil, false, []float32{0.2, 0.3, 0.4}); err != nil {
 			f.t.Fatalf("Update: %v", err)
 		}
 		got, err := s.Get(f.ctx, cur.ID)

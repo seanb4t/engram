@@ -29,7 +29,7 @@ func (q *summaryQueue) Wait() {
 // reached a terminal fill outcome (success, error, or a recovered panic) —
 // the deterministic drain seam tests use instead of time.Sleep polling.
 // Nil-safe no-op on a disabled queue.
-func (q *usageQueue) Wait() {
+func (q *idQueue) Wait() {
 	if q == nil {
 		return
 	}

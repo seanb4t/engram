@@ -6,13 +6,20 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 // reads, so neither surface can render a word the other cannot express —
 // deliberately NOT a shared table, each surface has its own test proving
 // the derivation.
-export type RecordStateWord = 'archived' | 'superseded' | 'expired' | 'scheduled';
+export type RecordStateWord = 'archived' | 'superseded' | 'expired' | 'stale' | 'scheduled';
 
 // Canonical order (descending operator-action finality, per the UI-SPEC):
 // archived is a deliberate terminal action, superseded has a live successor
-// to follow, expired is a lapsed window nobody corrected, scheduled is the
-// least severe (a live record, early).
-export const STATE_WORD_ORDER: readonly RecordStateWord[] = ['archived', 'superseded', 'expired', 'scheduled'];
+// to follow, expired is a lapsed window nobody corrected, stale is a cited
+// source that changed since the record was written, scheduled is the least
+// severe (a live record, early).
+export const STATE_WORD_ORDER: readonly RecordStateWord[] = [
+  'archived',
+  'superseded',
+  'expired',
+  'stale',
+  'scheduled'
+];
 
 // Boundary comparisons mirror internal/store's activeWindowConditions
 // exactly: not_before uses an inclusive Lte bound (not_before === now is
@@ -41,6 +48,9 @@ export function memoryStateWords(m: Memory, now: Date = new Date()): RecordState
     applicable.add('expired');
     expired = true;
   }
+  // stale_at present -> stale. It is independent of the other four: it never
+  // suppresses a word and no word suppresses it.
+  if (m.staleAt) applicable.add('stale');
   if (!expired && m.notBefore && timestampDate(m.notBefore).getTime() > now.getTime()) {
     applicable.add('scheduled');
   }
@@ -48,8 +58,9 @@ export function memoryStateWords(m: Memory, now: Date = new Date()): RecordState
 }
 
 // A record is dimmed iff it is PAST — archived, superseded, or expired.
-// scheduled describes a record's future, so it never dims and never
-// suppresses a dim contributed by another state.
+// scheduled describes a record's future and stale a changed source of a
+// live record, so neither dims, and neither suppresses a dim contributed by
+// another state.
 export function isPastState(words: RecordStateWord[]): boolean {
   return words.includes('archived') || words.includes('superseded') || words.includes('expired');
 }

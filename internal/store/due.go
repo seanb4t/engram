@@ -469,7 +469,8 @@ func (s *Store) ScanDueUnnoticed(ctx context.Context, now time.Time, lead time.D
 // touches. A job's own allowlist in internal/worker is a subset of it.
 func serverFieldKey(key string) bool {
 	switch key {
-	case dueNoticedKindKey, dueNoticedAtKey:
+	case dueNoticedKindKey, dueNoticedAtKey,
+		URLPinsKey, StaleAtKey, StaleReasonKey, RevalidateRequestedAtKey, RevalidatedAtKey:
 		return true
 	}
 	return false

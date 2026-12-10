@@ -16,20 +16,20 @@ import (
 	"github.com/seanb4t/engram/internal/telemetry"
 )
 
-// newTestUsageMetrics builds a *telemetry.UsageQueueMetrics backed by a
+// newTestUsageMetrics builds a *telemetry.IDQueueMetrics backed by a
 // manual reader so tests can assert exact counter values, mirroring
 // newTestMetrics in summaryqueue_test.go.
-func newTestUsageMetrics(t *testing.T) (*telemetry.UsageQueueMetrics, *metric.ManualReader) {
+func newTestUsageMetrics(t *testing.T) (*telemetry.IDQueueMetrics, *metric.ManualReader) {
 	t.Helper()
 	reader := metric.NewManualReader()
 	mp := metric.NewMeterProvider(metric.WithReader(reader))
-	return telemetry.NewUsageQueueMetrics(mp.Meter("test")), reader
+	return telemetry.NewIDQueueMetrics(mp.Meter("test"), "engram.usage_queue"), reader
 }
 
 // usageShutdownWithinBudget runs q.Shutdown bounded by a fresh
 // context.WithTimeout and fails the test if it takes appreciably longer than
 // budget — a sleep-free way to bound test cleanup deterministically.
-func usageShutdownWithinBudget(t *testing.T, q *usageQueue, budget time.Duration) {
+func usageShutdownWithinBudget(t *testing.T, q *idQueue, budget time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	defer cancel()
@@ -47,7 +47,7 @@ func TestUsageQueueNeverBlocksWrite(t *testing.T) {
 		return nil
 	}
 	metrics, _ := newTestUsageMetrics(t)
-	q := newUsageQueue(1, 1, metrics, fill)
+	q := newIDQueue(1, 1, metrics, fill)
 	q.Start(context.Background())
 	t.Cleanup(func() {
 		close(release)
@@ -78,7 +78,7 @@ func TestUsageQueueDropsWhenFull(t *testing.T) {
 		return nil
 	}
 	metrics, reader := newTestUsageMetrics(t)
-	q := newUsageQueue(1, capacity, metrics, fill)
+	q := newIDQueue(1, capacity, metrics, fill)
 
 	start := time.Now()
 	for i := range capacity + overflow {
@@ -106,7 +106,7 @@ func TestUsageQueueSingleAttemptNoRetry(t *testing.T) {
 		return fmt.Errorf("increment failed")
 	}
 	metrics, reader := newTestUsageMetrics(t)
-	q := newUsageQueue(1, 8, metrics, fill)
+	q := newIDQueue(1, 8, metrics, fill)
 	q.Start(context.Background())
 	t.Cleanup(func() { usageShutdownWithinBudget(t, q, 2*time.Second) })
 
@@ -142,7 +142,7 @@ func TestUsageQueuePanicDoesNotWedgeWait(t *testing.T) {
 		return nil
 	}
 	metrics, reader := newTestUsageMetrics(t)
-	q := newUsageQueue(2, 8, metrics, fill)
+	q := newIDQueue(2, 8, metrics, fill)
 	q.Start(context.Background())
 	t.Cleanup(func() { usageShutdownWithinBudget(t, q, 2*time.Second) })
 
@@ -177,7 +177,7 @@ func TestUsageQueueShutdownDrainsWithinBudget(t *testing.T) {
 		return nil
 	}
 	metrics, _ := newTestUsageMetrics(t)
-	q := newUsageQueue(1, 1, metrics, fill)
+	q := newIDQueue(1, 1, metrics, fill)
 	q.Start(context.Background())
 	q.tryEnqueue("stuck")
 
@@ -203,7 +203,7 @@ func TestUsageQueueShutdownDrainsWithinBudget(t *testing.T) {
 // call must not double-close ch. Run with -race.
 func TestUsageQueueEnqueueAfterShutdownIsDroppedNotPanic(t *testing.T) {
 	metrics, reader := newTestUsageMetrics(t)
-	q := newUsageQueue(1, 4, metrics, func(context.Context, string) error { return nil })
+	q := newIDQueue(1, 4, metrics, func(context.Context, string) error { return nil })
 	q.Start(context.Background())
 	usageShutdownWithinBudget(t, q, 2*time.Second)
 
@@ -227,7 +227,7 @@ func TestUsageQueueEnqueueAfterShutdownIsDroppedNotPanic(t *testing.T) {
 // channel occupancy, mirroring TestSummaryQueueDepthReflectsChannelOccupancy.
 func TestUsageQueueDepthReflectsChannelOccupancy(t *testing.T) {
 	metrics, _ := newTestUsageMetrics(t)
-	q := newUsageQueue(1, 4, metrics, func(context.Context, string) error { return nil })
+	q := newIDQueue(1, 4, metrics, func(context.Context, string) error { return nil })
 
 	if got := q.depth(); got != 0 {
 		t.Fatalf("depth() on empty queue = %d, want 0", got)
@@ -238,7 +238,7 @@ func TestUsageQueueDepthReflectsChannelOccupancy(t *testing.T) {
 		t.Fatalf("depth() after 2 enqueues = %d, want 2", got)
 	}
 
-	var nilQ *usageQueue
+	var nilQ *idQueue
 	if got := nilQ.depth(); got != 0 {
 		t.Fatalf("nil queue depth() = %d, want 0", got)
 	}
@@ -253,7 +253,7 @@ func TestUsageQueueFillSuccess(t *testing.T) {
 		return nil
 	}
 	metrics, reader := newTestUsageMetrics(t)
-	q := newUsageQueue(2, 8, metrics, fill)
+	q := newIDQueue(2, 8, metrics, fill)
 	q.Start(context.Background())
 	t.Cleanup(func() { usageShutdownWithinBudget(t, q, 2*time.Second) })
 
@@ -274,10 +274,10 @@ func TestUsageQueueFillSuccess(t *testing.T) {
 	}
 }
 
-// TestUsageQueueNilIsNoOp asserts every method on a nil *usageQueue is a
+// TestUsageQueueNilIsNoOp asserts every method on a nil *idQueue is a
 // safe no-op, mirroring the disabled-state contract summaryQueue documents.
 func TestUsageQueueNilIsNoOp(t *testing.T) {
-	var q *usageQueue
+	var q *idQueue
 	q.tryEnqueue("id") // must not panic
 	q.Start(context.Background())
 	q.Wait()

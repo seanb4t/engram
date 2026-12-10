@@ -186,8 +186,8 @@ memory:
     maxAnswerChars: "" # ENGRAM_FETCH_MAX_ANSWER_CHARS; empty means the binary default of 2000
     reduceInputChars: "" # ENGRAM_FETCH_REDUCE_INPUT_CHARS; empty means the binary default of 60000
     reduceTimeout: "" # ENGRAM_FETCH_REDUCE_TIMEOUT; empty means the binary default of 60s
-  # Outbound requests to URLs that a caller supplies. Only the fetch tool
-  # reads these values.
+  # Outbound requests to URLs that a caller supplies. The fetch tool and
+  # source revalidation share these values: one allowlist grants a host to both.
   egress:
     allowedHosts: [] # ENGRAM_EGRESS_ALLOWED_HOSTS; exact lower-case host names, no wildcard, no IP address
     timeout: "" # ENGRAM_EGRESS_TIMEOUT; empty means the binary default of 10s
@@ -235,14 +235,25 @@ memory:
   # must expire. A source or negative note holds distilled text, never a page.
   discoveryNegativeMaxTTL: "" # ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL; the latest expiry of a negative note after its store, 1h to 168h; empty means the binary default of 72h
   discoveryNoteMaxContentBytes: "" # ENGRAM_DISCOVERY_NOTE_MAX_CONTENT_BYTES; the content cap of a source or negative note, 1024 to 65536; empty means the binary default of 8192
+  # Source revalidation. Serve and the worker both read these limits. The job
+  # runs only with revalidate in memory.worker.jobs, at least one host in
+  # memory.egress.allowedHosts, and the flag worker.revalidate on in
+  # memory.flags, for example {"worker.revalidate":{"default":"on"}}.
+  revalidate:
+    maxAge: "" # ENGRAM_REVALIDATE_MAX_AGE; how old a check of a source with validators is before it is due again, 1h to 720h; empty means the binary default of 24h
+    noValidatorLimits: "" # ENGRAM_REVALIDATE_NO_VALIDATOR_LIMITS; class=duration list for html, pdf, text and other, each 1h to 8760h; empty means the binary default of html=168h,pdf=2160h,text=720h,other=720h
   # engram worker runs background jobs in its own Deployment, with one replica
   # and the Recreate strategy, so two workers never run at once. The due job
   # also needs the flag worker.due on in memory.flags, for example
   # {"worker.due":{"default":"on"}}. The flag is the kill switch of the job.
+  # The revalidate job needs revalidate in jobs and the flag
+  # worker.revalidate on in memory.flags.
   worker:
     enabled: false # opt-in; renders the memory-mcp-worker Deployment
     jobs: [due] # ENGRAM_WORKER_JOBS; the jobs this worker runs
     dueInterval: "" # ENGRAM_DUE_INTERVAL; how often the due job runs, 10s to 1h; empty means the binary default of 1m
+    revalidateInterval: "" # ENGRAM_REVALIDATE_INTERVAL; how often the revalidate job runs, 10s to 1h; empty means the binary default of 1m
+    revalidateBatch: "" # ENGRAM_REVALIDATE_BATCH; the most marked notes one run checks, 1 to 200; empty means the binary default of 20
     resources:
       requests:
         cpu: 10m

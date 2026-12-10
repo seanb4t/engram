@@ -53,6 +53,12 @@ spec:
             {{- with $worker.dueInterval }}
             - { name: ENGRAM_DUE_INTERVAL, value: "{{ . }}" }
             {{- end }}
+            {{- with $worker.revalidateInterval }}
+            - { name: ENGRAM_REVALIDATE_INTERVAL, value: "{{ . }}" }
+            {{- end }}
+            {{- with $worker.revalidateBatch }}
+            - { name: ENGRAM_REVALIDATE_BATCH, value: "{{ . }}" }
+            {{- end }}
           {{- if .Values.memory.openai.caBundle.configMapName }}
           volumeMounts:
             - name: ca-bundle

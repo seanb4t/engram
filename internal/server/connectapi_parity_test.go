@@ -207,7 +207,18 @@ func TestConnectMemoryParityDetector(t *testing.T) {
 // derives every time.Time/*time.Time field from.
 var autoFillBaseFillTime = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-var citationType = reflect.TypeOf([]store.Citation{})
+var (
+	citationType = reflect.TypeOf([]store.Citation{})
+	urlPinsType  = reflect.TypeOf([]store.URLPin{})
+)
+
+// autoFillURLPin is the pin of the auto-filled citation: each field holds a
+// distinct value, distinct from every top-level field's rendering.
+var autoFillURLPin = store.URLPin{
+	Ref: "urlpin-ref-value", ETag: "urlpin-etag-value", LastModified: "urlpin-last-modified-value",
+	ContentHash: "urlpin-content-hash-value", MediaClass: "urlpin-media-class-value",
+	FetchedAt: time.Date(2025, 1, 1, 0, 0, 1, 0, time.UTC), CheckedAt: time.Date(2025, 1, 1, 0, 0, 2, 0, time.UTC),
+}
 
 // autoFillMemory is D-06's reflection auto-fill: it walks every VISIBLE
 // field of store.Memory and assigns each a type-appropriate, DISTINCTIVE
@@ -253,7 +264,13 @@ func autoFillMemory(t *testing.T) store.Memory {
 				Locator: "citation-locator-value",
 				Pin:     "citation-pin-value",
 				Excerpt: "citation-excerpt-value",
+				URLPin:  &autoFillURLPin,
 			}}))
+			continue
+		case f.Type == urlPinsType:
+			// url_pins is json:"-": the wire carries each pin on its
+			// citation (url_pin), never the list itself.
+			fv.Set(reflect.ValueOf([]store.URLPin{autoFillURLPin}))
 			continue
 		}
 
@@ -578,6 +595,12 @@ func TestConnectMemoryFieldsPopulated(t *testing.T) {
 			if pc.Kind != c.Kind || pc.Ref != c.Ref || pc.Locator != c.Locator || pc.Pin != c.Pin || pc.Excerpt != c.Excerpt {
 				t.Errorf("citations[%d]: got %+v want %+v", i, pc, c)
 			}
+			if up := pc.GetUrlPin(); c.URLPin == nil || up.GetRef() != c.URLPin.Ref || up.GetEtag() != c.URLPin.ETag ||
+				up.GetLastModified() != c.URLPin.LastModified || up.GetContentHash() != c.URLPin.ContentHash ||
+				up.GetMediaClass() != c.URLPin.MediaClass || !up.GetFetchedAt().AsTime().Equal(c.URLPin.FetchedAt) ||
+				!up.GetCheckedAt().AsTime().Equal(c.URLPin.CheckedAt) {
+				t.Errorf("citations[%d].url_pin: got %+v want %+v", i, up, c.URLPin)
+			}
 		}
 		compared = append(compared, "citations")
 
@@ -639,6 +662,11 @@ func TestConnectMemoryFieldsPopulated(t *testing.T) {
 			t.Errorf("origin, notice: got %q, %q want %q, %q", msg.Origin, msg.Notice, m.Origin, m.Notice)
 		}
 		compared = append(compared, "queries", "providers", "origin", "notice")
+
+		if m.StaleAt == nil || msg.StaleAt == nil || !msg.StaleAt.AsTime().Equal(*m.StaleAt) || msg.StaleReason != m.StaleReason {
+			t.Errorf("stale_at, stale_reason: got %v, %q want %v, %q", msg.StaleAt, msg.StaleReason, m.StaleAt, m.StaleReason)
+		}
+		compared = append(compared, "stale_at", "stale_reason")
 
 		assertDecodeBackCoversAllFields(t, compared)
 	})

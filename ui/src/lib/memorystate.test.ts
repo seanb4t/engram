@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { MemorySchema } from '#lib/gen/engram_pb.js';
@@ -94,6 +95,34 @@ describe('memoryStateWords', () => {
   });
 });
 
+describe('memoryStateWords with stale', () => {
+  // The canonical order is archived, superseded, expired, stale, scheduled,
+  // with expired suppressing scheduled and stale independent of the rest.
+  it('renders the five words in canonical order for any combination of the wire fields', () => {
+    const offset = fc.option(fc.integer({ min: -3, max: 3 }), { nil: undefined });
+    fc.assert(
+      fc.property(fc.boolean(), fc.boolean(), fc.boolean(), offset, offset, (archived, superseded, stale, na, nb) => {
+        const at = (h: number) => timestampFromDate(new Date(now.getTime() + h * 60 * 60 * 1000));
+        const m = create(MemorySchema, {
+          ...(archived ? { archivedAt: at(-1) } : {}),
+          ...(superseded ? { supersededBy: 'a-successor-id' } : {}),
+          ...(stale ? { staleAt: at(-1), staleReason: 'changed' } : {}),
+          ...(na !== undefined ? { notAfter: at(na) } : {}),
+          ...(nb !== undefined ? { notBefore: at(nb) } : {})
+        });
+        const expired = na !== undefined && na <= 0;
+        const want: RecordStateWord[] = [];
+        if (archived) want.push('archived');
+        if (superseded) want.push('superseded');
+        if (expired) want.push('expired');
+        if (stale) want.push('stale');
+        if (!expired && nb !== undefined && nb > 0) want.push('scheduled');
+        expect(memoryStateWords(m, now)).toEqual(want);
+      })
+    );
+  });
+});
+
 describe('isPastState', () => {
   it('true for each past word alone', () => {
     expect(isPastState(['archived'])).toBe(true);
@@ -103,6 +132,11 @@ describe('isPastState', () => {
 
   it('false for scheduled alone', () => {
     expect(isPastState(['scheduled'])).toBe(false);
+  });
+
+  it('false for stale alone, true for expired and stale', () => {
+    expect(isPastState(['stale'])).toBe(false);
+    expect(isPastState(['expired', 'stale'])).toBe(true);
   });
 
   it('false for []', () => {

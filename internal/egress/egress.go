@@ -114,10 +114,13 @@ func New(allow Allowlist, timeout time.Duration, maxBytes int64, userAgent strin
 		AllowSendingCredentials: false,
 		IsIPv6Enabled:           true,
 		CheckRedirect:           c.checkRedirect,
-		Transport:               &http.Transport{MaxResponseHeaderBytes: maxHeaderBytes},
-	}
-	if opt.TestRootCAs != nil {
-		cfg.TlsConfig = &tls.Config{RootCAs: opt.TestRootCAs, MinVersion: tls.VersionTLS12}
+		// safeurl clones this transport and then sets its own DialContext. A
+		// transport with a custom dialer speaks HTTP/2 only when it is forced
+		// to, and without it a host that agrees h2 in TLS gets HTTP/1.1.
+		Transport: &http.Transport{MaxResponseHeaderBytes: maxHeaderBytes, ForceAttemptHTTP2: true},
+		// A nil RootCAs is the system roots, so a test and a real request
+		// take the same TLS path.
+		TlsConfig: &tls.Config{RootCAs: opt.TestRootCAs, MinVersion: tls.VersionTLS12},
 	}
 	c.wc = safeurl.Client(cfg)
 	return c
@@ -137,18 +140,42 @@ func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
+// GetOption changes one request of Get.
+type GetOption func(*getRequest)
+
+type getRequest struct {
+	etag, lastModified string
+}
+
+// WithValidators makes the request conditional: a non-empty etag sets
+// If-None-Match and a non-empty lastModified sets If-Modified-Since. A 304
+// answer then ends as an http_error failure with status 304.
+func WithValidators(etag, lastModified string) GetOption {
+	return func(r *getRequest) { r.etag, r.lastModified = etag, lastModified }
+}
+
 // Get requests t, which passed Shape and the allowlist. A failure is a
 // *Failure that names one class, or the *TargetError of the allowlist when t
 // is off it. Callers check the allowlist first, so that error is a guard.
-func (c *Client) Get(ctx context.Context, t Target) (Response, error) {
+func (c *Client) Get(ctx context.Context, t Target, opts ...GetOption) (Response, error) {
 	if err := c.allow.Check(t); err != nil {
 		return Response{}, err
+	}
+	var gr getRequest
+	for _, o := range opts {
+		o(&gr)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.URL, nil)
 	if err != nil {
 		return Response{}, &Failure{Class: ClassNetwork, cause: err}
 	}
 	req.Header.Set("User-Agent", c.userAgent)
+	if gr.etag != "" {
+		req.Header.Set("If-None-Match", gr.etag)
+	}
+	if gr.lastModified != "" {
+		req.Header.Set("If-Modified-Since", gr.lastModified)
+	}
 	resp, err := c.wc.Do(req)
 	if err != nil {
 		status := 0
