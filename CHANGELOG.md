@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.34.0](https://github.com/seanb4t/engram/compare/v0.33.0...v0.34.0) (2026-12-10)
+
+
+### Features
+
+* **config:** add feature flags through OpenFeature ([#1125](https://github.com/seanb4t/engram/issues/1125)) ([4a58b84](https://github.com/seanb4t/engram/commit/4a58b84953570c3250a26135ecb177ea91307d70))
+* **discovery:** fetch one allowlisted page through engram ([#1119](https://github.com/seanb4t/engram/issues/1119)) ([7b04da7](https://github.com/seanb4t/engram/commit/7b04da75adfcddbc882f2a9159cca7e1d52fa65d))
+* **discovery:** research notes (source and negative) with external origin ([#1140](https://github.com/seanb4t/engram/issues/1140)) ([7b1bcd3](https://github.com/seanb4t/engram/commit/7b1bcd3e23e53c4700f89ca5951018e68a881914))
+* **discovery:** revalidate url sources and show a stale state ([#1199](https://github.com/seanb4t/engram/issues/1199)) ([2a5f844](https://github.com/seanb4t/engram/commit/2a5f8448361c6cae77874e049c30462599cf4645))
+* **scope:** add the owner-only user scope tier ([#1129](https://github.com/seanb4t/engram/issues/1129)) ([07961d5](https://github.com/seanb4t/engram/commit/07961d59ac6eef858825d10699e03e95d8c3a250))
+* **server:** ask the user before archive, restore and delete tools mutate ([#1067](https://github.com/seanb4t/engram/issues/1067)) ([a70439c](https://github.com/seanb4t/engram/commit/a70439c8c6236032b390c733d2dfcbc20878ef14))
+* **worker:** add the worker role with due detection ([#1132](https://github.com/seanb4t/engram/issues/1132)) ([ee85aa9](https://github.com/seanb4t/engram/commit/ee85aa929fa84b816d73729d67a5854e9540b675))
+
+
+### Bug Fixes
+
+* **ci:** pin actionlint and the ruff of the format task ([#1116](https://github.com/seanb4t/engram/issues/1116)) ([64cc2c7](https://github.com/seanb4t/engram/commit/64cc2c7fc2bd445ee69539aec4676575c10b31a2))
+* **ci:** pin Task in the helm chart job ([#1112](https://github.com/seanb4t/engram/issues/1112)) ([443ea08](https://github.com/seanb4t/engram/commit/443ea08f5a2b4a3246c0714573686b784fd381c0))
+* **deps:** update all non-major dependencies ([#1065](https://github.com/seanb4t/engram/issues/1065)) ([6ffa91e](https://github.com/seanb4t/engram/commit/6ffa91ed48093e1f0873635afdc3d67a373b8d2c))
+* **deps:** update all non-major dependencies ([#1148](https://github.com/seanb4t/engram/issues/1148)) ([6ee49e0](https://github.com/seanb4t/engram/commit/6ee49e0bca35343634cad48b2024865f2eb54aa8))
+* **deps:** update all non-major dependencies ([#1185](https://github.com/seanb4t/engram/issues/1185)) ([9a4cb1c](https://github.com/seanb4t/engram/commit/9a4cb1ce21785ee7936ee8c25f0de8c3bc2a1f1d))
+* **deps:** update all non-major dependencies ([#1203](https://github.com/seanb4t/engram/issues/1203)) ([1085776](https://github.com/seanb4t/engram/commit/108577699b28a0e4a6c66aa7f1f9b2c8e85c2d28))
+* **deps:** update dependency @humanspeak/svelte-virtual-list to v0.5.16 ([#1207](https://github.com/seanb4t/engram/issues/1207)) ([6a3df40](https://github.com/seanb4t/engram/commit/6a3df4068fd1d09d329bbba467170d2aab2dcd59))
+* **deps:** update module buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go to v1.36.12-20261204210525-474a40234d2e.2 ([#1187](https://github.com/seanb4t/engram/issues/1187)) ([b5560f5](https://github.com/seanb4t/engram/commit/b5560f55a7a856133a9f205882dcea02c46ffb64))
+* **deps:** update module charm.land/glamour/v2 to v2.1.0 ([#1142](https://github.com/seanb4t/engram/issues/1142)) ([e2cd461](https://github.com/seanb4t/engram/commit/e2cd46131d574a6c2c1cc9f74933398ccac2f232))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.0 ([#1162](https://github.com/seanb4t/engram/issues/1162)) ([771ed01](https://github.com/seanb4t/engram/commit/771ed01dc867555d8dce03b1c01eda729846a287))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.2 ([#1191](https://github.com/seanb4t/engram/issues/1191)) ([b020f74](https://github.com/seanb4t/engram/commit/b020f749249327992d75cd70571681ce7968894c))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.1 ([#1133](https://github.com/seanb4t/engram/issues/1133)) ([eef426f](https://github.com/seanb4t/engram/commit/eef426f14360e95801b63cae4bf6910576cd6862))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.3 ([#1161](https://github.com/seanb4t/engram/issues/1161)) ([0fb49aa](https://github.com/seanb4t/engram/commit/0fb49aa5f6a4fdf1a6314cfa5f5e511065255470))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.4 ([#1200](https://github.com/seanb4t/engram/issues/1200)) ([2711f09](https://github.com/seanb4t/engram/commit/2711f0977ca7d0dd1e2288190f707f581c82bc96))
+* **deps:** update module github.com/chromedp/chromedp to v0.24.5 ([#1202](https://github.com/seanb4t/engram/issues/1202)) ([9aea8bc](https://github.com/seanb4t/engram/commit/9aea8bc2441484dcd758c89b99a8b7c8d60c6cdc))
+* **deps:** update module github.com/coreos/go-oidc/v3 to v3.22.0 ([#1178](https://github.com/seanb4t/engram/issues/1178)) ([f147494](https://github.com/seanb4t/engram/commit/f14749447c7e241d8134ccdb258e92b6c3a0a519))
+* **deps:** update module github.com/open-feature/go-sdk to v1.20.1 ([#1197](https://github.com/seanb4t/engram/issues/1197)) ([ba242dd](https://github.com/seanb4t/engram/commit/ba242dda14ac28b89174a2f40ab48c088199e7ee))
+* **deps:** update module go.opentelemetry.io/contrib/bridges/otelslog to v0.21.1 ([#1192](https://github.com/seanb4t/engram/issues/1192)) ([85a7ec4](https://github.com/seanb4t/engram/commit/85a7ec44b5a6e4a2e907ac3cd9f23ee40672a1f8))
+* **deps:** update opentelemetry-go monorepo (core + contrib) ([#1183](https://github.com/seanb4t/engram/issues/1183)) ([1362a7b](https://github.com/seanb4t/engram/commit/1362a7b4c7cb1c4083679a4a054b0b63287f6ad9))
+* **deps:** update opentelemetry-go monorepo (core + contrib) to v0.73.0 ([#1193](https://github.com/seanb4t/engram/issues/1193)) ([29a4678](https://github.com/seanb4t/engram/commit/29a46782260ea6da7cf3a32057f1e17d9f936898))
+* **openspec:** close the gaps of the discovery-source-revalidation plan ([#1195](https://github.com/seanb4t/engram/issues/1195)) ([8b84f11](https://github.com/seanb4t/engram/commit/8b84f1106eb244049c90fba829b1182aa4ae24eb))
+
 ## [0.33.0](https://github.com/seanb4t/engram/compare/v0.32.0...v0.33.0) (2026-11-30)
 
 
