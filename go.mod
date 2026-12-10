@@ -27,7 +27,7 @@ require (
 	github.com/knadh/koanf/providers/confmap v1.0.1
 	github.com/knadh/koanf/providers/env/v2 v2.0.2
 	github.com/knadh/koanf/v2 v2.4.1
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nationallibraryofnorway/whatwg-url v0.9.1
 	github.com/open-feature/go-sdk v1.20.1
 	github.com/open-feature/go-sdk-contrib/hooks/open-telemetry v0.3.8
