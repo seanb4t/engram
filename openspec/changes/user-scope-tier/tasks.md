@@ -2,7 +2,7 @@
 
 ## 1. Preflight counts
 
-- [ ] 1.1 In each deployment, run a Qdrant facet query on `scope`. Count the records in `user`, `rule:user` and `discovery:user`. Count the records whose scope starts with `user:` or `discovery:user:`. Count the `shared` ones apart. Record only the counts, per deployment, in a comment on #1077. Verify with `gh issue view 1077 -R seanb4t/engram --comments`. Covers: none
+- [x] 1.1 In each deployment, run a Qdrant facet query on `scope`. Count the records in `user`, `rule:user` and `discovery:user`. Count the records whose scope starts with `user:` or `discovery:user:`. Count the `shared` ones apart. Record only the counts, per deployment, in a comment on #1077. Verify with `gh issue view 1077 -R seanb4t/engram --comments`. Covers: none
 
 ## 2. The tier helpers
 
@@ -14,7 +14,7 @@
 - [x] 3.2 Add the user-tier scope exclusion to the shared bucket of `Store.ownerOrSharedCondition` in `internal/store/store.go`. The existing store tests pass unchanged. Verify with `go test ./internal/store`. Covers: Only the owner can read a user-tier record
 - [x] 3.3 Add `TestUserTierOwnerOnlyRead` in `internal/server`. Give it one subtest per scenario of its requirement, titled by scenario, on the MCP and the Connect lane. Seed the "stored shared before this change" records with a direct store upsert, in `user` for its scenario and in `rule:user` and `discovery:user` for the scenario "Shared records in the rule and discovery user tier". Verify with `go test -v ./internal/server -run TestUserTierOwnerOnlyRead` and its `--- PASS` line. Covers: Only the owner can read a user-tier record
 - [x] 3.4 Add `TestUserTierCrossSpineCoverage` in `internal/server` with one subtest per scenario of its requirement. Verify with `go test -v ./internal/server -run TestUserTierCrossSpineCoverage` and its `--- PASS` line. Covers: Cross-spine coverage names the user tier only for its owner
-- [ ] 3.5 Measure `search_memory` and `list_memory` latency at production shape with and without the scope exclusion, as design.md Risks names. Record the numbers in a comment on #1077. Verify with `gh issue view 1077 -R seanb4t/engram --comments`. Covers: none
+- [x] 3.5 Measure `search_memory` and `list_memory` latency at production shape with and without the scope exclusion, as design.md Risks names. Record the numbers in a comment on #1077. Verify with `gh issue view 1077 -R seanb4t/engram --comments`. Covers: none
 
 ## 4. Writes
 
@@ -49,7 +49,7 @@
 
 ## 8. Integration
 
-- [ ] 8.1 In a dev deployment, store one rule in `rule:user` as one owner. Run `engram prime` in two repositories as that owner. Run it again as a second owner. Record the result in a comment on #1077. Verify with `gh issue view 1077 -R seanb4t/engram --comments`. Covers: none
+- [x] 8.1 In a dev deployment, store one rule in `rule:user` as one owner. Run `engram prime` in two repositories as that owner. Run it again as a second owner. Record the result in a comment on #1077. Verify with `gh issue view 1077 -R seanb4t/engram --comments`. Covers: none
 - [x] 8.2 Run the full gates. Verify with `task`. In the pull request body, add a release note heading that names the rejected tailed scopes and the hidden `shared` user-tier records. Covers: none
 
 ## Workflow follow-up
