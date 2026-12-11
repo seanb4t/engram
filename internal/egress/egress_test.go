@@ -223,6 +223,76 @@ func TestEgressValidators(t *testing.T) {
 	}
 }
 
+func TestEgressConditional(t *testing.T) {
+	const lm = "Tue, 01 Dec 2026 10:00:00 GMT"
+	headersOf := func(t *testing.T, opts ...GetOption) http.Header {
+		t.Helper()
+		var got http.Header
+		r := newRig(t, func(w http.ResponseWriter, req *http.Request) {
+			got = req.Header.Clone()
+			_, _ = w.Write([]byte("text"))
+		})
+		tg, err := Shape(r.servers[0].URL+"/", r.opt.TestPorts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.client(1024, 5*time.Second).Get(context.Background(), tg, opts...); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	t.Run("Both validators are sent", func(t *testing.T) {
+		h := headersOf(t, WithValidators(`"v1"`, lm))
+		if h.Get("If-None-Match") != `"v1"` || h.Get("If-Modified-Since") != lm {
+			t.Fatalf("headers = %v, want both validators", h)
+		}
+	})
+	t.Run("No option sends no conditional header", func(t *testing.T) {
+		h := headersOf(t)
+		if _, ok := h["If-None-Match"]; ok {
+			t.Fatalf("headers = %v, want no If-None-Match", h)
+		}
+		if _, ok := h["If-Modified-Since"]; ok {
+			t.Fatalf("headers = %v, want no If-Modified-Since", h)
+		}
+	})
+	t.Run("Empty validators send no header", func(t *testing.T) {
+		h := headersOf(t, WithValidators("", ""))
+		if _, ok := h["If-None-Match"]; ok {
+			t.Fatalf("headers = %v, want no If-None-Match", h)
+		}
+		if _, ok := h["If-Modified-Since"]; ok {
+			t.Fatalf("headers = %v, want no If-Modified-Since", h)
+		}
+	})
+	t.Run("An etag alone sends only If-None-Match", func(t *testing.T) {
+		h := headersOf(t, WithValidators(`"v1"`, ""))
+		if h.Get("If-None-Match") != `"v1"` {
+			t.Fatalf("headers = %v, want If-None-Match", h)
+		}
+		if _, ok := h["If-Modified-Since"]; ok {
+			t.Fatalf("headers = %v, want no If-Modified-Since", h)
+		}
+	})
+	t.Run("A 304 answer ends as http_error with status 304", func(t *testing.T) {
+		r := newRig(t, func(w http.ResponseWriter, req *http.Request) {
+			if req.Header.Get("If-None-Match") == `"v1"` {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			_, _ = w.Write([]byte("text"))
+		})
+		tg, err := Shape(r.servers[0].URL+"/", r.opt.TestPorts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = r.client(1024, 5*time.Second).Get(context.Background(), tg, WithValidators(`"v1"`, ""))
+		if f, ok := errors.AsType[*Failure](err); !ok || f.Class != ClassHTTPError || f.Status != http.StatusNotModified {
+			t.Fatalf("err = %v, want http_error with status 304", err)
+		}
+	})
+}
+
 func TestEgressFailureClass(t *testing.T) {
 	t.Run("A 404 answer", func(t *testing.T) {
 		r := newRig(t, http.NotFound)
@@ -270,4 +340,32 @@ func failureOf(t *testing.T, err error) *Failure {
 		t.Fatalf("err = %v, want a *Failure", err)
 	}
 	return f
+}
+
+// TestEgressHTTP2 covers a source host that offers HTTP/2, as most public
+// documentation hosts do: the client speaks the protocol that TLS agreed.
+func TestEgressHTTP2(t *testing.T) {
+	var proto atomic.Value
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		proto.Store(req.Proto)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	s.EnableHTTP2 = true
+	s.StartTLS()
+	t.Cleanup(s.Close)
+	pool := x509.NewCertPool()
+	pool.AddCert(s.Certificate())
+	_, lo, _ := net.ParseCIDR("127.0.0.1/32")
+	opt := Options{TestPorts: []int{443, portOf(t, s.URL)}, TestAllowedCIDRs: []net.IPNet{*lo}, TestRootCAs: pool}
+	tg, err := Shape(s.URL+"/x", opt.TestPorts)
+	if err != nil {
+		t.Fatalf("Shape = %v", err)
+	}
+	resp, err := New(TestAllowlist("127.0.0.1"), 5*time.Second, 1024, "engram-fetch", opt).Get(context.Background(), tg)
+	if err != nil {
+		t.Fatalf("Get = %v, want the page", err)
+	}
+	if resp.Status != http.StatusOK || proto.Load() != "HTTP/2.0" {
+		t.Fatalf("status %d over %v, want 200 over HTTP/2.0", resp.Status, proto.Load())
+	}
 }

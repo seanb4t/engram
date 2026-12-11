@@ -114,6 +114,32 @@ describe('ResultRow', () => {
     await expect.element(screen.container.querySelector('.sum') as HTMLElement).not.toHaveClass('dim');
   });
 
+  it('A stale row is not muted', async () => {
+    const staleMem = create(MemorySchema, {
+      id: '10',
+      summary: 'stale record summary',
+      category: 'discovery',
+      staleAt: timestampFromDate(now),
+      staleReason: 'changed'
+    });
+    const screen = await render(ResultRow, { memory: staleMem });
+    await expect.element(screen.container.querySelector('.sum') as HTMLElement).not.toHaveClass('dim');
+    const chip = screen.container.querySelector('.states .st') as HTMLElement;
+    await expect.element(chip).toHaveTextContent('stale');
+    await expect.element(chip).toHaveClass('stale');
+
+    const expiredStale = create(MemorySchema, {
+      id: '11',
+      summary: 'expired stale record summary',
+      category: 'discovery',
+      staleAt: timestampFromDate(now),
+      staleReason: 'changed',
+      notAfter: timestampFromDate(new Date('2020-01-01T00:00:00Z'))
+    });
+    await screen.rerender({ memory: expiredStale });
+    await expect.element(screen.container.querySelector('.sum') as HTMLElement).toHaveClass('dim');
+  });
+
   it('three tags show the first two and a +1 overflow marker', async () => {
     const mem = create(MemorySchema, { id: '10', summary: 'x', category: 'convention', tags: ['a', 'b', 'c'] });
     const screen = await render(ResultRow, { memory: mem });

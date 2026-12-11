@@ -271,6 +271,12 @@
 {{- with .Values.memory.dueExpiryLead }}
 - { name: ENGRAM_DUE_EXPIRY_LEAD, value: "{{ . }}" }
 {{- end }}
+{{- with .Values.memory.revalidate.maxAge }}
+- { name: ENGRAM_REVALIDATE_MAX_AGE, value: "{{ . }}" }
+{{- end }}
+{{- with .Values.memory.revalidate.noValidatorLimits }}
+- { name: ENGRAM_REVALIDATE_NO_VALIDATOR_LIMITS, value: "{{ . }}" }
+{{- end }}
 {{- with .Values.memory.discoveryNegativeMaxTTL }}
 - { name: ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL, value: "{{ . }}" }
 {{- end }}

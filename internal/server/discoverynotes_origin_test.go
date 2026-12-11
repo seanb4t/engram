@@ -424,7 +424,7 @@ func TestStoreDiscoverySupersedes(t *testing.T) {
 		disc, _ := originScopes()
 		id, _ := mustStoreDiscovery(t, d, o.c, sourceNote(disc))
 		m, vec := staleWrite(t, id)
-		if err := st.Update(ctx, m, m.Content, nil, nil, nil, vec); err != nil {
+		if err := st.Update(ctx, m, m.Content, nil, nil, nil, false, vec); err != nil {
 			t.Fatalf("Update: %v", err)
 		}
 		getOrigin(t, d, o.c, id, true)

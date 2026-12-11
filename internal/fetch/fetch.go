@@ -17,7 +17,7 @@ import (
 // allowlist. A failure is an *egress.Failure, so callers read its class with
 // errors.As.
 type Provider interface {
-	Fetch(ctx context.Context, target egress.Target) (Page, error)
+	Fetch(ctx context.Context, target egress.Target, opts ...egress.GetOption) (Page, error)
 }
 
 // Page is one whole answer and the facts the server saw. With a failure it

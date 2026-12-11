@@ -282,7 +282,7 @@ func (s *spyStore) Supersede(_ context.Context, newMem store.Memory, _ []float32
 	return nil
 }
 
-func (s *spyStore) Update(_ context.Context, cur store.Memory, content string, shared *bool, tags *[]string, summary *string, _ []float32) error {
+func (s *spyStore) Update(_ context.Context, cur store.Memory, content string, shared *bool, tags *[]string, summary *string, _ bool, _ []float32) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.record("Update", cur.Owner, cur.ID)

@@ -309,15 +309,20 @@ and `--id` (replace in place), and SHALL render the `id` and `short_id`.
 
 ### Requirement: A rule is stored only on the user's say-so
 
-`engram store-rule` SHALL call `StoreRule` with `--content`, `--scope` (a `rule:repo:` or
-`rule:project:` scope), `--summary` (one line), optional `--tags` and `--id`, and SHALL render
-the `id` and `short_id`. The verb SHALL carry no automatic promotion path: it runs only when a
-person invokes it.
+`engram store-rule` SHALL call `StoreRule` with `--content`, `--scope` (a `rule:repo:`,
+`rule:project:` or `rule:user` scope), `--summary` (one line), optional `--tags` and `--id`, and
+SHALL render the `id` and `short_id`. The verb SHALL carry no automatic promotion path: it runs
+only when a person invokes it.
 
 #### Scenario: Rule stored
 
 - **WHEN** `engram store-rule --content ... --scope rule:repo:x --summary "MUST ..."` runs
-- **THEN** the rule is stored as always-shared and stdout carries its `id` and `short_id`
+- **THEN** the rule is stored as `shared` and stdout carries its `id` and `short_id`
+
+#### Scenario: User-tier rule stored
+
+- **WHEN** `engram store-rule --content ... --scope rule:user --summary "MUST ..."` runs
+- **THEN** the rule is stored as private and stdout carries its `id` and `short_id`
 
 #### Scenario: Multi-line summary
 
@@ -495,3 +500,22 @@ three SHALL preview, because none deletes or overwrites content.
 
 - **WHEN** `engram due done <id>` runs for a record that the caller does not own
 - **THEN** stdout shows `not_found` for that id
+
+### Requirement: Client verbs show the stale state
+
+`engram search-discovery`, `engram get`, `engram list` and `engram search` SHALL render the `stale` word in the canonical state order for a record that carries `stale_at`. `engram get` and `engram search-discovery` SHALL also render `stale_reason`. JSON output SHALL carry `stale_at` and `stale_reason` as the server sent them.
+
+#### Scenario: Stale discovery in text output
+
+- **WHEN** `engram search-discovery --query "net/http timeouts" --scope discovery:repo:x` returns a record with `stale_reason` `changed`
+- **THEN** its row carries the state word `stale` and the reason `changed`
+
+#### Scenario: Stale discovery in JSON output
+
+- **WHEN** `engram get <id> --output json` fetches a stale record
+- **THEN** the JSON document carries `stale_at` and `stale_reason`
+
+#### Scenario: Expired and stale in the state column
+
+- **WHEN** `engram list --include-scheduled` lists a record whose window closed and that carries `stale_at`
+- **THEN** its state cell reads `expired,stale`

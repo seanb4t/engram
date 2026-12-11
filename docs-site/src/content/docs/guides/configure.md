@@ -438,7 +438,7 @@ Source: `internal/config` (registry) + `internal/egress` (the guard) + `internal
 
 ## Worker and due records
 
-`engram worker` is a second role of the engram binary. It runs background jobs. The only job is `due`, the due detection job. It stamps a record with the due kind that it noticed and the time that it noticed it. A job never changes the content of a record, and it never supersedes, archives or deletes a record. No setting and no flag can change this limit. The [deploy guide](/guides/deploy/#the-worker) explains how to run the worker.
+`engram worker` is a second role of the engram binary. It runs background jobs. The jobs are `due`, the due detection job, and `revalidate`, the [source revalidation](#source-revalidation) job. The due job stamps a record with the due kind that it noticed and the time that it noticed it. A job never changes the content of a record, and it never supersedes, archives or deletes a record. No setting and no flag can change this limit. The [deploy guide](/guides/deploy/#the-worker) explains how to run the worker.
 
 The due job runs only if both of these are on:
 
@@ -449,7 +449,7 @@ The due read (`list_due`, `ListDue`, `engram due`) does not depend on the worker
 
 | Environment variable | Flag | Default | Description |
 |---------------------|------|---------|-------------|
-| `ENGRAM_WORKER_JOBS` | — | _(empty)_ | Comma list of the jobs that `engram worker` can run. The only name is `due`. If it is empty or names an unknown job, `engram worker` exits 2 |
+| `ENGRAM_WORKER_JOBS` | — | _(empty)_ | Comma list of the jobs that `engram worker` can run. The names are `due` and `revalidate`. If it is empty or names an unknown job, `engram worker` exits 2 |
 | `ENGRAM_WORKER_LISTEN_ADDR` | — | `:8081` | Address of the worker health routes `/livez` and `/readyz` |
 | `ENGRAM_DUE_INTERVAL` | — | `1m` | Time between two runs of the due job. A duration from 10s to 1h |
 | `ENGRAM_DUE_EXPIRY_LEAD` | — | `24h` | A record with a `not_after` inside this lead is due as `expiring`. A duration from 1m to 720h. Serve and the worker both read it |
@@ -457,6 +457,56 @@ The due read (`list_due`, `ListDue`, `engram due`) does not depend on the worker
 If `ENGRAM_DUE_INTERVAL` or `ENGRAM_DUE_EXPIRY_LEAD` is out of its range, `engram serve` and `engram worker` exit 2 before they connect to the store. The Helm values are `memory.worker.*` and `memory.dueExpiryLead`.
 
 Source: `internal/config/worker.go` (the keys) + `internal/flags/registry.go` (the flag) + `internal/worker` (the jobs).
+
+## Source revalidation
+
+Source revalidation finds out that the web page that a discovery note cites
+changed after the note was stored. The server then marks the note `stale`. It
+never changes what the note says. Revalidation is off by default.
+
+Revalidation runs on use. When `search_discovery` or `get_memory` returns a
+discovery whose `url` citation is due for a check, the server marks the note.
+The `revalidate` job of `engram worker` then sends one GET for each marked
+citation. The GET is conditional when the stored pin holds an `ETag` or a
+`Last-Modified` value. A `304` answer keeps the pin. A new main-content hash,
+or a `404` or `410` answer, marks the note stale. A failed check changes
+nothing, until the source has had no good check for longer than the limit of
+its media class. The note is then stale with the reason `unverified`.
+
+Revalidation runs only if all of these are true:
+
+1. `ENGRAM_WORKER_JOBS` names `revalidate`.
+2. `ENGRAM_EGRESS_ALLOWED_HOSTS` holds at least one host. If the job is named
+   and the list is empty, `engram worker` exits 2.
+3. The feature flag `worker.revalidate` resolves to on. Its default is off.
+   Both roles read it: `engram serve` before it marks a note, and the worker
+   at the start of each run.
+
+Turn on the job and the flag together. If the flag is on and no worker runs
+the job, marks stay on the notes. A mark changes no read.
+
+Revalidation uses the [fetch](#fetch-through-engram) allowlist and the same
+outbound rules. One allowlist grants a host to the fetch tool and to
+revalidation. Each check tells the source host which page a note cites. If a
+host serves content that changes on each request, each check marks its notes
+stale. Remove such a host from the allowlist.
+
+A stale mark stays until the owner writes the note: `update_memory` with
+`content`, or `store_discovery` with the `id` of the note.
+
+| Environment variable | Flag | Default | Description |
+|---------------------|------|---------|-------------|
+| `ENGRAM_REVALIDATE_INTERVAL` | — | `1m` | Time between two runs of the revalidate job. A duration from 10s to 1h. Only the worker reads it |
+| `ENGRAM_REVALIDATE_MAX_AGE` | — | `24h` | Age of a check of a source with an `ETag` or a `Last-Modified` value before the source is due again. A duration from 1h to 720h |
+| `ENGRAM_REVALIDATE_NO_VALIDATOR_LIMITS` | — | `html=168h,pdf=2160h,text=720h,other=720h` | Age of a check of a source with no validator before the source is due again, by media class. Also the time after which a source that keeps failing becomes `unverified`. The classes are `html`, `pdf`, `text` and `other`, each a duration from 1h to 8760h. A class that the list does not name keeps its default |
+| `ENGRAM_REVALIDATE_BATCH` | — | `20` | Most marked notes that one run of the job checks, oldest mark first. An integer from 1 to 200. Only the worker reads it |
+
+If a revalidation key is out of its range, `engram serve` and `engram worker`
+exit 2 before they connect to the store. The Helm values are
+`memory.revalidate.*`, `memory.worker.revalidateInterval` and
+`memory.worker.revalidateBatch`.
+
+Source: `internal/config/revalidate.go` (the keys) + `internal/revalidate` (the check) + `internal/worker/revalidate.go` (the job).
 
 ## OIDC / Auth
 

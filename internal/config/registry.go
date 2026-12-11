@@ -181,6 +181,13 @@ var registry = []field{
 	{Key: "worker.listen_addr", Env: "ENGRAM_WORKER_LISTEN_ADDR", Default: ":8081"},
 	{Key: "due.interval", Env: "ENGRAM_DUE_INTERVAL", Default: "1m"},
 	{Key: "due.expiry_lead", Env: "ENGRAM_DUE_EXPIRY_LEAD", Default: "24h"},
+	// revalidate.* (discovery-source-revalidation D9): env-only limits, no
+	// Legacy value and no Flag. max_age and no_validator_limits are read by
+	// serve and the worker; interval and batch by the worker only.
+	{Key: "revalidate.interval", Env: "ENGRAM_REVALIDATE_INTERVAL", Default: "1m"},
+	{Key: "revalidate.max_age", Env: "ENGRAM_REVALIDATE_MAX_AGE", Default: "24h"},
+	{Key: "revalidate.no_validator_limits", Env: "ENGRAM_REVALIDATE_NO_VALIDATOR_LIMITS", Default: "html=168h,pdf=2160h,text=720h,other=720h"},
+	{Key: "revalidate.batch", Env: "ENGRAM_REVALIDATE_BATCH", Default: "20"},
 	// discovery.* (discovery-research-notes D15): env-only limits of the
 	// research notes, no Legacy value and no Flag.
 	{Key: "discovery.negative_max_ttl", Env: "ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL", Default: "72h"},

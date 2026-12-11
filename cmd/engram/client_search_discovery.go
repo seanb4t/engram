@@ -5,10 +5,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
 	"github.com/seanb4t/engram/internal/surfaces"
@@ -55,7 +58,11 @@ var searchDiscoveryCmd = &cobra.Command{
 				return err
 			}
 			headline := fmt.Sprintf("discoveries: %d", len(resp.Msg.GetDiscoveries()))
-			return renderProtoView(cmd.OutOrStdout(), headline, resp.Msg)
+			doc, err := discoveriesView(resp.Msg, time.Now())
+			if err != nil {
+				return err
+			}
+			return renderOperatorView(cmd.OutOrStdout(), headline, doc)
 		}
 		return renderJSON(cmd.OutOrStdout(), resp.Msg)
 	},
@@ -69,4 +76,27 @@ func init() {
 	searchDiscoveryCmd.Flags().StringVar(&searchDiscoveryScope, "scope", "", "discovery scope (discovery:repo:<repo>); omit to span every discovery scope you can read")
 	searchDiscoveryCmd.Flags().Uint64Var(&searchDiscoveryK, "k", 0, "max results; 0 resolves to the default, 20 for --query and 8 for --url; a value above the maximum, 1000, is rejected")
 	rootCmd.AddCommand(searchDiscoveryCmd)
+}
+
+// discoveriesView is the operator view document of a search-discovery
+// response: its protojson form, with each discovery that carries derived
+// state given a state field of the canonical state words (memoryStateCell).
+func discoveriesView(resp *engramv1.SearchDiscoveriesResponse, now time.Time) (any, error) {
+	b, err := protojson.MarshalOptions{UseProtoNames: true, EmitDefaultValues: true}.Marshal(resp)
+	if err != nil {
+		return nil, err
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	items, _ := doc["discoveries"].([]any)
+	for i, m := range resp.GetDiscoveries() {
+		if state := memoryStateCell(m, now); state != "" && i < len(items) {
+			if item, ok := items[i].(map[string]any); ok {
+				item["state"] = state
+			}
+		}
+	}
+	return doc, nil
 }

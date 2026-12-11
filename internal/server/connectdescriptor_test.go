@@ -116,8 +116,9 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 	// 31 accordingly. server-worker-due-detection: the due marks (fields
 	// 32-36) are additive, so the count is 36. discovery-research-notes:
 	// queries, providers, origin and notice (fields 37-40) are additive, so
-	// the count is 40.
-	assertFields(t, fd, "Memory", 40, map[protoreflect.FieldNumber]fieldSpec{
+	// the count is 40. discovery-source-revalidation: stale_at and
+	// stale_reason (fields 41-42) are additive, so the count is 42.
+	assertFields(t, fd, "Memory", 42, map[protoreflect.FieldNumber]fieldSpec{
 		1:  {name: "id", kind: protoreflect.StringKind},
 		14: {name: "created_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
 		17: {name: "score", kind: protoreflect.FloatKind},
@@ -129,6 +130,8 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 		38: {name: "providers", kind: protoreflect.StringKind, repeated: true},
 		39: {name: "origin", kind: protoreflect.StringKind},
 		40: {name: "notice", kind: protoreflect.StringKind},
+		41: {name: "stale_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
+		42: {name: "stale_reason", kind: protoreflect.StringKind},
 		22: {name: "citations", kind: protoreflect.MessageKind, repeated: true, msgType: "engram.v1.Citation"},
 		23: {name: "superseded_by", kind: protoreflect.StringKind},
 		24: {name: "supersedes", kind: protoreflect.StringKind, repeated: true},

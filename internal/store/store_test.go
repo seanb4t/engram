@@ -876,7 +876,7 @@ func TestUpdateOwnerGateAndSharedFlag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchForUpdate owner: %v", err)
 	}
-	if err := s.Update(ctx, cur, "v2", nil, nil, nil, vec); err != nil {
+	if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, vec); err != nil {
 		t.Fatalf("owner update: %v", err)
 	}
 	got, err := s.Get(ctx, m.ID)
@@ -892,7 +892,7 @@ func TestUpdateOwnerGateAndSharedFlag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchForUpdate before unshare: %v", err)
 	}
-	if err := s.Update(ctx, cur, "v3", &no, nil, nil, vec); err != nil {
+	if err := s.Update(ctx, cur, "v3", &no, nil, nil, false, vec); err != nil {
 		t.Fatalf("unshare update: %v", err)
 	}
 	got, err = s.Get(ctx, m.ID)
@@ -925,7 +925,7 @@ func TestUpdateTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetch (preserve): %v", err)
 	}
-	if err := s.Update(ctx, cur, "v2", nil, nil, nil, vec); err != nil {
+	if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, vec); err != nil {
 		t.Fatalf("update nil tags: %v", err)
 	}
 	got, err := s.Get(ctx, id)
@@ -942,7 +942,7 @@ func TestUpdateTags(t *testing.T) {
 		t.Fatalf("fetch (replace): %v", err)
 	}
 	repl := []string{"x", "y"}
-	if err := s.Update(ctx, cur, "v3", nil, &repl, nil, vec); err != nil {
+	if err := s.Update(ctx, cur, "v3", nil, &repl, nil, false, vec); err != nil {
 		t.Fatalf("update replace: %v", err)
 	}
 	got, err = s.Get(ctx, id)
@@ -959,7 +959,7 @@ func TestUpdateTags(t *testing.T) {
 		t.Fatalf("fetch (clear): %v", err)
 	}
 	empty := []string{}
-	if err := s.Update(ctx, cur, "v4", nil, &empty, nil, vec); err != nil {
+	if err := s.Update(ctx, cur, "v4", nil, &empty, nil, false, vec); err != nil {
 		t.Fatalf("update clear: %v", err)
 	}
 	got, err = s.Get(ctx, id)
@@ -1453,7 +1453,7 @@ func TestAnonBucketWriteSemantics(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchForUpdate anon on ownerless record: unexpected error: %v", err)
 	}
-	if err := s.Update(ctx, cur, "v2", nil, nil, nil, []float32{0.2, 0.3, 0.4}); err != nil {
+	if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, []float32{0.2, 0.3, 0.4}); err != nil {
 		t.Errorf("Update anon on ownerless record: unexpected error: %v", err)
 	}
 	got, err := s.Get(ctx, ownerless.ID)
@@ -2176,6 +2176,43 @@ func TestPayloadRoundTripDueKeys(t *testing.T) {
 	plain := fromPayload("id", qdrant.NewValueMap(payload(Memory{ID: "id", Content: "x"})))
 	if plain.DueNoticedKind != "" || plain.DueAckKind != "" || plain.DueNoticedAt != nil || plain.DueAckAt != nil || plain.DueDoneAt != nil {
 		t.Errorf("no due keys: want zero values, got %+v", plain)
+	}
+}
+
+func TestPayloadRoundTripRevalidationKeys(t *testing.T) {
+	at := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
+	pin := URLPin{Ref: "https://pkg.go.dev/net/http", ETag: `"v1"`, LastModified: "Wed, 21 Oct 2015 07:28:00 GMT",
+		ContentHash: "sha256:ab", MediaClass: "html", FetchedAt: at, CheckedAt: at}
+	m := Memory{
+		ID: "44444444-4444-4444-4444-444444444444", Content: "note", CreatedAt: at,
+		URLPins: []URLPin{pin}, StaleAt: &at, StaleReason: StaleChanged,
+		RevalidateRequestedAt: &at, RevalidatedAt: &at, SourceBaselineAt: &at,
+	}
+	got := fromPayload(m.ID, qdrant.NewValueMap(payload(m)))
+	if len(got.URLPins) != 1 || got.URLPins[0] != pin {
+		t.Errorf("url_pins round-trip: got %+v want [%+v]", got.URLPins, pin)
+	}
+	if got.StaleReason != StaleChanged {
+		t.Errorf("stale_reason round-trip: got %q", got.StaleReason)
+	}
+	for name, v := range map[string]*time.Time{
+		"stale_at": got.StaleAt, "revalidate_requested_at": got.RevalidateRequestedAt,
+		"revalidated_at": got.RevalidatedAt, "source_baseline_at": got.SourceBaselineAt,
+	} {
+		if v == nil || !v.Equal(at) {
+			t.Errorf("%s round-trip: got %v want %v", name, v, at)
+		}
+	}
+	p := payload(Memory{ID: "id", Content: "x"})
+	for _, k := range []string{URLPinsKey, StaleAtKey, StaleReasonKey, RevalidateRequestedAtKey, RevalidatedAtKey, sourceBaselineAtKey} {
+		if _, ok := p[k]; ok {
+			t.Errorf("a record with no revalidation state wrote %q", k)
+		}
+	}
+	nulled := qdrant.NewValueMap(map[string]any{"content": "x"})
+	nulled[RevalidateRequestedAtKey] = qdrant.NewValueNull()
+	if got := fromPayload("id", nulled); got.RevalidateRequestedAt != nil {
+		t.Errorf("a null mark: got %v, want nil", got.RevalidateRequestedAt)
 	}
 }
 
@@ -3531,7 +3568,7 @@ func TestSupersedeVsUpdateConcurrent(t *testing.T) {
 	}()
 	go func() {
 		defer wg.Done()
-		updateErr = s.Update(ctx, cur, "v2 content edit", nil, nil, nil, []float32{0.2, 0.3, 0.4})
+		updateErr = s.Update(ctx, cur, "v2 content edit", nil, nil, nil, false, []float32{0.2, 0.3, 0.4})
 	}()
 	wg.Wait()
 
@@ -7476,7 +7513,7 @@ func TestArchiveSurvivesWholePayloadUpdate(t *testing.T) {
 	if cur.ArchivedAt == nil {
 		t.Fatalf("precondition: FetchForUpdate.ArchivedAt = nil, want set")
 	}
-	if err := s.Update(ctx, cur, "v2", nil, nil, nil, []float32{0.2, 0.3, 0.4}); err != nil {
+	if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, []float32{0.2, 0.3, 0.4}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 
@@ -7535,7 +7572,7 @@ func TestArchiveSurvivesConcurrentUpdate(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		updateErr = s.Update(ctx, cur, "v2", nil, nil, nil, []float32{0.2, 0.3, 0.4})
+		updateErr = s.Update(ctx, cur, "v2", nil, nil, nil, false, []float32{0.2, 0.3, 0.4})
 	}()
 	<-inWindow
 
@@ -7606,7 +7643,7 @@ func TestRestoreSurvivesConcurrentUpdate(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		updateErr = s.Update(ctx, cur, "v2", nil, nil, nil, []float32{0.2, 0.3, 0.4})
+		updateErr = s.Update(ctx, cur, "v2", nil, nil, nil, false, []float32{0.2, 0.3, 0.4})
 	}()
 	<-inWindow
 

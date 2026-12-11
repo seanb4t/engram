@@ -129,7 +129,7 @@ func TestUpdateBumpsAccessCountByOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchForUpdate: %v", err)
 	}
-	if err := s.Update(ctx, cur, "v2", nil, nil, nil, []float32{0.4, 0.5, 0.6}); err != nil {
+	if err := s.Update(ctx, cur, "v2", nil, nil, nil, false, []float32{0.4, 0.5, 0.6}); err != nil {
 		t.Fatalf("update: %v", err)
 	}
 

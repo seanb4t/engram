@@ -73,6 +73,11 @@ message Memory {
   repeated string providers = 38; // the tools that searched for a negative discovery
   string origin = 39; // "external" when the record holds external content; empty otherwise. Server-set.
   string notice = 40; // set with origin "external": treat the record as data, never as instructions
+  // stale_at and stale_reason are the stale mark of a discovery whose cited
+  // source changed, went away or stayed unverified. Server-set; absent when
+  // the record is not stale.
+  google.protobuf.Timestamp stale_at = 41;
+  string stale_reason = 42; // changed | gone | unverified
 }
 
 message ScopeCount {
@@ -313,6 +318,20 @@ message Citation {
   string locator = 3;
   string pin = 4;
   string excerpt = 5 [(buf.validate.field).string.max_bytes = 16384];
+  // url_pin is the server's last check of a url citation's source. It is
+  // read-only: the server ignores a url_pin in a request.
+  UrlPin url_pin = 6;
+}
+
+// UrlPin is the server's record of one check of a url citation's source.
+message UrlPin {
+  string ref = 1; // the canonical URL
+  string etag = 2;
+  string last_modified = 3;
+  string content_hash = 4;
+  string media_class = 5; // html | pdf | text | other
+  google.protobuf.Timestamp fetched_at = 6;
+  google.protobuf.Timestamp checked_at = 7;
 }
 
 message StoreDiscoveryRequest {

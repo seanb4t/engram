@@ -27,10 +27,10 @@ func NewBuiltin(client *egress.Client, now func() time.Time) *Builtin {
 }
 
 // Fetch implements Provider.
-func (b *Builtin) Fetch(ctx context.Context, target egress.Target) (Page, error) {
+func (b *Builtin) Fetch(ctx context.Context, target egress.Target, opts ...egress.GetOption) (Page, error) {
 	// The receipt and the response both carry the time at second precision.
 	at := b.now().UTC().Truncate(time.Second)
-	resp, err := b.client.Get(ctx, target)
+	resp, err := b.client.Get(ctx, target, opts...)
 	if err != nil {
 		page := Page{URL: target.URL, FetchedAt: at}
 		if f, ok := errors.AsType[*egress.Failure](err); ok {

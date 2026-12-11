@@ -165,3 +165,16 @@ func (a Allowlist) Check(t Target) error {
 	}
 	return nil
 }
+
+// Admit runs Shape, then Check: the one admit rule for a caller URL that the
+// server may request. ports is the Shape test seam; nil means 443 only.
+func (a Allowlist) Admit(raw string, ports []int) (Target, error) {
+	t, err := Shape(raw, ports)
+	if err != nil {
+		return Target{}, err
+	}
+	if err := a.Check(t); err != nil {
+		return Target{}, err
+	}
+	return t, nil
+}

@@ -33,7 +33,7 @@ func TestUpdateSummaryPersists(t *testing.T) {
 
 	// Case 1: non-nil summary persists with SummarySource="client".
 	sum := "concise summary"
-	if err := s.Update(ctx, m, m.Content, nil, nil, &sum, []float32{0.1, 0.2, 0.3}); err != nil {
+	if err := s.Update(ctx, m, m.Content, nil, nil, &sum, false, []float32{0.1, 0.2, 0.3}); err != nil {
 		t.Fatalf("Update with summary: %v", err)
 	}
 	got, err := s.GetReadable(ctx, id, Authenticated("owner-B"))
@@ -46,7 +46,7 @@ func TestUpdateSummaryPersists(t *testing.T) {
 
 	// Case 2: summary=&"" clears Summary, SummarySource, and SummaryModel.
 	empty := ""
-	if err := s.Update(ctx, got, got.Content, nil, nil, &empty, []float32{0.1, 0.2, 0.3}); err != nil {
+	if err := s.Update(ctx, got, got.Content, nil, nil, &empty, false, []float32{0.1, 0.2, 0.3}); err != nil {
 		t.Fatalf("Update clear summary: %v", err)
 	}
 	cleared, err := s.GetReadable(ctx, id, Authenticated("owner-B"))
@@ -90,7 +90,7 @@ func TestUpdateClearsSummaryEgressAt(t *testing.T) {
 
 	// A client-authored summary invalidates the auto-egress stamp.
 	clientSum := "client rewrite"
-	if err := s.Update(ctx, got, got.Content, nil, nil, &clientSum, []float32{0.1, 0.2, 0.3}); err != nil {
+	if err := s.Update(ctx, got, got.Content, nil, nil, &clientSum, false, []float32{0.1, 0.2, 0.3}); err != nil {
 		t.Fatalf("Update client summary: %v", err)
 	}
 	after, err := s.GetReadable(ctx, id, Authenticated("owner-F"))
@@ -106,7 +106,7 @@ func TestUpdateClearsSummaryEgressAt(t *testing.T) {
 		t.Fatalf("SetSummary re-stamp: %v", err)
 	}
 	empty := ""
-	if err := s.Update(ctx, after, after.Content, nil, nil, &empty, []float32{0.1, 0.2, 0.3}); err != nil {
+	if err := s.Update(ctx, after, after.Content, nil, nil, &empty, false, []float32{0.1, 0.2, 0.3}); err != nil {
 		t.Fatalf("Update clear summary: %v", err)
 	}
 	cleared, err := s.GetReadable(ctx, id, Authenticated("owner-F"))

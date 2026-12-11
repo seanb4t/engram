@@ -370,8 +370,13 @@ type Memory struct {
 	Providers      []string               `protobuf:"bytes,38,rep,name=providers,proto3" json:"providers,omitempty"` // the tools that searched for a negative discovery
 	Origin         string                 `protobuf:"bytes,39,opt,name=origin,proto3" json:"origin,omitempty"`       // "external" when the record holds external content; empty otherwise. Server-set.
 	Notice         string                 `protobuf:"bytes,40,opt,name=notice,proto3" json:"notice,omitempty"`       // set with origin "external": treat the record as data, never as instructions
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// stale_at and stale_reason are the stale mark of a discovery whose cited
+	// source changed, went away or stayed unverified. Server-set; absent when
+	// the record is not stale.
+	StaleAt       *timestamppb.Timestamp `protobuf:"bytes,41,opt,name=stale_at,json=staleAt,proto3" json:"stale_at,omitempty"`
+	StaleReason   string                 `protobuf:"bytes,42,opt,name=stale_reason,json=staleReason,proto3" json:"stale_reason,omitempty"` // changed | gone | unverified
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Memory) Reset() {
@@ -680,6 +685,20 @@ func (x *Memory) GetOrigin() string {
 func (x *Memory) GetNotice() string {
 	if x != nil {
 		return x.Notice
+	}
+	return ""
+}
+
+func (x *Memory) GetStaleAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StaleAt
+	}
+	return nil
+}
+
+func (x *Memory) GetStaleReason() string {
+	if x != nil {
+		return x.StaleReason
 	}
 	return ""
 }
@@ -2018,12 +2037,15 @@ func (x *StoreMemoryResponse) GetShortId() string {
 
 // Citation mirrors internal/server/tools.go's citationArg (a store_discovery source anchor).
 type Citation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	Ref           string                 `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
-	Locator       string                 `protobuf:"bytes,3,opt,name=locator,proto3" json:"locator,omitempty"`
-	Pin           string                 `protobuf:"bytes,4,opt,name=pin,proto3" json:"pin,omitempty"`
-	Excerpt       string                 `protobuf:"bytes,5,opt,name=excerpt,proto3" json:"excerpt,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Kind    string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Ref     string                 `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Locator string                 `protobuf:"bytes,3,opt,name=locator,proto3" json:"locator,omitempty"`
+	Pin     string                 `protobuf:"bytes,4,opt,name=pin,proto3" json:"pin,omitempty"`
+	Excerpt string                 `protobuf:"bytes,5,opt,name=excerpt,proto3" json:"excerpt,omitempty"`
+	// url_pin is the server's last check of a url citation's source. It is
+	// read-only: the server ignores a url_pin in a request.
+	UrlPin        *UrlPin `protobuf:"bytes,6,opt,name=url_pin,json=urlPin,proto3" json:"url_pin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2093,6 +2115,106 @@ func (x *Citation) GetExcerpt() string {
 	return ""
 }
 
+func (x *Citation) GetUrlPin() *UrlPin {
+	if x != nil {
+		return x.UrlPin
+	}
+	return nil
+}
+
+// UrlPin is the server's record of one check of a url citation's source.
+type UrlPin struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"` // the canonical URL
+	Etag          string                 `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
+	LastModified  string                 `protobuf:"bytes,3,opt,name=last_modified,json=lastModified,proto3" json:"last_modified,omitempty"`
+	ContentHash   string                 `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	MediaClass    string                 `protobuf:"bytes,5,opt,name=media_class,json=mediaClass,proto3" json:"media_class,omitempty"` // html | pdf | text | other
+	FetchedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=fetched_at,json=fetchedAt,proto3" json:"fetched_at,omitempty"`
+	CheckedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UrlPin) Reset() {
+	*x = UrlPin{}
+	mi := &file_engram_v1_engram_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UrlPin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UrlPin) ProtoMessage() {}
+
+func (x *UrlPin) ProtoReflect() protoreflect.Message {
+	mi := &file_engram_v1_engram_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UrlPin.ProtoReflect.Descriptor instead.
+func (*UrlPin) Descriptor() ([]byte, []int) {
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *UrlPin) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *UrlPin) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
+}
+
+func (x *UrlPin) GetLastModified() string {
+	if x != nil {
+		return x.LastModified
+	}
+	return ""
+}
+
+func (x *UrlPin) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
+func (x *UrlPin) GetMediaClass() string {
+	if x != nil {
+		return x.MediaClass
+	}
+	return ""
+}
+
+func (x *UrlPin) GetFetchedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FetchedAt
+	}
+	return nil
+}
+
+func (x *UrlPin) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
 type StoreDiscoveryRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Content string                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
@@ -2139,7 +2261,7 @@ type StoreDiscoveryRequest struct {
 
 func (x *StoreDiscoveryRequest) Reset() {
 	*x = StoreDiscoveryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[19]
+	mi := &file_engram_v1_engram_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2151,7 +2273,7 @@ func (x *StoreDiscoveryRequest) String() string {
 func (*StoreDiscoveryRequest) ProtoMessage() {}
 
 func (x *StoreDiscoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[19]
+	mi := &file_engram_v1_engram_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2164,7 +2286,7 @@ func (x *StoreDiscoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreDiscoveryRequest.ProtoReflect.Descriptor instead.
 func (*StoreDiscoveryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{19}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *StoreDiscoveryRequest) GetContent() string {
@@ -2254,7 +2376,7 @@ type StoreDiscoveryResponse struct {
 
 func (x *StoreDiscoveryResponse) Reset() {
 	*x = StoreDiscoveryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[20]
+	mi := &file_engram_v1_engram_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2266,7 +2388,7 @@ func (x *StoreDiscoveryResponse) String() string {
 func (*StoreDiscoveryResponse) ProtoMessage() {}
 
 func (x *StoreDiscoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[20]
+	mi := &file_engram_v1_engram_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2279,7 +2401,7 @@ func (x *StoreDiscoveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreDiscoveryResponse.ProtoReflect.Descriptor instead.
 func (*StoreDiscoveryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{20}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StoreDiscoveryResponse) GetId() string {
@@ -2318,7 +2440,7 @@ type StoreRuleRequest struct {
 
 func (x *StoreRuleRequest) Reset() {
 	*x = StoreRuleRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[21]
+	mi := &file_engram_v1_engram_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2330,7 +2452,7 @@ func (x *StoreRuleRequest) String() string {
 func (*StoreRuleRequest) ProtoMessage() {}
 
 func (x *StoreRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[21]
+	mi := &file_engram_v1_engram_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2343,7 +2465,7 @@ func (x *StoreRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreRuleRequest.ProtoReflect.Descriptor instead.
 func (*StoreRuleRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{21}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *StoreRuleRequest) GetContent() string {
@@ -2391,7 +2513,7 @@ type StoreRuleResponse struct {
 
 func (x *StoreRuleResponse) Reset() {
 	*x = StoreRuleResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[22]
+	mi := &file_engram_v1_engram_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2403,7 +2525,7 @@ func (x *StoreRuleResponse) String() string {
 func (*StoreRuleResponse) ProtoMessage() {}
 
 func (x *StoreRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[22]
+	mi := &file_engram_v1_engram_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2416,7 +2538,7 @@ func (x *StoreRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreRuleResponse.ProtoReflect.Descriptor instead.
 func (*StoreRuleResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{22}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *StoreRuleResponse) GetId() string {
@@ -2470,7 +2592,7 @@ type UpdateMemoryRequest struct {
 
 func (x *UpdateMemoryRequest) Reset() {
 	*x = UpdateMemoryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[23]
+	mi := &file_engram_v1_engram_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2482,7 +2604,7 @@ func (x *UpdateMemoryRequest) String() string {
 func (*UpdateMemoryRequest) ProtoMessage() {}
 
 func (x *UpdateMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[23]
+	mi := &file_engram_v1_engram_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2495,7 +2617,7 @@ func (x *UpdateMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMemoryRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{23}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdateMemoryRequest) GetId() string {
@@ -2557,7 +2679,7 @@ type UpdateMemoryResponse struct {
 
 func (x *UpdateMemoryResponse) Reset() {
 	*x = UpdateMemoryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[24]
+	mi := &file_engram_v1_engram_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2569,7 +2691,7 @@ func (x *UpdateMemoryResponse) String() string {
 func (*UpdateMemoryResponse) ProtoMessage() {}
 
 func (x *UpdateMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[24]
+	mi := &file_engram_v1_engram_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2582,7 +2704,7 @@ func (x *UpdateMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMemoryResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{24}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateMemoryResponse) GetId() string {
@@ -2608,7 +2730,7 @@ type DeleteMemoryRequest struct {
 
 func (x *DeleteMemoryRequest) Reset() {
 	*x = DeleteMemoryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[25]
+	mi := &file_engram_v1_engram_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2620,7 +2742,7 @@ func (x *DeleteMemoryRequest) String() string {
 func (*DeleteMemoryRequest) ProtoMessage() {}
 
 func (x *DeleteMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[25]
+	mi := &file_engram_v1_engram_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2633,7 +2755,7 @@ func (x *DeleteMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{25}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeleteMemoryRequest) GetId() string {
@@ -2651,7 +2773,7 @@ type DeleteMemoryResponse struct {
 
 func (x *DeleteMemoryResponse) Reset() {
 	*x = DeleteMemoryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[26]
+	mi := &file_engram_v1_engram_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2663,7 +2785,7 @@ func (x *DeleteMemoryResponse) String() string {
 func (*DeleteMemoryResponse) ProtoMessage() {}
 
 func (x *DeleteMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[26]
+	mi := &file_engram_v1_engram_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2676,7 +2798,7 @@ func (x *DeleteMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{26}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{27}
 }
 
 type SetVisibilityRequest struct {
@@ -2689,7 +2811,7 @@ type SetVisibilityRequest struct {
 
 func (x *SetVisibilityRequest) Reset() {
 	*x = SetVisibilityRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[27]
+	mi := &file_engram_v1_engram_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2701,7 +2823,7 @@ func (x *SetVisibilityRequest) String() string {
 func (*SetVisibilityRequest) ProtoMessage() {}
 
 func (x *SetVisibilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[27]
+	mi := &file_engram_v1_engram_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2714,7 +2836,7 @@ func (x *SetVisibilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVisibilityRequest.ProtoReflect.Descriptor instead.
 func (*SetVisibilityRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{27}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SetVisibilityRequest) GetId() string {
@@ -2741,7 +2863,7 @@ type SetVisibilityResponse struct {
 
 func (x *SetVisibilityResponse) Reset() {
 	*x = SetVisibilityResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[28]
+	mi := &file_engram_v1_engram_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2753,7 +2875,7 @@ func (x *SetVisibilityResponse) String() string {
 func (*SetVisibilityResponse) ProtoMessage() {}
 
 func (x *SetVisibilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[28]
+	mi := &file_engram_v1_engram_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2766,7 +2888,7 @@ func (x *SetVisibilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVisibilityResponse.ProtoReflect.Descriptor instead.
 func (*SetVisibilityResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{28}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetVisibilityResponse) GetId() string {
@@ -2826,7 +2948,7 @@ type ScheduleMemoryRequest struct {
 
 func (x *ScheduleMemoryRequest) Reset() {
 	*x = ScheduleMemoryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[29]
+	mi := &file_engram_v1_engram_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2838,7 +2960,7 @@ func (x *ScheduleMemoryRequest) String() string {
 func (*ScheduleMemoryRequest) ProtoMessage() {}
 
 func (x *ScheduleMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[29]
+	mi := &file_engram_v1_engram_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2851,7 +2973,7 @@ func (x *ScheduleMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleMemoryRequest.ProtoReflect.Descriptor instead.
 func (*ScheduleMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{29}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ScheduleMemoryRequest) GetContent() string {
@@ -2955,7 +3077,7 @@ type ScheduleMemoryResponse struct {
 
 func (x *ScheduleMemoryResponse) Reset() {
 	*x = ScheduleMemoryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[30]
+	mi := &file_engram_v1_engram_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2967,7 +3089,7 @@ func (x *ScheduleMemoryResponse) String() string {
 func (*ScheduleMemoryResponse) ProtoMessage() {}
 
 func (x *ScheduleMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[30]
+	mi := &file_engram_v1_engram_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2980,7 +3102,7 @@ func (x *ScheduleMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleMemoryResponse.ProtoReflect.Descriptor instead.
 func (*ScheduleMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{30}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ScheduleMemoryResponse) GetId() string {
@@ -3020,7 +3142,7 @@ type ArchiveResult struct {
 
 func (x *ArchiveResult) Reset() {
 	*x = ArchiveResult{}
-	mi := &file_engram_v1_engram_proto_msgTypes[31]
+	mi := &file_engram_v1_engram_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3032,7 +3154,7 @@ func (x *ArchiveResult) String() string {
 func (*ArchiveResult) ProtoMessage() {}
 
 func (x *ArchiveResult) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[31]
+	mi := &file_engram_v1_engram_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3045,7 +3167,7 @@ func (x *ArchiveResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveResult.ProtoReflect.Descriptor instead.
 func (*ArchiveResult) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{31}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ArchiveResult) GetRequested() string {
@@ -3089,7 +3211,7 @@ type ArchiveMemoryRequest struct {
 
 func (x *ArchiveMemoryRequest) Reset() {
 	*x = ArchiveMemoryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[32]
+	mi := &file_engram_v1_engram_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3101,7 +3223,7 @@ func (x *ArchiveMemoryRequest) String() string {
 func (*ArchiveMemoryRequest) ProtoMessage() {}
 
 func (x *ArchiveMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[32]
+	mi := &file_engram_v1_engram_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3114,7 +3236,7 @@ func (x *ArchiveMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveMemoryRequest.ProtoReflect.Descriptor instead.
 func (*ArchiveMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{32}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ArchiveMemoryRequest) GetIds() []string {
@@ -3133,7 +3255,7 @@ type ArchiveMemoryResponse struct {
 
 func (x *ArchiveMemoryResponse) Reset() {
 	*x = ArchiveMemoryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[33]
+	mi := &file_engram_v1_engram_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3145,7 +3267,7 @@ func (x *ArchiveMemoryResponse) String() string {
 func (*ArchiveMemoryResponse) ProtoMessage() {}
 
 func (x *ArchiveMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[33]
+	mi := &file_engram_v1_engram_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3158,7 +3280,7 @@ func (x *ArchiveMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveMemoryResponse.ProtoReflect.Descriptor instead.
 func (*ArchiveMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{33}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ArchiveMemoryResponse) GetResults() []*ArchiveResult {
@@ -3177,7 +3299,7 @@ type RestoreMemoryRequest struct {
 
 func (x *RestoreMemoryRequest) Reset() {
 	*x = RestoreMemoryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[34]
+	mi := &file_engram_v1_engram_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3189,7 +3311,7 @@ func (x *RestoreMemoryRequest) String() string {
 func (*RestoreMemoryRequest) ProtoMessage() {}
 
 func (x *RestoreMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[34]
+	mi := &file_engram_v1_engram_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3202,7 +3324,7 @@ func (x *RestoreMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreMemoryRequest.ProtoReflect.Descriptor instead.
 func (*RestoreMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{34}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RestoreMemoryRequest) GetIds() []string {
@@ -3221,7 +3343,7 @@ type RestoreMemoryResponse struct {
 
 func (x *RestoreMemoryResponse) Reset() {
 	*x = RestoreMemoryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[35]
+	mi := &file_engram_v1_engram_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3233,7 +3355,7 @@ func (x *RestoreMemoryResponse) String() string {
 func (*RestoreMemoryResponse) ProtoMessage() {}
 
 func (x *RestoreMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[35]
+	mi := &file_engram_v1_engram_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3246,7 +3368,7 @@ func (x *RestoreMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreMemoryResponse.ProtoReflect.Descriptor instead.
 func (*RestoreMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{35}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RestoreMemoryResponse) GetResults() []*ArchiveResult {
@@ -3297,7 +3419,7 @@ type SupersedeMemoryRequest struct {
 
 func (x *SupersedeMemoryRequest) Reset() {
 	*x = SupersedeMemoryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[36]
+	mi := &file_engram_v1_engram_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3309,7 +3431,7 @@ func (x *SupersedeMemoryRequest) String() string {
 func (*SupersedeMemoryRequest) ProtoMessage() {}
 
 func (x *SupersedeMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[36]
+	mi := &file_engram_v1_engram_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3322,7 +3444,7 @@ func (x *SupersedeMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupersedeMemoryRequest.ProtoReflect.Descriptor instead.
 func (*SupersedeMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{36}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SupersedeMemoryRequest) GetContent() string {
@@ -3441,7 +3563,7 @@ type SupersedeMemoryResponse struct {
 
 func (x *SupersedeMemoryResponse) Reset() {
 	*x = SupersedeMemoryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[37]
+	mi := &file_engram_v1_engram_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3453,7 +3575,7 @@ func (x *SupersedeMemoryResponse) String() string {
 func (*SupersedeMemoryResponse) ProtoMessage() {}
 
 func (x *SupersedeMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[37]
+	mi := &file_engram_v1_engram_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3466,7 +3588,7 @@ func (x *SupersedeMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupersedeMemoryResponse.ProtoReflect.Descriptor instead.
 func (*SupersedeMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{37}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SupersedeMemoryResponse) GetId() string {
@@ -3529,7 +3651,7 @@ type ListScheduledRequest struct {
 
 func (x *ListScheduledRequest) Reset() {
 	*x = ListScheduledRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[38]
+	mi := &file_engram_v1_engram_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3541,7 +3663,7 @@ func (x *ListScheduledRequest) String() string {
 func (*ListScheduledRequest) ProtoMessage() {}
 
 func (x *ListScheduledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[38]
+	mi := &file_engram_v1_engram_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3554,7 +3676,7 @@ func (x *ListScheduledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduledRequest.ProtoReflect.Descriptor instead.
 func (*ListScheduledRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{38}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListScheduledRequest) GetScope() string {
@@ -3622,7 +3744,7 @@ type ListScheduledResponse struct {
 
 func (x *ListScheduledResponse) Reset() {
 	*x = ListScheduledResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[39]
+	mi := &file_engram_v1_engram_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3634,7 +3756,7 @@ func (x *ListScheduledResponse) String() string {
 func (*ListScheduledResponse) ProtoMessage() {}
 
 func (x *ListScheduledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[39]
+	mi := &file_engram_v1_engram_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3647,7 +3769,7 @@ func (x *ListScheduledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScheduledResponse.ProtoReflect.Descriptor instead.
 func (*ListScheduledResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{39}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListScheduledResponse) GetMemories() []*Memory {
@@ -3705,7 +3827,7 @@ type ListRulesRequest struct {
 
 func (x *ListRulesRequest) Reset() {
 	*x = ListRulesRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[40]
+	mi := &file_engram_v1_engram_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3717,7 +3839,7 @@ func (x *ListRulesRequest) String() string {
 func (*ListRulesRequest) ProtoMessage() {}
 
 func (x *ListRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[40]
+	mi := &file_engram_v1_engram_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3730,7 +3852,7 @@ func (x *ListRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRulesRequest.ProtoReflect.Descriptor instead.
 func (*ListRulesRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{40}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListRulesRequest) GetScopes() []string {
@@ -3775,7 +3897,7 @@ type ListRulesResponse struct {
 
 func (x *ListRulesResponse) Reset() {
 	*x = ListRulesResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[41]
+	mi := &file_engram_v1_engram_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3787,7 +3909,7 @@ func (x *ListRulesResponse) String() string {
 func (*ListRulesResponse) ProtoMessage() {}
 
 func (x *ListRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[41]
+	mi := &file_engram_v1_engram_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3800,7 +3922,7 @@ func (x *ListRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRulesResponse.ProtoReflect.Descriptor instead.
 func (*ListRulesResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{41}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListRulesResponse) GetRules() []*Memory {
@@ -3850,7 +3972,7 @@ type WeightedTag struct {
 
 func (x *WeightedTag) Reset() {
 	*x = WeightedTag{}
-	mi := &file_engram_v1_engram_proto_msgTypes[42]
+	mi := &file_engram_v1_engram_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3862,7 +3984,7 @@ func (x *WeightedTag) String() string {
 func (*WeightedTag) ProtoMessage() {}
 
 func (x *WeightedTag) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[42]
+	mi := &file_engram_v1_engram_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3875,7 +3997,7 @@ func (x *WeightedTag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WeightedTag.ProtoReflect.Descriptor instead.
 func (*WeightedTag) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{42}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *WeightedTag) GetTag() string {
@@ -3905,7 +4027,7 @@ type CitationRef struct {
 
 func (x *CitationRef) Reset() {
 	*x = CitationRef{}
-	mi := &file_engram_v1_engram_proto_msgTypes[43]
+	mi := &file_engram_v1_engram_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3917,7 +4039,7 @@ func (x *CitationRef) String() string {
 func (*CitationRef) ProtoMessage() {}
 
 func (x *CitationRef) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[43]
+	mi := &file_engram_v1_engram_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3930,7 +4052,7 @@ func (x *CitationRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CitationRef.ProtoReflect.Descriptor instead.
 func (*CitationRef) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{43}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CitationRef) GetKind() string {
@@ -3958,7 +4080,7 @@ type VectorEvidence struct {
 
 func (x *VectorEvidence) Reset() {
 	*x = VectorEvidence{}
-	mi := &file_engram_v1_engram_proto_msgTypes[44]
+	mi := &file_engram_v1_engram_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3970,7 +4092,7 @@ func (x *VectorEvidence) String() string {
 func (*VectorEvidence) ProtoMessage() {}
 
 func (x *VectorEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[44]
+	mi := &file_engram_v1_engram_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3983,7 +4105,7 @@ func (x *VectorEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VectorEvidence.ProtoReflect.Descriptor instead.
 func (*VectorEvidence) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{44}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *VectorEvidence) GetScore() float32 {
@@ -4005,7 +4127,7 @@ type TagEvidence struct {
 
 func (x *TagEvidence) Reset() {
 	*x = TagEvidence{}
-	mi := &file_engram_v1_engram_proto_msgTypes[45]
+	mi := &file_engram_v1_engram_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4017,7 +4139,7 @@ func (x *TagEvidence) String() string {
 func (*TagEvidence) ProtoMessage() {}
 
 func (x *TagEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[45]
+	mi := &file_engram_v1_engram_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4030,7 +4152,7 @@ func (x *TagEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagEvidence.ProtoReflect.Descriptor instead.
 func (*TagEvidence) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{45}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *TagEvidence) GetSharedTags() []*WeightedTag {
@@ -4058,7 +4180,7 @@ type CitationEvidence struct {
 
 func (x *CitationEvidence) Reset() {
 	*x = CitationEvidence{}
-	mi := &file_engram_v1_engram_proto_msgTypes[46]
+	mi := &file_engram_v1_engram_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4070,7 +4192,7 @@ func (x *CitationEvidence) String() string {
 func (*CitationEvidence) ProtoMessage() {}
 
 func (x *CitationEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[46]
+	mi := &file_engram_v1_engram_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4083,7 +4205,7 @@ func (x *CitationEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CitationEvidence.ProtoReflect.Descriptor instead.
 func (*CitationEvidence) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{46}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CitationEvidence) GetSharedCitations() []*CitationRef {
@@ -4105,7 +4227,7 @@ type SupersessionEvidence struct {
 
 func (x *SupersessionEvidence) Reset() {
 	*x = SupersessionEvidence{}
-	mi := &file_engram_v1_engram_proto_msgTypes[47]
+	mi := &file_engram_v1_engram_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4117,7 +4239,7 @@ func (x *SupersessionEvidence) String() string {
 func (*SupersessionEvidence) ProtoMessage() {}
 
 func (x *SupersessionEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[47]
+	mi := &file_engram_v1_engram_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4130,7 +4252,7 @@ func (x *SupersessionEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SupersessionEvidence.ProtoReflect.Descriptor instead.
 func (*SupersessionEvidence) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{47}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SupersessionEvidence) GetDirection() SupersessionDirection {
@@ -4169,7 +4291,7 @@ type RelatedEdge struct {
 
 func (x *RelatedEdge) Reset() {
 	*x = RelatedEdge{}
-	mi := &file_engram_v1_engram_proto_msgTypes[48]
+	mi := &file_engram_v1_engram_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4181,7 +4303,7 @@ func (x *RelatedEdge) String() string {
 func (*RelatedEdge) ProtoMessage() {}
 
 func (x *RelatedEdge) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[48]
+	mi := &file_engram_v1_engram_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4194,7 +4316,7 @@ func (x *RelatedEdge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelatedEdge.ProtoReflect.Descriptor instead.
 func (*RelatedEdge) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{48}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *RelatedEdge) GetType() EdgeType {
@@ -4289,7 +4411,7 @@ type RelatedMemory struct {
 
 func (x *RelatedMemory) Reset() {
 	*x = RelatedMemory{}
-	mi := &file_engram_v1_engram_proto_msgTypes[49]
+	mi := &file_engram_v1_engram_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4301,7 +4423,7 @@ func (x *RelatedMemory) String() string {
 func (*RelatedMemory) ProtoMessage() {}
 
 func (x *RelatedMemory) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[49]
+	mi := &file_engram_v1_engram_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4314,7 +4436,7 @@ func (x *RelatedMemory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelatedMemory.ProtoReflect.Descriptor instead.
 func (*RelatedMemory) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{49}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *RelatedMemory) GetMemory() *Memory {
@@ -4350,7 +4472,7 @@ type RelatedMemoriesRequest struct {
 
 func (x *RelatedMemoriesRequest) Reset() {
 	*x = RelatedMemoriesRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[50]
+	mi := &file_engram_v1_engram_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4362,7 +4484,7 @@ func (x *RelatedMemoriesRequest) String() string {
 func (*RelatedMemoriesRequest) ProtoMessage() {}
 
 func (x *RelatedMemoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[50]
+	mi := &file_engram_v1_engram_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4375,7 +4497,7 @@ func (x *RelatedMemoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelatedMemoriesRequest.ProtoReflect.Descriptor instead.
 func (*RelatedMemoriesRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{50}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *RelatedMemoriesRequest) GetId() string {
@@ -4415,7 +4537,7 @@ type RelatedMemoriesResponse struct {
 
 func (x *RelatedMemoriesResponse) Reset() {
 	*x = RelatedMemoriesResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[51]
+	mi := &file_engram_v1_engram_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4427,7 +4549,7 @@ func (x *RelatedMemoriesResponse) String() string {
 func (*RelatedMemoriesResponse) ProtoMessage() {}
 
 func (x *RelatedMemoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[51]
+	mi := &file_engram_v1_engram_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4440,7 +4562,7 @@ func (x *RelatedMemoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelatedMemoriesResponse.ProtoReflect.Descriptor instead.
 func (*RelatedMemoriesResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{51}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *RelatedMemoriesResponse) GetAnchor() *Memory {
@@ -4477,7 +4599,7 @@ type TagCount struct {
 
 func (x *TagCount) Reset() {
 	*x = TagCount{}
-	mi := &file_engram_v1_engram_proto_msgTypes[52]
+	mi := &file_engram_v1_engram_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4489,7 +4611,7 @@ func (x *TagCount) String() string {
 func (*TagCount) ProtoMessage() {}
 
 func (x *TagCount) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[52]
+	mi := &file_engram_v1_engram_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4502,7 +4624,7 @@ func (x *TagCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagCount.ProtoReflect.Descriptor instead.
 func (*TagCount) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{52}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *TagCount) GetTag() string {
@@ -4537,7 +4659,7 @@ type ListTagsRequest struct {
 
 func (x *ListTagsRequest) Reset() {
 	*x = ListTagsRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[53]
+	mi := &file_engram_v1_engram_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4549,7 +4671,7 @@ func (x *ListTagsRequest) String() string {
 func (*ListTagsRequest) ProtoMessage() {}
 
 func (x *ListTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[53]
+	mi := &file_engram_v1_engram_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4562,7 +4684,7 @@ func (x *ListTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTagsRequest.ProtoReflect.Descriptor instead.
 func (*ListTagsRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{53}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListTagsRequest) GetScope() string {
@@ -4594,7 +4716,7 @@ type ListTagsResponse struct {
 
 func (x *ListTagsResponse) Reset() {
 	*x = ListTagsResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[54]
+	mi := &file_engram_v1_engram_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4606,7 +4728,7 @@ func (x *ListTagsResponse) String() string {
 func (*ListTagsResponse) ProtoMessage() {}
 
 func (x *ListTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[54]
+	mi := &file_engram_v1_engram_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4619,7 +4741,7 @@ func (x *ListTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTagsResponse.ProtoReflect.Descriptor instead.
 func (*ListTagsResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{54}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListTagsResponse) GetTags() []*TagCount {
@@ -4652,7 +4774,7 @@ type TimeWindowSuggestion struct {
 
 func (x *TimeWindowSuggestion) Reset() {
 	*x = TimeWindowSuggestion{}
-	mi := &file_engram_v1_engram_proto_msgTypes[55]
+	mi := &file_engram_v1_engram_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4664,7 +4786,7 @@ func (x *TimeWindowSuggestion) String() string {
 func (*TimeWindowSuggestion) ProtoMessage() {}
 
 func (x *TimeWindowSuggestion) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[55]
+	mi := &file_engram_v1_engram_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4677,7 +4799,7 @@ func (x *TimeWindowSuggestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeWindowSuggestion.ProtoReflect.Descriptor instead.
 func (*TimeWindowSuggestion) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{55}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *TimeWindowSuggestion) GetCreatedAfter() string {
@@ -4723,7 +4845,7 @@ type FilterSuggestion struct {
 
 func (x *FilterSuggestion) Reset() {
 	*x = FilterSuggestion{}
-	mi := &file_engram_v1_engram_proto_msgTypes[56]
+	mi := &file_engram_v1_engram_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4735,7 +4857,7 @@ func (x *FilterSuggestion) String() string {
 func (*FilterSuggestion) ProtoMessage() {}
 
 func (x *FilterSuggestion) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[56]
+	mi := &file_engram_v1_engram_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4748,7 +4870,7 @@ func (x *FilterSuggestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilterSuggestion.ProtoReflect.Descriptor instead.
 func (*FilterSuggestion) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{56}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *FilterSuggestion) GetKind() isFilterSuggestion_Kind {
@@ -4850,7 +4972,7 @@ type UnderstandQueryRequest struct {
 
 func (x *UnderstandQueryRequest) Reset() {
 	*x = UnderstandQueryRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[57]
+	mi := &file_engram_v1_engram_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4862,7 +4984,7 @@ func (x *UnderstandQueryRequest) String() string {
 func (*UnderstandQueryRequest) ProtoMessage() {}
 
 func (x *UnderstandQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[57]
+	mi := &file_engram_v1_engram_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4875,7 +4997,7 @@ func (x *UnderstandQueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnderstandQueryRequest.ProtoReflect.Descriptor instead.
 func (*UnderstandQueryRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{57}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *UnderstandQueryRequest) GetQuery() string {
@@ -4942,7 +5064,7 @@ type UnderstandQueryResponse struct {
 
 func (x *UnderstandQueryResponse) Reset() {
 	*x = UnderstandQueryResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[58]
+	mi := &file_engram_v1_engram_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4954,7 +5076,7 @@ func (x *UnderstandQueryResponse) String() string {
 func (*UnderstandQueryResponse) ProtoMessage() {}
 
 func (x *UnderstandQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[58]
+	mi := &file_engram_v1_engram_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4967,7 +5089,7 @@ func (x *UnderstandQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnderstandQueryResponse.ProtoReflect.Descriptor instead.
 func (*UnderstandQueryResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{58}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *UnderstandQueryResponse) GetEnabled() bool {
@@ -4996,7 +5118,7 @@ type FetchSourceRequest struct {
 
 func (x *FetchSourceRequest) Reset() {
 	*x = FetchSourceRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[59]
+	mi := &file_engram_v1_engram_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5008,7 +5130,7 @@ func (x *FetchSourceRequest) String() string {
 func (*FetchSourceRequest) ProtoMessage() {}
 
 func (x *FetchSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[59]
+	mi := &file_engram_v1_engram_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5021,7 +5143,7 @@ func (x *FetchSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchSourceRequest.ProtoReflect.Descriptor instead.
 func (*FetchSourceRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{59}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *FetchSourceRequest) GetUrl() string {
@@ -5055,7 +5177,7 @@ type FetchedSource struct {
 
 func (x *FetchedSource) Reset() {
 	*x = FetchedSource{}
-	mi := &file_engram_v1_engram_proto_msgTypes[60]
+	mi := &file_engram_v1_engram_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5067,7 +5189,7 @@ func (x *FetchedSource) String() string {
 func (*FetchedSource) ProtoMessage() {}
 
 func (x *FetchedSource) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[60]
+	mi := &file_engram_v1_engram_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5080,7 +5202,7 @@ func (x *FetchedSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchedSource.ProtoReflect.Descriptor instead.
 func (*FetchedSource) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{60}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *FetchedSource) GetUrl() string {
@@ -5160,7 +5282,7 @@ type FetchSourceResponse struct {
 
 func (x *FetchSourceResponse) Reset() {
 	*x = FetchSourceResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[61]
+	mi := &file_engram_v1_engram_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5172,7 +5294,7 @@ func (x *FetchSourceResponse) String() string {
 func (*FetchSourceResponse) ProtoMessage() {}
 
 func (x *FetchSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[61]
+	mi := &file_engram_v1_engram_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5185,7 +5307,7 @@ func (x *FetchSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchSourceResponse.ProtoReflect.Descriptor instead.
 func (*FetchSourceResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{61}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *FetchSourceResponse) GetEnabled() bool {
@@ -5260,7 +5382,7 @@ type DueRecord struct {
 
 func (x *DueRecord) Reset() {
 	*x = DueRecord{}
-	mi := &file_engram_v1_engram_proto_msgTypes[62]
+	mi := &file_engram_v1_engram_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5272,7 +5394,7 @@ func (x *DueRecord) String() string {
 func (*DueRecord) ProtoMessage() {}
 
 func (x *DueRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[62]
+	mi := &file_engram_v1_engram_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5285,7 +5407,7 @@ func (x *DueRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DueRecord.ProtoReflect.Descriptor instead.
 func (*DueRecord) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{62}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DueRecord) GetMemory() *Memory {
@@ -5341,7 +5463,7 @@ type ListDueRequest struct {
 
 func (x *ListDueRequest) Reset() {
 	*x = ListDueRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[63]
+	mi := &file_engram_v1_engram_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5353,7 +5475,7 @@ func (x *ListDueRequest) String() string {
 func (*ListDueRequest) ProtoMessage() {}
 
 func (x *ListDueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[63]
+	mi := &file_engram_v1_engram_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5366,7 +5488,7 @@ func (x *ListDueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDueRequest.ProtoReflect.Descriptor instead.
 func (*ListDueRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{63}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ListDueRequest) GetScope() string {
@@ -5421,7 +5543,7 @@ type ListDueResponse struct {
 
 func (x *ListDueResponse) Reset() {
 	*x = ListDueResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[64]
+	mi := &file_engram_v1_engram_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5433,7 +5555,7 @@ func (x *ListDueResponse) String() string {
 func (*ListDueResponse) ProtoMessage() {}
 
 func (x *ListDueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[64]
+	mi := &file_engram_v1_engram_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5446,7 +5568,7 @@ func (x *ListDueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDueResponse.ProtoReflect.Descriptor instead.
 func (*ListDueResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{64}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ListDueResponse) GetRecords() []*DueRecord {
@@ -5483,7 +5605,7 @@ type MarkDueRequest struct {
 
 func (x *MarkDueRequest) Reset() {
 	*x = MarkDueRequest{}
-	mi := &file_engram_v1_engram_proto_msgTypes[65]
+	mi := &file_engram_v1_engram_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5495,7 +5617,7 @@ func (x *MarkDueRequest) String() string {
 func (*MarkDueRequest) ProtoMessage() {}
 
 func (x *MarkDueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[65]
+	mi := &file_engram_v1_engram_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5508,7 +5630,7 @@ func (x *MarkDueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkDueRequest.ProtoReflect.Descriptor instead.
 func (*MarkDueRequest) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{65}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *MarkDueRequest) GetIds() []string {
@@ -5547,7 +5669,7 @@ type MarkDueResult struct {
 
 func (x *MarkDueResult) Reset() {
 	*x = MarkDueResult{}
-	mi := &file_engram_v1_engram_proto_msgTypes[66]
+	mi := &file_engram_v1_engram_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5559,7 +5681,7 @@ func (x *MarkDueResult) String() string {
 func (*MarkDueResult) ProtoMessage() {}
 
 func (x *MarkDueResult) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[66]
+	mi := &file_engram_v1_engram_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5572,7 +5694,7 @@ func (x *MarkDueResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkDueResult.ProtoReflect.Descriptor instead.
 func (*MarkDueResult) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{66}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *MarkDueResult) GetRequested() string {
@@ -5605,7 +5727,7 @@ type MarkDueResponse struct {
 
 func (x *MarkDueResponse) Reset() {
 	*x = MarkDueResponse{}
-	mi := &file_engram_v1_engram_proto_msgTypes[67]
+	mi := &file_engram_v1_engram_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5617,7 +5739,7 @@ func (x *MarkDueResponse) String() string {
 func (*MarkDueResponse) ProtoMessage() {}
 
 func (x *MarkDueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_engram_v1_engram_proto_msgTypes[67]
+	mi := &file_engram_v1_engram_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5630,7 +5752,7 @@ func (x *MarkDueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkDueResponse.ProtoReflect.Descriptor instead.
 func (*MarkDueResponse) Descriptor() ([]byte, []int) {
-	return file_engram_v1_engram_proto_rawDescGZIP(), []int{67}
+	return file_engram_v1_engram_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *MarkDueResponse) GetResults() []*MarkDueResult {
@@ -5644,7 +5766,7 @@ var File_engram_v1_engram_proto protoreflect.FileDescriptor
 
 const file_engram_v1_engram_proto_rawDesc = "" +
 	"\n" +
-	"\x16engram/v1/engram.proto\x12\tengram.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\"\xbf\f\n" +
+	"\x16engram/v1/engram.proto\x12\tengram.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\"\x99\r\n" +
 	"\x06Memory\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x14\n" +
@@ -5695,7 +5817,9 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"\aqueries\x18% \x03(\tR\aqueries\x12\x1c\n" +
 	"\tproviders\x18& \x03(\tR\tproviders\x12\x16\n" +
 	"\x06origin\x18' \x01(\tR\x06origin\x12\x16\n" +
-	"\x06notice\x18( \x01(\tR\x06noticeB\x10\n" +
+	"\x06notice\x18( \x01(\tR\x06notice\x125\n" +
+	"\bstale_at\x18) \x01(\v2\x1a.google.protobuf.TimestampR\astaleAt\x12!\n" +
+	"\fstale_reason\x18* \x01(\tR\vstaleReasonB\x10\n" +
 	"\x0e_superseded_byB\x11\n" +
 	"\x0f_schema_versionB\x10\n" +
 	"\x0e_summary_modelB\f\n" +
@@ -5814,13 +5938,25 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	" \x01(\tR\asummary\"@\n" +
 	"\x13StoreMemoryResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
-	"\bshort_id\x18\x02 \x01(\tR\ashortId\"\xaa\x01\n" +
+	"\bshort_id\x18\x02 \x01(\tR\ashortId\"\xd6\x01\n" +
 	"\bCitation\x122\n" +
 	"\x04kind\x18\x01 \x01(\tB\x1e\xbaH\x1br\x19R\x04fileR\x06commitR\x03urlR\x04repoR\x04kind\x12\x19\n" +
 	"\x03ref\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03ref\x12\x18\n" +
 	"\alocator\x18\x03 \x01(\tR\alocator\x12\x10\n" +
 	"\x03pin\x18\x04 \x01(\tR\x03pin\x12#\n" +
-	"\aexcerpt\x18\x05 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\aexcerpt\"\xae\x03\n" +
+	"\aexcerpt\x18\x05 \x01(\tB\t\xbaH\x06r\x04(\x80\x80\x01R\aexcerpt\x12*\n" +
+	"\aurl_pin\x18\x06 \x01(\v2\x11.engram.v1.UrlPinR\x06urlPin\"\x8d\x02\n" +
+	"\x06UrlPin\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x12\n" +
+	"\x04etag\x18\x02 \x01(\tR\x04etag\x12#\n" +
+	"\rlast_modified\x18\x03 \x01(\tR\flastModified\x12!\n" +
+	"\fcontent_hash\x18\x04 \x01(\tR\vcontentHash\x12\x1f\n" +
+	"\vmedia_class\x18\x05 \x01(\tR\n" +
+	"mediaClass\x129\n" +
+	"\n" +
+	"fetched_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tfetchedAt\x129\n" +
+	"\n" +
+	"checked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\xae\x03\n" +
 	"\x15StoreDiscoveryRequest\x12%\n" +
 	"\acontent\x18\x01 \x01(\tB\v\xbaH\br\x06\x10\x01(\x80\x80\x04R\acontent\x126\n" +
 	"\x04kind\x18\x02 \x01(\tB\"\xbaH\x1fr\x1dR\x03mapR\x04factR\x06sourceR\bnegativeR\x04kind\x12;\n" +
@@ -6152,7 +6288,7 @@ func file_engram_v1_engram_proto_rawDescGZIP() []byte {
 }
 
 var file_engram_v1_engram_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_engram_v1_engram_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
+var file_engram_v1_engram_proto_msgTypes = make([]protoimpl.MessageInfo, 69)
 var file_engram_v1_engram_proto_goTypes = []any{
 	(Visibility)(0),                   // 0: engram.v1.Visibility
 	(ArchiveOutcome)(0),               // 1: engram.v1.ArchiveOutcome
@@ -6178,164 +6314,169 @@ var file_engram_v1_engram_proto_goTypes = []any{
 	(*StoreMemoryRequest)(nil),        // 21: engram.v1.StoreMemoryRequest
 	(*StoreMemoryResponse)(nil),       // 22: engram.v1.StoreMemoryResponse
 	(*Citation)(nil),                  // 23: engram.v1.Citation
-	(*StoreDiscoveryRequest)(nil),     // 24: engram.v1.StoreDiscoveryRequest
-	(*StoreDiscoveryResponse)(nil),    // 25: engram.v1.StoreDiscoveryResponse
-	(*StoreRuleRequest)(nil),          // 26: engram.v1.StoreRuleRequest
-	(*StoreRuleResponse)(nil),         // 27: engram.v1.StoreRuleResponse
-	(*UpdateMemoryRequest)(nil),       // 28: engram.v1.UpdateMemoryRequest
-	(*UpdateMemoryResponse)(nil),      // 29: engram.v1.UpdateMemoryResponse
-	(*DeleteMemoryRequest)(nil),       // 30: engram.v1.DeleteMemoryRequest
-	(*DeleteMemoryResponse)(nil),      // 31: engram.v1.DeleteMemoryResponse
-	(*SetVisibilityRequest)(nil),      // 32: engram.v1.SetVisibilityRequest
-	(*SetVisibilityResponse)(nil),     // 33: engram.v1.SetVisibilityResponse
-	(*ScheduleMemoryRequest)(nil),     // 34: engram.v1.ScheduleMemoryRequest
-	(*ScheduleMemoryResponse)(nil),    // 35: engram.v1.ScheduleMemoryResponse
-	(*ArchiveResult)(nil),             // 36: engram.v1.ArchiveResult
-	(*ArchiveMemoryRequest)(nil),      // 37: engram.v1.ArchiveMemoryRequest
-	(*ArchiveMemoryResponse)(nil),     // 38: engram.v1.ArchiveMemoryResponse
-	(*RestoreMemoryRequest)(nil),      // 39: engram.v1.RestoreMemoryRequest
-	(*RestoreMemoryResponse)(nil),     // 40: engram.v1.RestoreMemoryResponse
-	(*SupersedeMemoryRequest)(nil),    // 41: engram.v1.SupersedeMemoryRequest
-	(*SupersedeMemoryResponse)(nil),   // 42: engram.v1.SupersedeMemoryResponse
-	(*ListScheduledRequest)(nil),      // 43: engram.v1.ListScheduledRequest
-	(*ListScheduledResponse)(nil),     // 44: engram.v1.ListScheduledResponse
-	(*ListRulesRequest)(nil),          // 45: engram.v1.ListRulesRequest
-	(*ListRulesResponse)(nil),         // 46: engram.v1.ListRulesResponse
-	(*WeightedTag)(nil),               // 47: engram.v1.WeightedTag
-	(*CitationRef)(nil),               // 48: engram.v1.CitationRef
-	(*VectorEvidence)(nil),            // 49: engram.v1.VectorEvidence
-	(*TagEvidence)(nil),               // 50: engram.v1.TagEvidence
-	(*CitationEvidence)(nil),          // 51: engram.v1.CitationEvidence
-	(*SupersessionEvidence)(nil),      // 52: engram.v1.SupersessionEvidence
-	(*RelatedEdge)(nil),               // 53: engram.v1.RelatedEdge
-	(*RelatedMemory)(nil),             // 54: engram.v1.RelatedMemory
-	(*RelatedMemoriesRequest)(nil),    // 55: engram.v1.RelatedMemoriesRequest
-	(*RelatedMemoriesResponse)(nil),   // 56: engram.v1.RelatedMemoriesResponse
-	(*TagCount)(nil),                  // 57: engram.v1.TagCount
-	(*ListTagsRequest)(nil),           // 58: engram.v1.ListTagsRequest
-	(*ListTagsResponse)(nil),          // 59: engram.v1.ListTagsResponse
-	(*TimeWindowSuggestion)(nil),      // 60: engram.v1.TimeWindowSuggestion
-	(*FilterSuggestion)(nil),          // 61: engram.v1.FilterSuggestion
-	(*UnderstandQueryRequest)(nil),    // 62: engram.v1.UnderstandQueryRequest
-	(*UnderstandQueryResponse)(nil),   // 63: engram.v1.UnderstandQueryResponse
-	(*FetchSourceRequest)(nil),        // 64: engram.v1.FetchSourceRequest
-	(*FetchedSource)(nil),             // 65: engram.v1.FetchedSource
-	(*FetchSourceResponse)(nil),       // 66: engram.v1.FetchSourceResponse
-	(*DueRecord)(nil),                 // 67: engram.v1.DueRecord
-	(*ListDueRequest)(nil),            // 68: engram.v1.ListDueRequest
-	(*ListDueResponse)(nil),           // 69: engram.v1.ListDueResponse
-	(*MarkDueRequest)(nil),            // 70: engram.v1.MarkDueRequest
-	(*MarkDueResult)(nil),             // 71: engram.v1.MarkDueResult
-	(*MarkDueResponse)(nil),           // 72: engram.v1.MarkDueResponse
-	(*timestamppb.Timestamp)(nil),     // 73: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),     // 74: google.protobuf.FieldMask
+	(*UrlPin)(nil),                    // 24: engram.v1.UrlPin
+	(*StoreDiscoveryRequest)(nil),     // 25: engram.v1.StoreDiscoveryRequest
+	(*StoreDiscoveryResponse)(nil),    // 26: engram.v1.StoreDiscoveryResponse
+	(*StoreRuleRequest)(nil),          // 27: engram.v1.StoreRuleRequest
+	(*StoreRuleResponse)(nil),         // 28: engram.v1.StoreRuleResponse
+	(*UpdateMemoryRequest)(nil),       // 29: engram.v1.UpdateMemoryRequest
+	(*UpdateMemoryResponse)(nil),      // 30: engram.v1.UpdateMemoryResponse
+	(*DeleteMemoryRequest)(nil),       // 31: engram.v1.DeleteMemoryRequest
+	(*DeleteMemoryResponse)(nil),      // 32: engram.v1.DeleteMemoryResponse
+	(*SetVisibilityRequest)(nil),      // 33: engram.v1.SetVisibilityRequest
+	(*SetVisibilityResponse)(nil),     // 34: engram.v1.SetVisibilityResponse
+	(*ScheduleMemoryRequest)(nil),     // 35: engram.v1.ScheduleMemoryRequest
+	(*ScheduleMemoryResponse)(nil),    // 36: engram.v1.ScheduleMemoryResponse
+	(*ArchiveResult)(nil),             // 37: engram.v1.ArchiveResult
+	(*ArchiveMemoryRequest)(nil),      // 38: engram.v1.ArchiveMemoryRequest
+	(*ArchiveMemoryResponse)(nil),     // 39: engram.v1.ArchiveMemoryResponse
+	(*RestoreMemoryRequest)(nil),      // 40: engram.v1.RestoreMemoryRequest
+	(*RestoreMemoryResponse)(nil),     // 41: engram.v1.RestoreMemoryResponse
+	(*SupersedeMemoryRequest)(nil),    // 42: engram.v1.SupersedeMemoryRequest
+	(*SupersedeMemoryResponse)(nil),   // 43: engram.v1.SupersedeMemoryResponse
+	(*ListScheduledRequest)(nil),      // 44: engram.v1.ListScheduledRequest
+	(*ListScheduledResponse)(nil),     // 45: engram.v1.ListScheduledResponse
+	(*ListRulesRequest)(nil),          // 46: engram.v1.ListRulesRequest
+	(*ListRulesResponse)(nil),         // 47: engram.v1.ListRulesResponse
+	(*WeightedTag)(nil),               // 48: engram.v1.WeightedTag
+	(*CitationRef)(nil),               // 49: engram.v1.CitationRef
+	(*VectorEvidence)(nil),            // 50: engram.v1.VectorEvidence
+	(*TagEvidence)(nil),               // 51: engram.v1.TagEvidence
+	(*CitationEvidence)(nil),          // 52: engram.v1.CitationEvidence
+	(*SupersessionEvidence)(nil),      // 53: engram.v1.SupersessionEvidence
+	(*RelatedEdge)(nil),               // 54: engram.v1.RelatedEdge
+	(*RelatedMemory)(nil),             // 55: engram.v1.RelatedMemory
+	(*RelatedMemoriesRequest)(nil),    // 56: engram.v1.RelatedMemoriesRequest
+	(*RelatedMemoriesResponse)(nil),   // 57: engram.v1.RelatedMemoriesResponse
+	(*TagCount)(nil),                  // 58: engram.v1.TagCount
+	(*ListTagsRequest)(nil),           // 59: engram.v1.ListTagsRequest
+	(*ListTagsResponse)(nil),          // 60: engram.v1.ListTagsResponse
+	(*TimeWindowSuggestion)(nil),      // 61: engram.v1.TimeWindowSuggestion
+	(*FilterSuggestion)(nil),          // 62: engram.v1.FilterSuggestion
+	(*UnderstandQueryRequest)(nil),    // 63: engram.v1.UnderstandQueryRequest
+	(*UnderstandQueryResponse)(nil),   // 64: engram.v1.UnderstandQueryResponse
+	(*FetchSourceRequest)(nil),        // 65: engram.v1.FetchSourceRequest
+	(*FetchedSource)(nil),             // 66: engram.v1.FetchedSource
+	(*FetchSourceResponse)(nil),       // 67: engram.v1.FetchSourceResponse
+	(*DueRecord)(nil),                 // 68: engram.v1.DueRecord
+	(*ListDueRequest)(nil),            // 69: engram.v1.ListDueRequest
+	(*ListDueResponse)(nil),           // 70: engram.v1.ListDueResponse
+	(*MarkDueRequest)(nil),            // 71: engram.v1.MarkDueRequest
+	(*MarkDueResult)(nil),             // 72: engram.v1.MarkDueResult
+	(*MarkDueResponse)(nil),           // 73: engram.v1.MarkDueResponse
+	(*timestamppb.Timestamp)(nil),     // 74: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),     // 75: google.protobuf.FieldMask
 }
 var file_engram_v1_engram_proto_depIdxs = []int32{
-	73, // 0: engram.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
-	73, // 1: engram.v1.Memory.last_accessed_at:type_name -> google.protobuf.Timestamp
+	74, // 0: engram.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
+	74, // 1: engram.v1.Memory.last_accessed_at:type_name -> google.protobuf.Timestamp
 	23, // 2: engram.v1.Memory.citations:type_name -> engram.v1.Citation
-	73, // 3: engram.v1.Memory.not_before:type_name -> google.protobuf.Timestamp
-	73, // 4: engram.v1.Memory.not_after:type_name -> google.protobuf.Timestamp
-	73, // 5: engram.v1.Memory.archived_at:type_name -> google.protobuf.Timestamp
-	73, // 6: engram.v1.Memory.summary_egress_at:type_name -> google.protobuf.Timestamp
-	73, // 7: engram.v1.Memory.due_noticed_at:type_name -> google.protobuf.Timestamp
-	73, // 8: engram.v1.Memory.due_ack_at:type_name -> google.protobuf.Timestamp
-	73, // 9: engram.v1.Memory.due_done_at:type_name -> google.protobuf.Timestamp
-	6,  // 10: engram.v1.ListScopesResponse.scopes:type_name -> engram.v1.ScopeCount
-	5,  // 11: engram.v1.ListMemoriesResponse.memories:type_name -> engram.v1.Memory
-	11, // 12: engram.v1.ListMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
-	5,  // 13: engram.v1.SearchMemoriesResponse.memories:type_name -> engram.v1.Memory
-	11, // 14: engram.v1.SearchMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
-	5,  // 15: engram.v1.GetMemoryResponse.memory:type_name -> engram.v1.Memory
-	5,  // 16: engram.v1.SearchDiscoveriesResponse.discoveries:type_name -> engram.v1.Memory
-	18, // 17: engram.v1.MigrateStatusResponse.buckets:type_name -> engram.v1.SchemaVersionBucket
-	18, // 18: engram.v1.MigrateStatusResponse.future:type_name -> engram.v1.SchemaVersionBucket
-	23, // 19: engram.v1.StoreDiscoveryRequest.citations:type_name -> engram.v1.Citation
-	73, // 20: engram.v1.StoreDiscoveryRequest.not_after:type_name -> google.protobuf.Timestamp
-	74, // 21: engram.v1.UpdateMemoryRequest.update_mask:type_name -> google.protobuf.FieldMask
-	0,  // 22: engram.v1.SetVisibilityRequest.visibility:type_name -> engram.v1.Visibility
-	73, // 23: engram.v1.ScheduleMemoryRequest.not_before:type_name -> google.protobuf.Timestamp
-	73, // 24: engram.v1.ScheduleMemoryRequest.not_after:type_name -> google.protobuf.Timestamp
-	1,  // 25: engram.v1.ArchiveResult.outcome:type_name -> engram.v1.ArchiveOutcome
-	36, // 26: engram.v1.ArchiveMemoryResponse.results:type_name -> engram.v1.ArchiveResult
-	36, // 27: engram.v1.RestoreMemoryResponse.results:type_name -> engram.v1.ArchiveResult
-	23, // 28: engram.v1.SupersedeMemoryRequest.citations:type_name -> engram.v1.Citation
-	5,  // 29: engram.v1.SupersedeMemoryResponse.targets:type_name -> engram.v1.Memory
-	5,  // 30: engram.v1.ListScheduledResponse.memories:type_name -> engram.v1.Memory
-	5,  // 31: engram.v1.ListRulesResponse.rules:type_name -> engram.v1.Memory
-	47, // 32: engram.v1.TagEvidence.shared_tags:type_name -> engram.v1.WeightedTag
-	48, // 33: engram.v1.CitationEvidence.shared_citations:type_name -> engram.v1.CitationRef
-	3,  // 34: engram.v1.SupersessionEvidence.direction:type_name -> engram.v1.SupersessionDirection
-	2,  // 35: engram.v1.RelatedEdge.type:type_name -> engram.v1.EdgeType
-	49, // 36: engram.v1.RelatedEdge.vector:type_name -> engram.v1.VectorEvidence
-	50, // 37: engram.v1.RelatedEdge.tag:type_name -> engram.v1.TagEvidence
-	51, // 38: engram.v1.RelatedEdge.citation:type_name -> engram.v1.CitationEvidence
-	52, // 39: engram.v1.RelatedEdge.supersession:type_name -> engram.v1.SupersessionEvidence
-	5,  // 40: engram.v1.RelatedMemory.memory:type_name -> engram.v1.Memory
-	53, // 41: engram.v1.RelatedMemory.edges:type_name -> engram.v1.RelatedEdge
-	5,  // 42: engram.v1.RelatedMemoriesResponse.anchor:type_name -> engram.v1.Memory
-	54, // 43: engram.v1.RelatedMemoriesResponse.related:type_name -> engram.v1.RelatedMemory
-	57, // 44: engram.v1.ListTagsResponse.tags:type_name -> engram.v1.TagCount
-	60, // 45: engram.v1.FilterSuggestion.time_window:type_name -> engram.v1.TimeWindowSuggestion
-	4,  // 46: engram.v1.FilterSuggestion.source:type_name -> engram.v1.SuggestionSource
-	61, // 47: engram.v1.UnderstandQueryResponse.suggestions:type_name -> engram.v1.FilterSuggestion
-	65, // 48: engram.v1.FetchSourceResponse.source:type_name -> engram.v1.FetchedSource
-	5,  // 49: engram.v1.DueRecord.memory:type_name -> engram.v1.Memory
-	67, // 50: engram.v1.ListDueResponse.records:type_name -> engram.v1.DueRecord
-	71, // 51: engram.v1.MarkDueResponse.results:type_name -> engram.v1.MarkDueResult
-	7,  // 52: engram.v1.EngramService.ListScopes:input_type -> engram.v1.ListScopesRequest
-	9,  // 53: engram.v1.EngramService.ListMemories:input_type -> engram.v1.ListMemoriesRequest
-	12, // 54: engram.v1.EngramService.SearchMemories:input_type -> engram.v1.SearchMemoriesRequest
-	14, // 55: engram.v1.EngramService.GetMemory:input_type -> engram.v1.GetMemoryRequest
-	16, // 56: engram.v1.EngramService.SearchDiscoveries:input_type -> engram.v1.SearchDiscoveriesRequest
-	19, // 57: engram.v1.EngramService.MigrateStatus:input_type -> engram.v1.MigrateStatusRequest
-	21, // 58: engram.v1.EngramService.StoreMemory:input_type -> engram.v1.StoreMemoryRequest
-	24, // 59: engram.v1.EngramService.StoreDiscovery:input_type -> engram.v1.StoreDiscoveryRequest
-	26, // 60: engram.v1.EngramService.StoreRule:input_type -> engram.v1.StoreRuleRequest
-	28, // 61: engram.v1.EngramService.UpdateMemory:input_type -> engram.v1.UpdateMemoryRequest
-	30, // 62: engram.v1.EngramService.DeleteMemory:input_type -> engram.v1.DeleteMemoryRequest
-	32, // 63: engram.v1.EngramService.SetVisibility:input_type -> engram.v1.SetVisibilityRequest
-	34, // 64: engram.v1.EngramService.ScheduleMemory:input_type -> engram.v1.ScheduleMemoryRequest
-	37, // 65: engram.v1.EngramService.ArchiveMemory:input_type -> engram.v1.ArchiveMemoryRequest
-	39, // 66: engram.v1.EngramService.RestoreMemory:input_type -> engram.v1.RestoreMemoryRequest
-	41, // 67: engram.v1.EngramService.SupersedeMemory:input_type -> engram.v1.SupersedeMemoryRequest
-	43, // 68: engram.v1.EngramService.ListScheduled:input_type -> engram.v1.ListScheduledRequest
-	45, // 69: engram.v1.EngramService.ListRules:input_type -> engram.v1.ListRulesRequest
-	55, // 70: engram.v1.EngramService.RelatedMemories:input_type -> engram.v1.RelatedMemoriesRequest
-	58, // 71: engram.v1.EngramService.ListTags:input_type -> engram.v1.ListTagsRequest
-	62, // 72: engram.v1.EngramService.UnderstandQuery:input_type -> engram.v1.UnderstandQueryRequest
-	64, // 73: engram.v1.EngramService.FetchSource:input_type -> engram.v1.FetchSourceRequest
-	68, // 74: engram.v1.EngramService.ListDue:input_type -> engram.v1.ListDueRequest
-	70, // 75: engram.v1.EngramService.MarkDue:input_type -> engram.v1.MarkDueRequest
-	8,  // 76: engram.v1.EngramService.ListScopes:output_type -> engram.v1.ListScopesResponse
-	10, // 77: engram.v1.EngramService.ListMemories:output_type -> engram.v1.ListMemoriesResponse
-	13, // 78: engram.v1.EngramService.SearchMemories:output_type -> engram.v1.SearchMemoriesResponse
-	15, // 79: engram.v1.EngramService.GetMemory:output_type -> engram.v1.GetMemoryResponse
-	17, // 80: engram.v1.EngramService.SearchDiscoveries:output_type -> engram.v1.SearchDiscoveriesResponse
-	20, // 81: engram.v1.EngramService.MigrateStatus:output_type -> engram.v1.MigrateStatusResponse
-	22, // 82: engram.v1.EngramService.StoreMemory:output_type -> engram.v1.StoreMemoryResponse
-	25, // 83: engram.v1.EngramService.StoreDiscovery:output_type -> engram.v1.StoreDiscoveryResponse
-	27, // 84: engram.v1.EngramService.StoreRule:output_type -> engram.v1.StoreRuleResponse
-	29, // 85: engram.v1.EngramService.UpdateMemory:output_type -> engram.v1.UpdateMemoryResponse
-	31, // 86: engram.v1.EngramService.DeleteMemory:output_type -> engram.v1.DeleteMemoryResponse
-	33, // 87: engram.v1.EngramService.SetVisibility:output_type -> engram.v1.SetVisibilityResponse
-	35, // 88: engram.v1.EngramService.ScheduleMemory:output_type -> engram.v1.ScheduleMemoryResponse
-	38, // 89: engram.v1.EngramService.ArchiveMemory:output_type -> engram.v1.ArchiveMemoryResponse
-	40, // 90: engram.v1.EngramService.RestoreMemory:output_type -> engram.v1.RestoreMemoryResponse
-	42, // 91: engram.v1.EngramService.SupersedeMemory:output_type -> engram.v1.SupersedeMemoryResponse
-	44, // 92: engram.v1.EngramService.ListScheduled:output_type -> engram.v1.ListScheduledResponse
-	46, // 93: engram.v1.EngramService.ListRules:output_type -> engram.v1.ListRulesResponse
-	56, // 94: engram.v1.EngramService.RelatedMemories:output_type -> engram.v1.RelatedMemoriesResponse
-	59, // 95: engram.v1.EngramService.ListTags:output_type -> engram.v1.ListTagsResponse
-	63, // 96: engram.v1.EngramService.UnderstandQuery:output_type -> engram.v1.UnderstandQueryResponse
-	66, // 97: engram.v1.EngramService.FetchSource:output_type -> engram.v1.FetchSourceResponse
-	69, // 98: engram.v1.EngramService.ListDue:output_type -> engram.v1.ListDueResponse
-	72, // 99: engram.v1.EngramService.MarkDue:output_type -> engram.v1.MarkDueResponse
-	76, // [76:100] is the sub-list for method output_type
-	52, // [52:76] is the sub-list for method input_type
-	52, // [52:52] is the sub-list for extension type_name
-	52, // [52:52] is the sub-list for extension extendee
-	0,  // [0:52] is the sub-list for field type_name
+	74, // 3: engram.v1.Memory.not_before:type_name -> google.protobuf.Timestamp
+	74, // 4: engram.v1.Memory.not_after:type_name -> google.protobuf.Timestamp
+	74, // 5: engram.v1.Memory.archived_at:type_name -> google.protobuf.Timestamp
+	74, // 6: engram.v1.Memory.summary_egress_at:type_name -> google.protobuf.Timestamp
+	74, // 7: engram.v1.Memory.due_noticed_at:type_name -> google.protobuf.Timestamp
+	74, // 8: engram.v1.Memory.due_ack_at:type_name -> google.protobuf.Timestamp
+	74, // 9: engram.v1.Memory.due_done_at:type_name -> google.protobuf.Timestamp
+	74, // 10: engram.v1.Memory.stale_at:type_name -> google.protobuf.Timestamp
+	6,  // 11: engram.v1.ListScopesResponse.scopes:type_name -> engram.v1.ScopeCount
+	5,  // 12: engram.v1.ListMemoriesResponse.memories:type_name -> engram.v1.Memory
+	11, // 13: engram.v1.ListMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
+	5,  // 14: engram.v1.SearchMemoriesResponse.memories:type_name -> engram.v1.Memory
+	11, // 15: engram.v1.SearchMemoriesResponse.recall_gate_hidden:type_name -> engram.v1.RecallGateHidden
+	5,  // 16: engram.v1.GetMemoryResponse.memory:type_name -> engram.v1.Memory
+	5,  // 17: engram.v1.SearchDiscoveriesResponse.discoveries:type_name -> engram.v1.Memory
+	18, // 18: engram.v1.MigrateStatusResponse.buckets:type_name -> engram.v1.SchemaVersionBucket
+	18, // 19: engram.v1.MigrateStatusResponse.future:type_name -> engram.v1.SchemaVersionBucket
+	24, // 20: engram.v1.Citation.url_pin:type_name -> engram.v1.UrlPin
+	74, // 21: engram.v1.UrlPin.fetched_at:type_name -> google.protobuf.Timestamp
+	74, // 22: engram.v1.UrlPin.checked_at:type_name -> google.protobuf.Timestamp
+	23, // 23: engram.v1.StoreDiscoveryRequest.citations:type_name -> engram.v1.Citation
+	74, // 24: engram.v1.StoreDiscoveryRequest.not_after:type_name -> google.protobuf.Timestamp
+	75, // 25: engram.v1.UpdateMemoryRequest.update_mask:type_name -> google.protobuf.FieldMask
+	0,  // 26: engram.v1.SetVisibilityRequest.visibility:type_name -> engram.v1.Visibility
+	74, // 27: engram.v1.ScheduleMemoryRequest.not_before:type_name -> google.protobuf.Timestamp
+	74, // 28: engram.v1.ScheduleMemoryRequest.not_after:type_name -> google.protobuf.Timestamp
+	1,  // 29: engram.v1.ArchiveResult.outcome:type_name -> engram.v1.ArchiveOutcome
+	37, // 30: engram.v1.ArchiveMemoryResponse.results:type_name -> engram.v1.ArchiveResult
+	37, // 31: engram.v1.RestoreMemoryResponse.results:type_name -> engram.v1.ArchiveResult
+	23, // 32: engram.v1.SupersedeMemoryRequest.citations:type_name -> engram.v1.Citation
+	5,  // 33: engram.v1.SupersedeMemoryResponse.targets:type_name -> engram.v1.Memory
+	5,  // 34: engram.v1.ListScheduledResponse.memories:type_name -> engram.v1.Memory
+	5,  // 35: engram.v1.ListRulesResponse.rules:type_name -> engram.v1.Memory
+	48, // 36: engram.v1.TagEvidence.shared_tags:type_name -> engram.v1.WeightedTag
+	49, // 37: engram.v1.CitationEvidence.shared_citations:type_name -> engram.v1.CitationRef
+	3,  // 38: engram.v1.SupersessionEvidence.direction:type_name -> engram.v1.SupersessionDirection
+	2,  // 39: engram.v1.RelatedEdge.type:type_name -> engram.v1.EdgeType
+	50, // 40: engram.v1.RelatedEdge.vector:type_name -> engram.v1.VectorEvidence
+	51, // 41: engram.v1.RelatedEdge.tag:type_name -> engram.v1.TagEvidence
+	52, // 42: engram.v1.RelatedEdge.citation:type_name -> engram.v1.CitationEvidence
+	53, // 43: engram.v1.RelatedEdge.supersession:type_name -> engram.v1.SupersessionEvidence
+	5,  // 44: engram.v1.RelatedMemory.memory:type_name -> engram.v1.Memory
+	54, // 45: engram.v1.RelatedMemory.edges:type_name -> engram.v1.RelatedEdge
+	5,  // 46: engram.v1.RelatedMemoriesResponse.anchor:type_name -> engram.v1.Memory
+	55, // 47: engram.v1.RelatedMemoriesResponse.related:type_name -> engram.v1.RelatedMemory
+	58, // 48: engram.v1.ListTagsResponse.tags:type_name -> engram.v1.TagCount
+	61, // 49: engram.v1.FilterSuggestion.time_window:type_name -> engram.v1.TimeWindowSuggestion
+	4,  // 50: engram.v1.FilterSuggestion.source:type_name -> engram.v1.SuggestionSource
+	62, // 51: engram.v1.UnderstandQueryResponse.suggestions:type_name -> engram.v1.FilterSuggestion
+	66, // 52: engram.v1.FetchSourceResponse.source:type_name -> engram.v1.FetchedSource
+	5,  // 53: engram.v1.DueRecord.memory:type_name -> engram.v1.Memory
+	68, // 54: engram.v1.ListDueResponse.records:type_name -> engram.v1.DueRecord
+	72, // 55: engram.v1.MarkDueResponse.results:type_name -> engram.v1.MarkDueResult
+	7,  // 56: engram.v1.EngramService.ListScopes:input_type -> engram.v1.ListScopesRequest
+	9,  // 57: engram.v1.EngramService.ListMemories:input_type -> engram.v1.ListMemoriesRequest
+	12, // 58: engram.v1.EngramService.SearchMemories:input_type -> engram.v1.SearchMemoriesRequest
+	14, // 59: engram.v1.EngramService.GetMemory:input_type -> engram.v1.GetMemoryRequest
+	16, // 60: engram.v1.EngramService.SearchDiscoveries:input_type -> engram.v1.SearchDiscoveriesRequest
+	19, // 61: engram.v1.EngramService.MigrateStatus:input_type -> engram.v1.MigrateStatusRequest
+	21, // 62: engram.v1.EngramService.StoreMemory:input_type -> engram.v1.StoreMemoryRequest
+	25, // 63: engram.v1.EngramService.StoreDiscovery:input_type -> engram.v1.StoreDiscoveryRequest
+	27, // 64: engram.v1.EngramService.StoreRule:input_type -> engram.v1.StoreRuleRequest
+	29, // 65: engram.v1.EngramService.UpdateMemory:input_type -> engram.v1.UpdateMemoryRequest
+	31, // 66: engram.v1.EngramService.DeleteMemory:input_type -> engram.v1.DeleteMemoryRequest
+	33, // 67: engram.v1.EngramService.SetVisibility:input_type -> engram.v1.SetVisibilityRequest
+	35, // 68: engram.v1.EngramService.ScheduleMemory:input_type -> engram.v1.ScheduleMemoryRequest
+	38, // 69: engram.v1.EngramService.ArchiveMemory:input_type -> engram.v1.ArchiveMemoryRequest
+	40, // 70: engram.v1.EngramService.RestoreMemory:input_type -> engram.v1.RestoreMemoryRequest
+	42, // 71: engram.v1.EngramService.SupersedeMemory:input_type -> engram.v1.SupersedeMemoryRequest
+	44, // 72: engram.v1.EngramService.ListScheduled:input_type -> engram.v1.ListScheduledRequest
+	46, // 73: engram.v1.EngramService.ListRules:input_type -> engram.v1.ListRulesRequest
+	56, // 74: engram.v1.EngramService.RelatedMemories:input_type -> engram.v1.RelatedMemoriesRequest
+	59, // 75: engram.v1.EngramService.ListTags:input_type -> engram.v1.ListTagsRequest
+	63, // 76: engram.v1.EngramService.UnderstandQuery:input_type -> engram.v1.UnderstandQueryRequest
+	65, // 77: engram.v1.EngramService.FetchSource:input_type -> engram.v1.FetchSourceRequest
+	69, // 78: engram.v1.EngramService.ListDue:input_type -> engram.v1.ListDueRequest
+	71, // 79: engram.v1.EngramService.MarkDue:input_type -> engram.v1.MarkDueRequest
+	8,  // 80: engram.v1.EngramService.ListScopes:output_type -> engram.v1.ListScopesResponse
+	10, // 81: engram.v1.EngramService.ListMemories:output_type -> engram.v1.ListMemoriesResponse
+	13, // 82: engram.v1.EngramService.SearchMemories:output_type -> engram.v1.SearchMemoriesResponse
+	15, // 83: engram.v1.EngramService.GetMemory:output_type -> engram.v1.GetMemoryResponse
+	17, // 84: engram.v1.EngramService.SearchDiscoveries:output_type -> engram.v1.SearchDiscoveriesResponse
+	20, // 85: engram.v1.EngramService.MigrateStatus:output_type -> engram.v1.MigrateStatusResponse
+	22, // 86: engram.v1.EngramService.StoreMemory:output_type -> engram.v1.StoreMemoryResponse
+	26, // 87: engram.v1.EngramService.StoreDiscovery:output_type -> engram.v1.StoreDiscoveryResponse
+	28, // 88: engram.v1.EngramService.StoreRule:output_type -> engram.v1.StoreRuleResponse
+	30, // 89: engram.v1.EngramService.UpdateMemory:output_type -> engram.v1.UpdateMemoryResponse
+	32, // 90: engram.v1.EngramService.DeleteMemory:output_type -> engram.v1.DeleteMemoryResponse
+	34, // 91: engram.v1.EngramService.SetVisibility:output_type -> engram.v1.SetVisibilityResponse
+	36, // 92: engram.v1.EngramService.ScheduleMemory:output_type -> engram.v1.ScheduleMemoryResponse
+	39, // 93: engram.v1.EngramService.ArchiveMemory:output_type -> engram.v1.ArchiveMemoryResponse
+	41, // 94: engram.v1.EngramService.RestoreMemory:output_type -> engram.v1.RestoreMemoryResponse
+	43, // 95: engram.v1.EngramService.SupersedeMemory:output_type -> engram.v1.SupersedeMemoryResponse
+	45, // 96: engram.v1.EngramService.ListScheduled:output_type -> engram.v1.ListScheduledResponse
+	47, // 97: engram.v1.EngramService.ListRules:output_type -> engram.v1.ListRulesResponse
+	57, // 98: engram.v1.EngramService.RelatedMemories:output_type -> engram.v1.RelatedMemoriesResponse
+	60, // 99: engram.v1.EngramService.ListTags:output_type -> engram.v1.ListTagsResponse
+	64, // 100: engram.v1.EngramService.UnderstandQuery:output_type -> engram.v1.UnderstandQueryResponse
+	67, // 101: engram.v1.EngramService.FetchSource:output_type -> engram.v1.FetchSourceResponse
+	70, // 102: engram.v1.EngramService.ListDue:output_type -> engram.v1.ListDueResponse
+	73, // 103: engram.v1.EngramService.MarkDue:output_type -> engram.v1.MarkDueResponse
+	80, // [80:104] is the sub-list for method output_type
+	56, // [56:80] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_engram_v1_engram_proto_init() }
@@ -6344,13 +6485,13 @@ func file_engram_v1_engram_proto_init() {
 		return
 	}
 	file_engram_v1_engram_proto_msgTypes[0].OneofWrappers = []any{}
-	file_engram_v1_engram_proto_msgTypes[48].OneofWrappers = []any{
+	file_engram_v1_engram_proto_msgTypes[49].OneofWrappers = []any{
 		(*RelatedEdge_Vector)(nil),
 		(*RelatedEdge_Tag)(nil),
 		(*RelatedEdge_Citation)(nil),
 		(*RelatedEdge_Supersession)(nil),
 	}
-	file_engram_v1_engram_proto_msgTypes[56].OneofWrappers = []any{
+	file_engram_v1_engram_proto_msgTypes[57].OneofWrappers = []any{
 		(*FilterSuggestion_Category)(nil),
 		(*FilterSuggestion_TimeWindow)(nil),
 		(*FilterSuggestion_Scope)(nil),
@@ -6362,7 +6503,7 @@ func file_engram_v1_engram_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_engram_v1_engram_proto_rawDesc), len(file_engram_v1_engram_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   68,
+			NumMessages:   69,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

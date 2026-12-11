@@ -24,7 +24,7 @@ permissions:
 env:
   # ci.yaml and release.yaml pin the same Renovate-tracked value.
   # renovate: datasource=github-releases depName=goreleaser/goreleaser
-  GORELEASER_VERSION: v2.20.4
+  GORELEASER_VERSION: v2.20.5
   # renovate: datasource=github-releases depName=go-task/task extractVersion=^v(?<version>.*)$
   TASK_VERSION: 3.55.0
 
@@ -107,8 +107,8 @@ jobs:
             # version (VERSION="${TAG_NAME#v}"), so constrain its shape. Dispatch
             # already requires write access, but this rejects typos that would
             # otherwise publish a chart under a garbage version.
-            if ! printf '%s' "$INPUT_TAG" |
-                 grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            tag_shape='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+            if ! [[ "$INPUT_TAG" =~ $tag_shape ]]; then
               echo "::error::tag must look like vX.Y.Z (got: ${INPUT_TAG})"
               exit 1
             fi
