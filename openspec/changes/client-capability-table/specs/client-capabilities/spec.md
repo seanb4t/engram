@@ -48,6 +48,16 @@ work.
 - **WHEN** a declaration is `supported` and names no evidence path
 - **THEN** the registry validation fails and names the client and the capability
 
+#### Scenario: Supported without an adapter
+
+- **WHEN** a declaration is `supported` or `partial` and names no adapter
+- **THEN** the registry validation fails and names the client and the capability
+
+#### Scenario: None with an adapter
+
+- **WHEN** a declaration is `none` and names an adapter
+- **THEN** the registry validation fails and names the client and the capability
+
 #### Scenario: Planned without an issue
 
 - **WHEN** the `claude-code` and `rule-judge` declaration is `planned` and names no issue
@@ -96,6 +106,16 @@ because the observation lane will count corrections by this id.
 - **WHEN** `engram setup` registers a runtime whose name no client declaration uses
 - **THEN** the conformance test fails and names that runtime
 
+#### Scenario: Shipped client id renamed
+
+- **WHEN** a contributor renames the client id `chatgpt`
+- **THEN** the registry tests fail and name `chatgpt`
+
+#### Scenario: Duplicate client id
+
+- **WHEN** two clients have the id `codex`
+- **THEN** the registry validation fails and names `codex`
+
 #### Scenario: Client id with a capital letter
 
 - **WHEN** a client declaration has the id `ChatGPT`
@@ -121,14 +141,26 @@ the registry SHALL fail the CI surfaces gate.
 
 ### Requirement: Declarations agree with our own adapters
 
-The conformance test SHALL compare each declaration with the adapter that engram ships for it. A
-`supported` or `partial` cell SHALL have that adapter. A `none` cell SHALL have none. The test
-SHALL NOT start, call or assert the behavior of a third-party client.
+For each `engram setup` target, the conformance test SHALL compare the declarations of `mcp-tools`,
+`session-primer`, `capture-nudge`, `skills` and `host-hooks` with the adapter that engram ships. A
+`supported` or `partial` cell SHALL have that adapter. A `none` cell SHALL have none. For every
+declaration that names an evidence path, the test SHALL make sure that the path exists in the
+repository. The test SHALL NOT start, call or assert the behavior of a third-party client.
 
 #### Scenario: Declared hook without the hook
 
 - **WHEN** `claude-code` and `capture-nudge` are `supported` and the plugin `hooks.json` declares no PostToolUse hook
 - **THEN** the conformance test fails and names `claude-code` and `capture-nudge`
+
+#### Scenario: Supported hook cell without a plugin
+
+- **WHEN** `opencode` and `session-primer` are `supported`, and setup installs no plugin into opencode
+- **THEN** the conformance test fails and names `opencode` and `session-primer`
+
+#### Scenario: Evidence path does not exist
+
+- **WHEN** the `claude-ai` and `mcp-tools` declaration names an evidence path that is missing or outside the repository
+- **THEN** the conformance test fails and names `claude-ai`, `mcp-tools` and the path
 
 #### Scenario: Shipped adapter declared as none
 
@@ -149,3 +181,8 @@ NOT be `supported` or `partial`.
 
 - **WHEN** a reader opens the client capability page before #1085 ships
 - **THEN** no client shows `supported` or `partial` in the `rule-judge` row
+
+#### Scenario: Rule judge declared too early
+
+- **WHEN** the `claude-code` and `rule-judge` declaration is `supported` or `partial`
+- **THEN** the registry validation fails and names `claude-code` and `rule-judge`

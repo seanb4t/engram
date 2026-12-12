@@ -22,3 +22,10 @@ the planning brief.
 
 **Answer:** `unknown`, with the steps that verify it. The change never guesses a third-party
 feature. Given by the orchestrator in the planning brief.
+
+### Q4: What do `client` and `rule_enforcement` hold in the JSON primer when no client is named, when no rule is listed, and outside a repository?
+
+**Answer:** `client` is always present, and is an empty string when no client is named.
+`rule_enforcement` is `null` when the primer lists no rule. With no client named, its level is
+`unknown`. Decided by the author in the plan review of 2026-12-11, because it follows from the
+text primer and changes nothing that the owner asked for.

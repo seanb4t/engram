@@ -25,6 +25,16 @@ value that is not a declared client id.
 - **WHEN** `ENGRAM_CLIENT` is `Claude` and `engram prime` runs without `--client`
 - **THEN** the command exits 2 with `field=client hint=enum` and its stderr names `ENGRAM_CLIENT`
 
+#### Scenario: Explicitly empty flag
+
+- **WHEN** `ENGRAM_CLIENT` is `codex` and `engram prime --client ""` runs
+- **THEN** the command exits 2 with `field=client hint=enum`, makes no server call, and its stderr names `--client`
+
+#### Scenario: Blank variable
+
+- **WHEN** `ENGRAM_CLIENT` is a single space and `engram prime` runs without `--client`
+- **THEN** the command exits 2 with `field=client hint=enum` and its stderr names `ENGRAM_CLIENT`
+
 #### Scenario: Empty variable
 
 - **WHEN** `ENGRAM_CLIENT` is set to an empty string and `engram prime` runs without `--client`
@@ -61,6 +71,16 @@ itself. With no client named, the line SHALL say that the client is not known to
 
 - **WHEN** `engram prime --client claude-code --output json` runs in a repository that has rules
 - **THEN** the document holds `client` with the value `claude-code`, and `rule_enforcement` with the declared `rule-judge` level and the same line as the text primer
+
+#### Scenario: JSON primer with no client named
+
+- **WHEN** `engram prime --output json` runs without a client name in a repository that has rules
+- **THEN** `client` is an empty string, and `rule_enforcement` holds the level `unknown` and the line of the text primer
+
+#### Scenario: JSON primer with no rules
+
+- **WHEN** `engram prime --output json` runs and the primer lists no rule, or runs outside a repository
+- **THEN** `rule_enforcement` is `null`, and `client` holds the named client or an empty string
 
 ### Requirement: The session-start hook names its client
 

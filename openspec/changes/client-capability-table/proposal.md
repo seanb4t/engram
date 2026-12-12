@@ -48,11 +48,12 @@ Out of scope:
   (opencode plugin) keep that work.
 - The per-client count of corrections. It needs the observation lane, #1084. This change only
   gives the stable client ids that the count will use.
-- The rule judge (#1085), the Claude Code mod (#1090), push events (#1089) and the review queue
+- The rule judge (#1085), the Claude Code mod (#1090), the poll events (#1061) and the review queue
   (#1083). This change declares them as `planned` cells and changes none of them.
 - A live probe of a third-party client. An `unknown` cell stays `unknown` until a person runs its
   verification and records the result.
 - Detection of a hosted client by the server. The server does not report the client to setup.
+- A map from the MCP client name, which feature flag rules match, to a client id.
 
 ## Capabilities
 
