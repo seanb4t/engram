@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.1](https://github.com/seanb4t/engram/compare/v0.34.0...v0.34.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/modelcontextprotocol/go-sdk to v1.9.1 ([#1210](https://github.com/seanb4t/engram/issues/1210)) ([360cfb3](https://github.com/seanb4t/engram/commit/360cfb33541fb2a84d63bc0f72267e49a61fe4df))
+
 ## [0.34.0](https://github.com/seanb4t/engram/compare/v0.33.0...v0.34.0) (2026-12-10)
 
 
