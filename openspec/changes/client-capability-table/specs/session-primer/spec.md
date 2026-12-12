@@ -49,7 +49,7 @@ itself. With no client named, the line SHALL say that the client is not known to
 
 #### Scenario: No rules
 
-- **WHEN** the repository has no rules
+- **WHEN** no rule scope that prime reads holds a rule, `rule:user` included
 - **THEN** the primer has no Rules section and no enforcement line
 
 #### Scenario: Client that enforces rules

@@ -37,8 +37,8 @@ reported fact. This change comes from #1087.
 - A conformance test compares our declarations with our own adapters: the setup runtimes, the
   plugin hooks, the skill delivery and the rendered lines. It asserts nothing about the behavior
   of a third-party client.
-- Each gap that an upstream change can close has a parked GitHub issue that names that change.
-  The registry links the issue.
+- Each gap that an upstream change can close has a GitHub issue that names that change. The
+  registry links the issue. Three issues are new, and the owner sees them before they are filed.
 - Each client id is stable, so that the observation lane (#1084) can count corrections per client
   later.
 
@@ -81,7 +81,8 @@ Out of scope:
 - Console (`ui/`): deliberately unchanged.
 - Helm chart: deliberately unchanged. The new setting is client-side only.
 - docs-site: affected. A new reference page `reference/clients.md`, a link from the agent-setup
-  guide and the plugin guide, and the new setting in the CLI guide.
+  guide and the plugin guide, and the new setting in the CLI guide. The deploy guide states how
+  claude.ai gets the skills.
 - engram skill: affected. `curating-memory` gains one generated line in its Rules section. The
   session-start hook names its client and adds the line to its fallback text.
 - CLAUDE.md memory contract: affected. One sentence states that rules are guidance that no client

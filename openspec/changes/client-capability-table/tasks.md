@@ -2,7 +2,7 @@
 
 ## 1. Tracking: the parked issues
 
-- [ ] 1.1 File the three parked issues of design.md D8 (P-codex, P-elicit, P-hosted) with `gh issue create -R seanb4t/engram`. Give each the label `kind:followup`, the milestone `Phase 7: In-session surface`, the Project status Parked and a priority. Each body names the cells it covers, the verification steps or the upstream change of D3, and #1087. Record the three numbers in a comment on #1087. Verify with `gh issue view 1087 -R seanb4t/engram --comments`. Covers: none
+- [ ] 1.1 Search for an existing issue for each of P-codex, P-elicit and P-hosted (design.md D8). Show the new ones to the owner, and wait for a yes. Then file them with `gh issue create -R seanb4t/engram`. Give each the label `kind:followup`, the milestone `Phase 7: In-session surface`, the Project status Parked and a priority. Each body names the cells it covers, the verification steps or the upstream change of D3, and #1087. Record the three numbers in a comment on #1087. Verify with `gh issue view 1087 -R seanb4t/engram --comments`. Covers: none
 
 ## 2. The registry
 
@@ -16,10 +16,11 @@
 
 ## 3. The generated page and regions
 
-- [ ] 3.1 Add `docs-site/src/content/docs/reference/clients.md` with its title and the meaning of the five levels. Add a note that the per-client correction count arrives with #1084. Add an empty `client-capabilities` anchor pair. Add `rule-enforcement` anchor pairs under `list_rules` in `docs-site/src/content/docs/reference/tools.md` and in the Rules section of `skill/engram/skills/curating-memory/SKILL.md`. Verify with `task lint:markdown`. Covers: none
+- [ ] 3.1 Add `docs-site/src/content/docs/reference/clients.md` with its title and the meaning of the five levels. Add a note that the per-client correction count arrives with #1084, and a note that a client id is not the name that a feature flag rule matches. Add an empty `client-capabilities` anchor pair. Add `rule-enforcement` anchor pairs under `list_rules` in `docs-site/src/content/docs/reference/tools.md` and in the Rules section of `skill/engram/skills/curating-memory/SKILL.md`. Verify with `task lint:markdown && pnpm --dir docs-site install --frozen-lockfile && pnpm --dir docs-site build`. Covers: none
 - [ ] 3.2 Extend `internal/surfacesgen/main.go` with the two writers of design.md D4, run `ValidateClients()` before any write, then run the generator and re-vendor the skill. Verify with `task surfaces:gen && task skills:vendor && go test ./internal/skills ./internal/surfacesgen && git diff --stat -- docs-site/ skill/ internal/skills/data/`. Covers: The reference page renders the registry
 - [ ] 3.3 Run the scenario `Regenerated page` by hand: change one level in a scratch edit, run `task surfaces:gen`, and make sure that only the region of `reference/clients.md` changes. Then run the scenario `Stale page`: keep the scratch edit, restore the page, and run the CI step `go run ./internal/surfacesgen && git diff --exit-code -- docs-site/`. Record both results in the PR description and revert the scratch edit. Verify with `git status --short` showing no scratch change. Covers: The reference page renders the registry
-- [ ] 3.4 Link the new page from `docs-site/src/content/docs/guides/agent-setup.md` (the setup report and the "Cursor and other clients" section) and from `docs-site/src/content/docs/guides/plugin.md` (the hook sections). Verify with `task lint:markdown`. Covers: none
+- [ ] 3.4 Link the new page from `docs-site/src/content/docs/guides/agent-setup.md` (the setup report and the "Cursor and other clients" section) and from `docs-site/src/content/docs/guides/plugin.md` (the hook sections). Verify with `pnpm --dir docs-site install --frozen-lockfile && pnpm --dir docs-site build`. Covers: none
+- [ ] 3.5 State in the hosted connector paragraph of `docs-site/src/content/docs/guides/deploy.md` that claude.ai gets the skills when the user adds `seanb4t/engram` as a plugin marketplace. Say that hooks do not load in chat, and give the date of the check, 2026-10-20. Verify with `pnpm --dir docs-site install --frozen-lockfile && pnpm --dir docs-site build`. Covers: none
 
 ## 4. Conformance against our own adapters
 
@@ -30,20 +31,20 @@
 
 - [ ] 5.1 Add `Capabilities` to `setupRuntimeRow` in `cmd/engram/setup.go` and fill it in `setupRuntimeRowFromResult`. Add the closing line of the text report, as design.md D5 describes. Add `TestSetupCapabilities` in `cmd/engram/setup_capabilities_test.go`. Add the subtests `JSON row carries the levels`, `Claude Code row`, `Absent runtime still reports its levels`, `Generic row` and `Text report names the page`. Verify with `go test -v ./cmd/engram -run TestSetupCapabilities` and its `--- PASS` line. Covers: Setup rows report client capability levels
 - [ ] 5.2 Add the subtest `A gap is not a failure` to `TestSetupCapabilities`. It runs `--apply` against fake runtimes that converge. Verify with `go test -v ./cmd/engram -run 'TestSetupCapabilities/A_gap'` and its `--- PASS` line. Covers: Capability levels never change a setup outcome
-- [ ] 5.3 Document the `capabilities` field and the closing line in `docs-site/src/content/docs/guides/agent-setup.md`. Verify with `task lint:markdown && go test ./cmd/engram -run TestAgentSetupDocs`. Covers: none
+- [ ] 5.3 Document the `capabilities` field and the closing line in `docs-site/src/content/docs/guides/agent-setup.md`. Verify with `pnpm --dir docs-site install --frozen-lockfile && pnpm --dir docs-site build && go test -v ./cmd/engram -run TestAgentSetupGuideDocumentsDrift` and its `--- PASS` line. Covers: none
 
 ## 6. The primer
 
 - [ ] 6.1 Add the `prime.client` row to `internal/config/registry.go`, with `ENGRAM_CLIENT` and `--client`. Add `Client` to `PrimeConfig` and the `--client` flag to `engram prime`. Add the lookup of design.md D6 in `cmd/engram/prime.go`. Add `TestPrimeClient` in `cmd/engram/prime_test.go`, one subtest per scenario of the requirement. Title each subtest with its scenario name. Verify with `go test -v ./cmd/engram -run TestPrimeClient` and its `--- PASS` line. Covers: Prime takes a client name
 - [ ] 6.2 Write the enforcement line in `renderPrimeText` and the `client` and `rule_enforcement` keys in the JSON primer. Add `TestPrimeRuleEnforcement`, one subtest per scenario: `Claude Code today`, `No client named`, `No rules`, `Client that enforces rules` (on a test table) and `JSON primer`. Verify with `go test -v ./cmd/engram -run TestPrimeRuleEnforcement` and its `--- PASS` line. Covers: The primer states rule enforcement
 - [ ] 6.3 Regenerate the help and catalog goldens for the new flag. Verify with `task surfaces:gen && go test ./cmd/engram -run 'TestHelpGolden|TestCatalogGolden'`. Covers: none
-- [ ] 6.4 Document `--client` and `ENGRAM_CLIENT` in the session primer section of `docs-site/src/content/docs/guides/cli.md`. Verify with `task lint:markdown`. Covers: none
+- [ ] 6.4 Document `--client` and `ENGRAM_CLIENT` in the session primer section of `docs-site/src/content/docs/guides/cli.md`. Verify with `pnpm --dir docs-site install --frozen-lockfile && pnpm --dir docs-site build`. Covers: none
 
 ## 7. The session-start hook
 
 - [ ] 7.1 Change `skill/engram/hooks/session-start-memory-recall`. Set `ENGRAM_CLIENT=claude-code` in the environment of the prime process only. Add the `claude-code` enforcement line to the fallback text, before its `list_rules` instruction. Add the pytest cases `test_primer_path`, `test_older_binary` and `test_fallback_path` to `skill/engram/hooks/tests/test_session_start_memory_recall.py`. Verify with `uv run --with pytest pytest skill/engram/hooks/tests -q -k 'primer_path or older_binary or fallback_path'`. Covers: The session-start hook names its client
 - [ ] 7.2 Add the subtest `Hook fallback carries the line` to `TestClientCapabilityConformance`: the hook file contains `surfaces.RuleEnforcementLine("claude-code")` verbatim. Verify with `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Hook'` and its `--- PASS` line. Covers: The session-start hook names its client
-- [ ] 7.3 Describe the enforcement line in the SessionStart section of `docs-site/src/content/docs/guides/plugin.md`. Verify with `task lint:markdown`. Covers: none
+- [ ] 7.3 Describe the enforcement line in the SessionStart section of `docs-site/src/content/docs/guides/plugin.md`. Verify with `pnpm --dir docs-site install --frozen-lockfile && pnpm --dir docs-site build && go test -v ./cmd/engram -run TestPluginGuideDocumentsPluginFirst` and its `--- PASS` line. Covers: none
 
 ## 8. The list_rules description
 

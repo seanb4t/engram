@@ -4,7 +4,7 @@
 
 See proposal.md for the motivation. The requirements are in the four delta specs under `specs/`.
 
-The facts below were read on branch `docs/openspec-next-stage` at `6004bebf`.
+The facts below were read on `main` at `cc018428` (2026-12-11).
 
 - `internal/surfaces/rules.go` declares each conditional interface rule once, in a package-level
   literal, and `ValidateRules` verifies it. `internal/surfaces/toolclass.go` does the same for the
@@ -36,7 +36,8 @@ The facts below were read on branch `docs/openspec-next-stage` at `6004bebf`.
   The SessionStart hook runs `engram prime --timeout` (`_run_prime`). Its `PRIMER_GUIDANCE` and
   its fallback text tell the agent to treat rules as MUST-follow.
 - `cmd/engram/prime.go` renders the primer (`renderPrimeText`). The Rules section starts with
-  `## Rules`. `internal/config/registry.go` has the rows `prime.scope` (`ENGRAM_SCOPE`,
+  `## Rules`. It holds the repository, project and `rule:user` rules, so it can appear in a
+  repository that has no rule of its own. `internal/config/registry.go` has the rows `prime.scope` (`ENGRAM_SCOPE`,
   `--scope`) and `prime.project` (`ENGRAM_PROJECT`).
 - `cmd/engram/setup.go` builds one `setupRuntimeRow` per runtime in `setupRuntimeRowFromResult`.
   Every row field is a flat string, by an explicit rule in the type comment.
@@ -46,6 +47,15 @@ The facts below were read on branch `docs/openspec-next-stage` at `6004bebf`.
 - `cmd/engram/serve.go` (`newMCPServer`) sets no server `instructions`.
 - `docs-site/src/content/docs/guides/deploy.md` names claude.ai and the ChatGPT connector as
   hosted connectors that sign in with OAuth and can list and call the tools.
+- `.claude-plugin/marketplace.json` publishes the plugin tree. claude.ai accepted `seanb4t/engram`
+  as a plugin marketplace on 2026-10-20, and the engram skills then loaded in chat. Plugin hooks
+  do not load in chat. The user adds the marketplace by hand. Only the engram record `mv7snqfd30`
+  states this today, so task 3.5 writes it into the deploy guide.
+- `internal/setup/opencode.go` authors `opencode mcp add` without `--global`. Issue #884 reports
+  that opencode 2.x then writes the configuration of the current project.
+- `internal/server/flagctx.go` reads the name that an MCP client sends and uses it, in lower case,
+  as the `client` value of a feature flag rule. The client chooses that name. It is not a client
+  id of this registry, and Codex for example sends another name.
 - `internal/server/tools.go` registers `list_rules` with a fixed description.
 
 ## Goals / Non-Goals
@@ -59,9 +69,14 @@ The facts below were read on branch `docs/openspec-next-stage` at `6004bebf`.
 
 **Non-Goals:**
 
-- A runtime probe of a client. The server does not learn or record which client calls it.
+- A runtime probe of a client. The server reads the MCP client name for feature flags only. It
+  does not map that name to a client id of this registry, and this change adds no such map.
 - A per-client count of corrections. The observation lane, #1084, owns the counting.
 - New hooks, plugins or adapters for any client.
+- A capability row for a feature that does not depend on the client. The user scope tier, the
+  research notes, `fetch_source`, the worker jobs and the source revalidation merged after the
+  first plan. Each one runs in the server and reaches a client through `mcp-tools`, `skills` or
+  `session-primer`, so the list of ten capabilities stays.
 
 ## Decisions
 
@@ -110,15 +125,15 @@ none yet.
 
 ### D3: The first table
 
-The levels below are what the repository proves today. "P-codex", "P-elicit" and "P-hosted" are
+The levels below are what the evidence proves today. "P-codex", "P-elicit" and "P-hosted" are
 the three parked issues that task 1.1 files (D8).
 
 | Capability | claude-code | codex | opencode | generic | claude-ai | chatgpt |
 |---|---|---|---|---|---|---|
-| `mcp-tools` | supported | supported | supported | partial #656 | supported | supported |
+| `mcp-tools` | supported | supported | partial #884 | partial #656 | supported | supported |
 | `session-primer` | supported | unknown P-codex | none #732 | none #656 | none P-hosted | none P-hosted |
 | `capture-nudge` | supported | unknown P-codex | none #732 | none #656 | none P-hosted | none P-hosted |
-| `skills` | supported | supported | supported | partial #656 | none #1059 | none #1059 |
+| `skills` | supported | supported | supported | partial #656 | partial #1059 | none #1059 |
 | `form-elicitation` | unknown P-elicit | unknown P-elicit | unknown P-elicit | unknown P-elicit | unknown P-elicit | unknown P-elicit |
 | `host-hooks` | supported | unknown P-codex | none #732 | none #656 | none P-hosted | none P-hosted |
 | `rule-judge` | planned #1085 | none P-codex | none #732 | none #656 | none P-hosted | none P-hosted |
@@ -129,7 +144,8 @@ the three parked issues that task 1.1 files (D8).
 The evidence of each cell:
 
 - `mcp-tools`: the registration of each runtime in `internal/setup/claudecode.go`,
-  `internal/setup/codex.go` and `internal/setup/opencode.go`. `generic` only prints a config
+  `internal/setup/codex.go` and `internal/setup/opencode.go`. `opencode` is `partial` until #884
+  proves that the registration is not limited to one project. `generic` only prints a config
   (`internal/setup/generic.go`). For the hosted clients, the statement in
   `docs-site/src/content/docs/guides/deploy.md`.
 - `session-primer`, `capture-nudge` and `host-hooks`: `skill/engram/hooks/hooks.json`. Codex
@@ -138,7 +154,9 @@ The evidence of each cell:
   git repository, and look for the `# engram session primer` heading in the session context.
 - `skills`: the plugin lane in `internal/setup/plugin.go` for `claude-code` and `codex`, the
   native copy in `internal/setup/opencode.go`, and the printed guidance in
-  `internal/setup/generic.go`. The hosted clients get no skills until #1059 ships.
+  `internal/setup/generic.go`. `claude-ai` is `partial`: the user adds the plugin marketplace by
+  hand, as `docs-site/src/content/docs/guides/deploy.md` states after task 3.5. #1059 removes
+  that step. `chatgpt` gets no skills until #1059 ships.
 - `form-elicitation`: engram ships the server gate in `internal/server/consent.go` for every MCP
   client. The level of each client is the client's own declaration, which the repository does not
   record. The steps for each client: store a test record, call `archive_memory` on it from the
@@ -155,7 +173,7 @@ The evidence of each cell:
   table of D3 with one column per client, then the gap list. Each gap row shows the client,
   the capability, the level, the verification steps and a link to the issue. The page text above
   the region states the five levels and says that a per-client correction count arrives with
-  #1084.
+  #1084. It also says that a client id is not the name that a feature flag rule matches.
 - Region `rule-enforcement` in `docs-site/src/content/docs/reference/tools.md` (under
   `list_rules`) and in `skill/engram/skills/curating-memory/SKILL.md` (in its Rules section): the
   sentence from `surfaces.RuleEnforcementSentence()`.
@@ -202,8 +220,8 @@ Alternatives considered:
 - Detect the client from the parent process or the environment. Rejected: it guesses, and a guess
   is what this change removes.
 - Put the line in the MCP server `instructions`. Rejected for this change: the server sends no
-  instructions today, it cannot tell which client it serves, and the `list_rules` description
-  already reaches every MCP client.
+  instructions today. It knows only the name that the client chose, not a client id of this
+  registry. The `list_rules` description already reaches every MCP client.
 
 ### D7: The enforcement text comes from two functions
 
@@ -224,10 +242,13 @@ Task 1.1 files three parked issues and records their numbers in the registry:
   feed. It names the upstream change that can reopen the gap: a session-start step or a hook API
   in the hosted client.
 
-The existing issues #656, #732 and #1059 cover the other gaps. Each new issue gets the label
+The existing issues #656, #732, #884 and #1059 cover the other gaps. Each new issue gets the label
 `kind:followup`, the status Parked and a priority, as `contributing/tracking.md` requires.
 
-Alternative considered: one issue per cell. Rejected: 40 gap cells share six upstream causes.
+Task 1.1 shows the three issues to the owner and files them only after the owner agrees.
+
+Alternative considered: one issue per cell. Rejected: 36 gap cells without planned work share
+seven causes.
 
 ### D9: The conformance test reads our adapters only
 
@@ -241,8 +262,8 @@ It verifies:
 - For each runtime that implements `PluginRuntime`, a `none` level is not allowed for a capability
   that the plugin tree carries. This is how the Codex cells must be `unknown` or better.
 - The `skills` level agrees with `PluginRuntime` and with `Plan.Skills.Format`.
-- The `mcp-tools` level is `supported` for each runtime whose plan authors a registration action,
-  and `partial` for `generic`.
+- The `mcp-tools` level is `supported` or `partial` for each runtime whose plan authors a
+  registration action. It is `partial` for `generic`, whose plan authors none.
 - Each `Evidence` path exists in the repository.
 - The hook file contains `surfaces.RuleEnforcementLine("claude-code")` verbatim.
 
@@ -338,6 +359,9 @@ No stateful invariant needs a model. The registry is static data.
   per client version. The parked issue is where a version difference gets recorded.
 - A third-party client whose real behavior differs from a `supported` cell that rests on a docs
   statement. Only the hosted `mcp-tools` cells rest on such a statement.
+- A Codex session that runs the hook. The hook names `claude-code`, because nothing proves that
+  Codex runs it. The line stays true while no client enforces rules. P-codex carries the question
+  of how the hook names Codex, and #1085 must answer it before a `rule-judge` cell changes.
 - A session whose `engram` binary predates `ENGRAM_CLIENT` shows no enforcement line in the
   primer path.
 
