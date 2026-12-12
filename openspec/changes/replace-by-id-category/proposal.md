@@ -50,7 +50,8 @@ None.
 - Console (`ui/`): deliberately unchanged. It never sends an `id` on `StoreDiscovery`, and it does
   not call `StoreRule`.
 - Helm chart: deliberately unchanged.
-- docs-site: affected. `reference/tools.md`, `reference/errors.md` and `guides/cli.md`.
+- docs-site: affected. `reference/tools.md`, `reference/errors.md`, `guides/cli.md` and
+  `guides/upgrade.md`.
 - engram skill: affected. `curating-memory` and `discovering` state the limit where they describe
   a replace by `id`.
 - CLAUDE.md memory contract: affected. One sentence.

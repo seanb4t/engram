@@ -141,6 +141,20 @@ Three calls can give it:
 
 The call writes nothing.
 
+## The category rejection
+
+A replace by `id` never changes the category of a record. The rejection is sentinel-shaped,
+with the fixed text `a replace by id never changes the category of a record; omit id to
+store a new one`. It names no field and echoes no value. Connect returns
+`failed_precondition`, and the CLI exits 2. Two calls can give it:
+
+- `store_rule` with `id` naming a record that is not a rule.
+- `store_discovery` with `id` naming a record that is not a discovery.
+
+The call writes nothing and makes no embed call. `store_rule` gives the external-origin
+rejection instead if the record has external origin. An `id` that names a record of
+another owner gives `not found`, as an `id` that does not exist does.
+
 ## Batch outcomes (archive_memory / restore_memory)
 
 [`archive_memory`](/reference/tools/#archive_memory) and

@@ -1251,7 +1251,7 @@ type storeDiscoveryArgs struct {
 	Scope     string        `json:"scope,omitempty" jsonschema:"discovery scope, must start with discovery: (e.g. discovery:repo:<repo>, or discovery:user for a discovery about a public source, private to its owner)"`
 	Tags      []string      `json:"tags,omitempty"`
 	Summary   string        `json:"summary,omitempty"`
-	ID        string        `json:"id,omitempty" jsonschema:"omit to create; supply the full UUID or short_id to replace in place"`
+	ID        string        `json:"id,omitempty" jsonschema:"omit to create; supply the full UUID or short_id of a discovery to replace it in place; a record of another category is rejected"`
 	// The research-note fields (discovery-research-notes D2, D5, D7, D9).
 	Queries    []string `json:"queries,omitempty" jsonschema:"the questions this discovery answers; embedded with the content; at most 32 of 512 bytes; required on a negative"`
 	Providers  []string `json:"providers,omitempty" jsonschema:"the tools that searched and found nothing; at most 16 of 128 bytes; required on a negative, rejected on other kinds"`

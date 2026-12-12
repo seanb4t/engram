@@ -273,7 +273,9 @@ found nothing: it needs `queries`, `providers` and a `not_after` within
 `query` for a lookup by exact `url` citation across every readable discovery scope, newest
 first, with no score, and rejects `kind`. `update_memory` takes `add_queries` on a discovery. `store_discovery`
 takes `supersedes` (discovery targets only, not with `id`); `supersede_memory` rejects a
-discovery target. The server sets `origin=external` on a `source`, a `negative` and any record
+discovery target. A replace by `id` never changes a record's category: `store_discovery`
+replaces only a discovery and `store_rule` only a rule, and any other target of the caller is
+rejected with a typed error (Connect `failed_precondition`) and no write. The server sets `origin=external` on a `source`, a `negative` and any record
 with a `url` citation; the mark is sticky across replace, supersede and update, and a legacy
 record derives it on read (no migration step). The compact recall shape loads no citations, so
 it derives the mark from the kind alone. Every read lane returns a fixed `notice` with an

@@ -14,9 +14,9 @@
 
 ## 3. Guidance
 
-- [ ] 3.1 State the limit in the `id` descriptions of `storeRuleArgs` and `storeDiscoveryArgs`, and regenerate what they feed. Verify with `task surfaces:gen && go test ./internal/server ./internal/surfaces ./cmd/engram`. Covers: none
-- [ ] 3.2 State the limit in docs-site `reference/tools.md` (both `id` rows and the `store_rule` text), `guides/cli.md` (both `--id` rows) and the CLAUDE.md memory contract. In `reference/errors.md`, add the category rejection beside the external-origin rejection, with its text, its Connect code and its exit code. Verify with `task lint:markdown`. Covers: none
-- [ ] 3.3 State the limit in the `curating-memory` and `discovering` skills where each describes a replace by `id`, and vendor the skills again. Verify with `task skills:vendor && go test ./internal/skills`. Covers: none
+- [x] 3.1 State the limit in the `id` descriptions of `storeRuleArgs` and `storeDiscoveryArgs`, and regenerate what they feed. Verify with `task surfaces:gen && go test ./internal/server ./internal/surfaces ./cmd/engram`. Covers: none
+- [x] 3.2 State the limit in docs-site `reference/tools.md` (both `id` rows and the `store_rule` text), `guides/cli.md` (both `--id` rows) and the CLAUDE.md memory contract. In `reference/errors.md`, add the category rejection beside the external-origin rejection, with its text, its Connect code and its exit code. Add the breaking change to `guides/upgrade.md`. Verify with `task lint:markdown`. Covers: none
+- [x] 3.3 State the limit in the `curating-memory` and `discovering` skills where each describes a replace by `id`, and vendor the skills again. Verify with `task skills:vendor && go test ./internal/skills`. Covers: none
 
 ## 4. Integration
 

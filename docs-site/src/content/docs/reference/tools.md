@@ -553,7 +553,7 @@ about an external source, or a record that a search found nothing.
 | `scope` | string | yes | Must start with `discovery:`, for example `discovery:repo:my-repo`, or be `discovery:user` for your own private discoveries. `discovery:user` takes no tail: `discovery:user:<anything>` is rejected with `field=scope hint=format`. A `source` or `negative` must be in `discovery:user` or in `discovery:repo:<repo>` (`field=scope hint=prefix`) |
 | `tags` | string[] | no | Free-form labels |
 | `summary` | string | no | Short human-readable summary |
-| `id` | string | no | Omit to create. Supply the UUID **or `short_id`** to replace in place. A replace keeps the record's `supersedes` and `superseded_by` links |
+| `id` | string | no | Omit to create. Supply the UUID **or `short_id`** to replace a discovery in place. A replace keeps the record's `supersedes` and `superseded_by` links |
 | `queries` | string[] | conditional | The questions that this discovery answers, embedded with the content. At most 32 entries of 512 bytes. A repeated entry is dropped. Required on a `negative` |
 | `providers` | string[] | conditional | The tools that searched and found nothing. At most 16 entries of 128 bytes. Required on a `negative`, rejected on the other kinds |
 | `not_after` | string | conditional | RFC 3339 expiry. After it, the discovery leaves recall. Required on a `negative`, and then within `ENGRAM_DISCOVERY_NEGATIVE_MAX_TTL` (default `72h`) of now (`field=not_after hint=out_of_range`) |
@@ -570,6 +570,11 @@ The conditional rules:
 
 To correct a typo, replace in place with `id`. If the source changed, use
 `supersedes`, so the old note stays fetchable by id.
+
+`id` replaces only a discovery. If it names your record of another category, the call
+fails with "a replace by id never changes the category of a record; omit id to store a
+new one" and writes nothing. Connect returns `failed_precondition`. An `id` that names a
+record of another owner reads as not found.
 
 Each **citation** object:
 
@@ -751,7 +756,7 @@ of that owner.
 | `scope` | string | yes | `rule:repo:<repo>`, `rule:project:<project>` or `rule:user`; a tailed `rule:user:<x>` fails with `field=scope hint=format` |
 | `summary` | string | yes | One-line index entry: a single physical line (no newlines), max 256 bytes |
 | `tags` | string[] | no | Concern-area labels, e.g. `vcs`, `deploy`, `authz` |
-| `id` | string | no | Omit to create; supply the UUID **or `short_id`** to replace in place |
+| `id` | string | no | Omit to create; supply the UUID **or `short_id`** to replace a rule in place |
 
 `category` (`rule`), `source` (`user-said`), and `visibility` (`shared` in the
 repository and project tiers, private in `rule:user`) are all server-set. Do not
@@ -767,6 +772,10 @@ A record with external origin never becomes a rule. A legacy record has
 external origin when its kind and citations give it that origin. If `id` names
 a record with external origin, the call fails with "a record with external
 origin never becomes a rule" and writes nothing. Connect returns `failed_precondition`.
+
+`id` replaces only a rule. If it names your record of another category, the call fails
+with "a replace by id never changes the category of a record; omit id to store a new one"
+and writes nothing. Connect returns `failed_precondition`.
 
 Returns the stored rule's `id` and `short_id`.
 

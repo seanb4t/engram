@@ -34,7 +34,7 @@ type storeRuleArgs struct {
 	Scope   string   `json:"scope,omitempty" jsonschema:"rule scope: rule:repo:<repo>, rule:project:<project>, or rule:user for a rule that holds in every repository of its owner (private to the owner)"`
 	Summary string   `json:"summary,omitempty" jsonschema:"REQUIRED one-line index entry (single physical line, no newlines)"`
 	Tags    []string `json:"tags,omitempty" jsonschema:"concern-area labels e.g. vcs, deploy, authz"`
-	ID      string   `json:"id,omitempty" jsonschema:"omit to create; supply to replace in place"`
+	ID      string   `json:"id,omitempty" jsonschema:"omit to create; supply the full UUID or short_id of a rule to replace it in place; a record of another category is rejected"`
 }
 
 // listRulesArgs.Scopes carries omitempty (D-06a). Unlike before this plan, an
