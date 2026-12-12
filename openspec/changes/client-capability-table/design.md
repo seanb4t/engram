@@ -373,7 +373,8 @@ No stateful invariant needs a model. The registry is static data.
 - I4: The capability levels never change a setup row's outcome or the exit code. Enforced: `cmd/engram/setup.go`. Test: `TestSetupCapabilities`.
 - I5: Every generated region equals what the registry renders. Enforced: `.github/workflows/ci.yaml`. Test: none: the CI surfaces job is the gate, and a test of that gate is a test of a test.
 - I6: No `rule-judge` cell is `supported` or `partial`. Enforced: `internal/surfaces/clients.go`. Test: `TestValidateClients`.
-- I7: A client id is unique, and no shipped id is renamed or removed. Enforced: `internal/surfaces/clients.go`. Test: `TestValidateClients`.
+- I7: A client id is unique, and no shipped id is renamed or removed. Enforced: `internal/surfaces/clients.go` for a
+  unique id, `internal/surfaces/clients_test.go` for a shipped id. Test: `TestValidateClients`.
 
 ## Not covered
 
