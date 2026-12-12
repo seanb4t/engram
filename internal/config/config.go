@@ -479,8 +479,8 @@ type ClientConfig struct {
 	TUIMouse string `koanf:"tui_mouse"`
 }
 
-// PrimeConfig backs `engram prime`. Both fields are client-side, and
-// ValidatePrimeScope checks Scope.
+// PrimeConfig backs `engram prime`. Every field is client-side.
+// ValidatePrimeScope checks Scope, and prime checks Client.
 type PrimeConfig struct {
 	// Scope is the memory scope prime uses exactly as given, instead of
 	// deriving one from git (--scope / ENGRAM_SCOPE). Empty means derive.
@@ -489,6 +489,10 @@ type PrimeConfig struct {
 	// rules index (ENGRAM_PROJECT). prime trims it; empty means no project
 	// rules.
 	Project string `koanf:"project"`
+	// Client is the internal/surfaces ID of the client that shows the
+	// primer, such as claude-code (--client / ENGRAM_CLIENT). It is not the
+	// OAuth client of ENGRAM_CLIENT_ID. Empty means no client is named.
+	Client string `koanf:"client"`
 }
 
 // SetupConfig backs `engram setup` (D-04): the deployment facts an

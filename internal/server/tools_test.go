@@ -35,6 +35,7 @@ import (
 	"github.com/seanb4t/engram/internal/shortid"
 	"github.com/seanb4t/engram/internal/store"
 	"github.com/seanb4t/engram/internal/store/storetest"
+	"github.com/seanb4t/engram/internal/surfaces"
 	"github.com/seanb4t/engram/internal/telemetry"
 )
 
@@ -6616,6 +6617,54 @@ func TestWarnPendingMigrations(t *testing.T) {
 		}
 		if len(versions) != 2 || versions[0] != 2 || versions[1] != 42 {
 			t.Errorf("future_versions = %v, want [2 42] — a scalar-total implementation cannot report two distinct versions", versions)
+		}
+	})
+}
+
+func TestListRulesDescription(t *testing.T) {
+	tools := registeredTools(t)
+	i := slices.IndexFunc(tools, func(tool *mcp.Tool) bool { return tool.Name == "list_rules" })
+	if i < 0 {
+		t.Fatal("list_rules is not registered")
+	}
+	tool := tools[i]
+
+	t.Run("No client enforces rules", func(t *testing.T) {
+		if want := "No client enforces rules at tool time, so the agent must follow them itself."; !strings.HasSuffix(tool.Description, want) {
+			t.Errorf("description = %q, want it to end with %q", tool.Description, want)
+		}
+	})
+	t.Run("Description and reference agree", func(t *testing.T) {
+		for _, path := range []string{
+			"../../docs-site/src/content/docs/reference/tools.md",
+			"../../skill/engram/skills/curating-memory/SKILL.md",
+		} {
+			sentence, found, err := surfaces.ReadRegion(path, "rule-enforcement")
+			if err != nil || !found || sentence == "" {
+				t.Fatalf("%s: region = %q, found = %v, err = %v", path, sentence, found, err)
+			}
+			if !strings.HasSuffix(tool.Description, ". "+sentence) {
+				t.Errorf("%s holds %q, and the description does not end with it", path, sentence)
+			}
+		}
+	})
+	t.Run("Input schema unchanged", func(t *testing.T) {
+		var want any
+		if err := json.Unmarshal([]byte(`{
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"full": {"type": "boolean", "description": "true adds full content; default returns the compact index shape"},
+				"scopes": {"type": ["null", "array"], "items": {"type": "string"},
+					"description": "rule:* scopes to fetch the complete rule set from; omit or leave empty for every readable rule scope"},
+				"tags": {"type": ["null", "array"], "items": {"type": "string"},
+					"description": "restrict to rules carrying ALL listed tags (AND)"}
+			}
+		}`), &want); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(tool.InputSchema, want) {
+			t.Errorf("input schema = %v, want %v", tool.InputSchema, want)
 		}
 	})
 }

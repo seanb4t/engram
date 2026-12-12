@@ -25,6 +25,7 @@ import (
 	"github.com/seanb4t/engram/gen/go/engram/v1/engramv1connect"
 	"github.com/seanb4t/engram/internal/config"
 	"github.com/seanb4t/engram/internal/scope"
+	"github.com/seanb4t/engram/internal/surfaces"
 )
 
 // primeDigestLimit is how many of the most recent records the primer lists
@@ -83,6 +84,9 @@ func init() {
 	f.String("scope", config.FlagDefault("scope"),
 		"memory scope to read, used exactly as given with no workspace overlay "+
 			"(default: ENGRAM_SCOPE, then the scope derived from local git)")
+	f.String("client", config.FlagDefault("client"),
+		"client that shows the primer, one of: "+primeClientIDs()+
+			"; the primer then says whether that client enforces rules (default: ENGRAM_CLIENT, then no client)")
 	rootCmd.AddCommand(primeCmd)
 }
 
@@ -97,6 +101,44 @@ type primeScopes struct {
 	spine      *primeScope
 	overlay    *primeScope
 	ruleScopes []string
+}
+
+// primeEnforcement says whether the client that shows the primer enforces
+// the rules in it. line is empty for a client that does.
+type primeEnforcement struct {
+	client string
+	level  surfaces.Level
+	line   string
+}
+
+func primeClientIDs() string {
+	clients := surfaces.Clients()
+	ids := make([]string, len(clients))
+	for i, c := range clients {
+		ids[i] = c.ID
+	}
+	return strings.Join(ids, ", ")
+}
+
+// resolvePrimeEnforcement looks up the named client. An empty value from
+// the environment means no client; an explicitly empty --client is
+// rejected like any other undeclared ID.
+func resolvePrimeEnforcement(client string, fromFlag bool) (primeEnforcement, error) {
+	e := primeEnforcement{client: client, level: surfaces.LevelUnknown, line: surfaces.RuleEnforcementLine(client)}
+	if client == "" && !fromFlag {
+		return e, nil
+	}
+	if _, ok := surfaces.ClientByID(client); !ok {
+		name := "ENGRAM_CLIENT"
+		if fromFlag {
+			name = "--client"
+		}
+		return e, usageErrorf("field=client hint=enum: %s %q: must be one of: %s", name, client, primeClientIDs())
+	}
+	if d, ok := surfaces.DeclarationFor(client, surfaces.CapRuleJudge); ok {
+		e.level = d.Level
+	}
+	return e, nil
 }
 
 // primeRecall is what the server returned for the primer's scopes.
@@ -141,6 +183,10 @@ func runPrime(cmd *cobra.Command, _ []string) error {
 	if err := config.ValidatePrimeScope(cfg.Prime.Scope, cmd.Flags().Changed("scope")); err != nil {
 		return usageErrorf("%w", err)
 	}
+	enforcement, err := resolvePrimeEnforcement(cfg.Prime.Client, cmd.Flags().Changed("client"))
+	if err != nil {
+		return err
+	}
 	if err := config.ValidateClient(cfg.Client); err != nil {
 		return usageErrorf("%w", err)
 	}
@@ -172,9 +218,9 @@ func runPrime(cmd *cobra.Command, _ []string) error {
 		}
 	}
 	if output == "json" {
-		return renderPrimeJSON(cmd.OutOrStdout(), scopes, recall)
+		return renderPrimeJSON(cmd.OutOrStdout(), scopes, recall, enforcement)
 	}
-	return renderPrimeText(cmd.OutOrStdout(), scopes, recall)
+	return renderPrimeText(cmd.OutOrStdout(), scopes, recall, enforcement)
 }
 
 // resolvePrimeScopes picks the spine from --scope, then ENGRAM_SCOPE, then
@@ -419,7 +465,7 @@ func primeHandle(m *engramv1.Memory) string {
 // passes through consoleText: another actor's shared record is untrusted,
 // and a control rune or a line break must not reach a terminal or forge a
 // line of the primer.
-func renderPrimeText(w io.Writer, s primeScopes, r primeRecall) error {
+func renderPrimeText(w io.Writer, s primeScopes, r primeRecall, e primeEnforcement) error {
 	var b strings.Builder
 	b.WriteString("# engram session primer\n\n")
 	if s.spine == nil {
@@ -439,6 +485,9 @@ func renderPrimeText(w io.Writer, s primeScopes, r primeRecall) error {
 		fmt.Fprintf(&b, "Rule scopes: %s\n", ruleScopes)
 		if len(r.rules) > 0 {
 			b.WriteString("\n## Rules\n\n")
+			if e.line != "" {
+				b.WriteString(e.line + "\n\n")
+			}
 			for _, rule := range r.rules {
 				fmt.Fprintf(&b, "- %s — %s", primeHandle(rule), consoleText(rule.GetSummary(), false))
 				if tags := rule.GetTags(); len(tags) > 0 {
@@ -478,6 +527,10 @@ func writePrimeGroup(b *strings.Builder, heading string, mems []*engramv1.Memory
 // primeDoc is the --output json primer (design D4). Records keep the
 // compact shape `engram list` writes, so no new record shape exists.
 type primeDoc struct {
+	Client string `json:"client"`
+	// RuleEnforcement is null when the primer lists no rule.
+	RuleEnforcement *primeEnforcementDoc `json:"rule_enforcement"`
+
 	Spine          *primeScope       `json:"spine"`
 	Overlay        *primeScope       `json:"overlay"`
 	RuleScopes     []string          `json:"rule_scopes"`
@@ -486,6 +539,11 @@ type primeDoc struct {
 	Due            primeDue          `json:"due"`
 	MemoriesFull   primeFullDoc      `json:"memories_full"`
 	CatalogCommand string            `json:"catalog_command"`
+}
+
+type primeEnforcementDoc struct {
+	Level surfaces.Level `json:"level"`
+	Line  string         `json:"line"`
 }
 
 // primeFullDoc is the JSON form of the text primer's full-group note: true
@@ -502,8 +560,9 @@ type primeMemoriesDoc struct {
 	User    []json.RawMessage `json:"user"`
 }
 
-func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall) error {
+func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall, e primeEnforcement) error {
 	doc := primeDoc{
+		Client:         e.client,
 		Spine:          s.spine,
 		Overlay:        s.overlay,
 		RuleScopes:     append([]string{}, s.ruleScopes...),
@@ -512,6 +571,9 @@ func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall) error {
 		CatalogCommand: primeCatalogCommand(),
 	}
 	doc.Due.Scopes = append([]string{}, doc.Due.Scopes...)
+	if len(r.rules) > 0 {
+		doc.RuleEnforcement = &primeEnforcementDoc{Level: e.level, Line: e.line}
+	}
 	var err error
 	if doc.Rules, err = primeJSONRecords(r.rules); err != nil {
 		return err

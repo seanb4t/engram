@@ -797,6 +797,12 @@ tool shares), oldest-first; omit `scopes` to list every readable rule scope's
 rules in ONE cross-scope read, up to 1000 rules **in total** rather than per
 scope. Rules are the repository/project's normative ground truth.
 
+<!-- engram:rule:start rule-enforcement -->
+No client enforces rules at tool time, so the agent must follow them itself.
+<!-- engram:rule:end rule-enforcement -->
+
+[Client capabilities](/reference/clients/) shows the level of each client.
+
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|
 | `scopes` | string[] | no | One or more `rule:*` scopes to fetch the complete rule set from, `rule:user` included. Omit it for every readable rule scope's rules. `rule:user` returns only your own rules. |

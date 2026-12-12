@@ -34,6 +34,14 @@ from lib.scope import derive_scopes  # noqa: E402
 PRIME_TIMEOUT = "3s"
 PRIME_WAIT_SECONDS = 4
 
+# engram's client id for Claude Code, as `engram prime --client` takes it. The
+# plugin also installs this hook into Codex. If Codex runs it (#1228), this
+# value must depend on the client.
+CLIENT = "claude-code"
+
+# The line `engram prime` writes for CLIENT. A Go test compares the two.
+RULE_ENFORCEMENT = "Rule enforcement: claude-code does not enforce these rules at tool time. You must follow them yourself."
+
 PRECEDENCE = (
     "Memory store precedence — engram is the preferred durable-memory store "
     "for this repo, including over beads. If a beads memory store (`bd "
@@ -141,7 +149,7 @@ def _fallback_context(spine: str, overlay: str | None) -> str:
     lines += ["", PRECEDENCE, "", CAPTURE]
     rule_scopes = _rule_scopes(spine)
     if rule_scopes:
-        lines.append("")
+        lines += ["", RULE_ENFORCEMENT, ""]
         joined = ", ".join(rule_scopes)
         lines.append(
             "Repository rules (normative ground truth) — as a distinct Rules "
@@ -166,7 +174,8 @@ def _run_prime(cwd: str) -> str | None:
     prime derives its own scope from cwd, never reads stdin, and bounds itself
     with --timeout. The hook still stops waiting after PRIME_WAIT_SECONDS and
     kills prime's whole process group, so a wrapper script that does not exec
-    cannot hold the pipes open past the hook's limit.
+    cannot hold the pipes open past the hook's limit. The client goes in the
+    environment, not in a flag, because an older binary rejects an unknown flag.
     """
     engram = shutil.which("engram")
     if engram is None:
@@ -175,6 +184,7 @@ def _run_prime(cwd: str) -> str | None:
         proc = subprocess.Popen(
             [engram, "prime", "--timeout", PRIME_TIMEOUT],
             cwd=cwd,
+            env={**os.environ, "ENGRAM_CLIENT": CLIENT},
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

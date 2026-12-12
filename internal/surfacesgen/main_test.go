@@ -4,15 +4,19 @@
 package main
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/seanb4t/engram/internal/setup"
 	"github.com/seanb4t/engram/internal/setupgen"
+	"github.com/seanb4t/engram/internal/surfaces"
 )
 
 func checkFixture(t *testing.T, drift bool) (string, string, string) {
@@ -151,4 +155,73 @@ func TestCheckDispatchWriterControl(t *testing.T) {
 	if err != nil || string(target) != before {
 		t.Fatalf("ordinary generation reached setup despite missing earlier targets: %v", err)
 	}
+}
+
+func TestRenderClientCapabilities(t *testing.T) {
+	table, gaps, ok := strings.Cut(renderClientCapabilities(), "\n### Gaps\n")
+	if !ok {
+		t.Fatal("the region has no gap list")
+	}
+	t.Run("Complete table on the page", func(t *testing.T) {
+		rows := strings.Split(strings.TrimSpace(table), "\n")
+		if len(rows) != 2+10 {
+			t.Fatalf("%d table lines, want a header, a separator and 10 capabilities", len(rows))
+		}
+		header := "| Capability |"
+		for _, c := range surfaces.Clients() {
+			header += fmt.Sprintf(" %s (`%s`) |", c.Name, c.ID)
+		}
+		if rows[0] != header {
+			t.Errorf("header = %q, want %q", rows[0], header)
+		}
+		for i, capability := range surfaces.Capabilities() {
+			want := fmt.Sprintf("| `%s` |", capability)
+			for _, c := range surfaces.Clients() {
+				d, _ := surfaces.DeclarationFor(c.ID, capability)
+				want += fmt.Sprintf(" %s |", d.Level)
+			}
+			if got := rows[2+i]; got != want {
+				t.Errorf("row = %q, want %q", got, want)
+			}
+		}
+	})
+	t.Run("Each gap on the page", func(t *testing.T) {
+		rows := strings.Split(strings.TrimSpace(gaps), "\n")[2:]
+		var want []string
+		for _, capability := range surfaces.Capabilities() {
+			for _, c := range surfaces.Clients() {
+				d, _ := surfaces.DeclarationFor(c.ID, capability)
+				if d.Level == surfaces.LevelSupported {
+					continue
+				}
+				want = append(want, fmt.Sprintf("| `%s` | `%s` | %s | %s | %s | [#%d](https://github.com/seanb4t/engram/issues/%d) |",
+					capability, c.ID, d.Level, cmp.Or(d.Adapter, "Nothing"), cmp.Or(d.Verify, "Not applicable"), d.Issue, d.Issue))
+			}
+		}
+		if !slices.Equal(rows, want) {
+			t.Errorf("gap rows = %q, want %q", rows, want)
+		}
+	})
+	t.Run("Unknown cell on the page", func(t *testing.T) {
+		unknown := 0
+		for _, d := range surfaces.Declarations() {
+			if d.Level != surfaces.LevelUnknown {
+				continue
+			}
+			unknown++
+			found := 0
+			for row := range strings.SplitSeq(gaps, "\n") {
+				if strings.HasPrefix(row, fmt.Sprintf("| `%s` | `%s` | unknown |", d.Capability, d.Client)) &&
+					strings.Contains(row, d.Verify) && strings.Contains(row, fmt.Sprintf("/issues/%d)", d.Issue)) {
+					found++
+				}
+			}
+			if found != 1 {
+				t.Errorf("%s in %s: %d gap rows with its steps and issue, want 1", d.Capability, d.Client, found)
+			}
+		}
+		if unknown == 0 {
+			t.Fatal("the table holds no unknown cell, so this test proves nothing")
+		}
+	})
 }

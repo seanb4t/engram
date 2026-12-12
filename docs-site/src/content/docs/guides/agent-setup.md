@@ -267,6 +267,17 @@ across runtimes are not one transaction: a failure does not roll back earlier
 successes, and replacement can leave a registration removed if adding it
 fails. Run one setup operation at a time.
 
+### Capability levels
+
+Each row also carries `capabilities`: the level of each engram feature in that
+client, for example `session-primer=supported, rule-judge=planned`. The row
+shows it in preview and with `--apply`, also when the runtime is not installed.
+The value says what engram proves for the client. It does not say what this
+machine received, and it never changes an outcome or the exit code. The text
+report ends with a line that names
+[Client capabilities](/reference/clients/), which explains the levels and lists
+each gap.
+
 ### Scripts and JSON output
 
 Use explicit inputs and `--output json` for scripts. Text output is for people
@@ -349,6 +360,9 @@ file or insert its contents. Neither a `${ENGRAM_TOKEN}` reference nor a
 Adapt the configuration and credential references to that client's documented
 format, install the supplied skill guidance where it supports instructions,
 and complete authentication there. Generic does not support `oauth-client`.
+
+[Client capabilities](/reference/clients/) shows which engram features a
+`generic` client gets.
 
 ## See also
 

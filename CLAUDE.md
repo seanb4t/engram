@@ -311,7 +311,10 @@ content); omitting `scopes` lists every readable rule scope's rules in one
 cross-scope read (up to 1000 rules in total rather than per scope), reporting
 the covered rule scopes the same way a cross-spine recall reports
 `searched_scopes`. Rules surface at session start as a progressive-disclosure index (one
-line per rule; full text fetched on demand via `get_memory`). `set_visibility`
+line per rule; full text fetched on demand via `get_memory`). No client
+enforces rules at tool time today: the session primer, the session-start hook, the `list_rules`
+description and the `curating-memory` skill say so. docs-site `reference/clients.md`, generated
+from `internal/surfaces/clients.go`, holds the level of each client and capability. `set_visibility`
 (CLI: `engram set-visibility <id> --shared|--private`) is rejected for rules —
 delete the rule instead. Design intent unchanged: explicit, user-blessed, no
 auto-extraction.

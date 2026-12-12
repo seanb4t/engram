@@ -552,6 +552,37 @@ type setupRuntimeRow struct {
 	PluginCommand   string `json:"plugin_command,omitempty"`
 	PluginNote      string `json:"plugin_note,omitempty"`
 	SkillsNative    string `json:"skills_native,omitempty"`
+
+	// Capabilities is the declared level of each capability in this
+	// client, as comma-joined "<capability>=<level>" pairs. It is static:
+	// it says what engram proves for the client, not what this machine
+	// received, and it never affects Outcome.
+	Capabilities string `json:"capabilities,omitempty"`
+}
+
+// setupCapabilitiesLine ends the text report.
+const setupCapabilitiesLine = "What each level means, and every gap: docs-site page reference/clients"
+
+// The JSON report must stay one document, so only the text report ends with
+// setupCapabilitiesLine.
+func renderSetupReport(cmd *cobra.Command, format outputFormat, headline string, doc setupReportDoc) error {
+	if err := renderOperator(cmd, format, headline, doc); err != nil || format != formatText {
+		return err
+	}
+	_, err := fmt.Fprintf(cmd.OutOrStdout(), "\n%s\n", setupCapabilitiesLine)
+	return err
+}
+
+// setupCapabilities renders the declared levels of one client, empty for a
+// runtime the registry does not declare.
+func setupCapabilities(client string) string {
+	var pairs []string
+	for _, capability := range surfaces.Capabilities() {
+		if d, ok := surfaces.DeclarationFor(client, capability); ok {
+			pairs = append(pairs, capability+"="+string(d.Level))
+		}
+	}
+	return strings.Join(pairs, ", ")
 }
 
 // setupSkillsPluginDelivered is the Skills row-field value for a runtime
@@ -766,7 +797,7 @@ func setupPreview(ctx context.Context, cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	return renderOperator(cmd, format, setupPreviewSummary(doc.Runtimes), doc)
+	return renderSetupReport(cmd, format, setupPreviewSummary(doc.Runtimes), doc)
 }
 
 // setupExitCode maps a setup.ExitClass to this binary's process exit code
@@ -841,6 +872,8 @@ func setupRuntimeRowFromResult(ctx context.Context, env setup.Environment, rt se
 		Notes:      r.Notes,
 		Facets:     r.Facets,
 		Drift:      r.Drift,
+
+		Capabilities: setupCapabilities(r.Runtime),
 	}
 	if r.Present {
 		row.Headers = headers
@@ -945,7 +978,7 @@ func setupApplyRun(ctx context.Context, cmd *cobra.Command) error {
 	}
 	doc := setupReportDoc{Runtimes: rows}
 
-	if err := renderOperator(cmd, format, setupApplySummary(rows), doc); err != nil {
+	if err := renderSetupReport(cmd, format, setupApplySummary(rows), doc); err != nil {
 		return err
 	}
 

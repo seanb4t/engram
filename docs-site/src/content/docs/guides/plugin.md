@@ -114,6 +114,8 @@ To use the primer path:
 
 `ENGRAM_PROJECT`, when set, adds the `rule:project:<name>` rules on both paths.
 
+Both paths say whether the client enforces the rules. The hook gives prime the client name `claude-code` in `ENGRAM_CLIENT`, and the fallback text carries the same line. Claude Code does not enforce rules at tool time today, so the line tells Claude to follow them itself. An `engram` binary older than `ENGRAM_CLIENT` writes its primer without the line. See [Client capabilities](/reference/clients/) for the other clients.
+
 ## PostToolUse hook — capture nudge
 
 After a mutating tool fires (Edit/Write/NotebookEdit), the `posttooluse-memory-capture-nudge` hook emits a silent `additionalContext` reminder to capture any durable facts established this session. The nudge fires at most once per session (throttled by a `session_id`-keyed marker file in `$TMPDIR`).

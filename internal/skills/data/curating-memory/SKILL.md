@@ -58,6 +58,10 @@ session-start index entry). This complements — it does not replace — the
 decision / preference / convention / gotcha routing above; a rule is the
 narrower, user-blessed, normative case.
 
+<!-- engram:rule:start rule-enforcement -->
+No client enforces rules at tool time, so the agent must follow them itself.
+<!-- engram:rule:end rule-enforcement -->
+
 **From the shell:** `engram store-rule --content <text> --scope rule:repo:<repo>
 --summary "<one line>"` and `engram rules [--scope <rule-scope>]` reach the
 same core over Connect. Both run only when a person types them; nothing

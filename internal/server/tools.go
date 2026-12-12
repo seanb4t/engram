@@ -3579,7 +3579,7 @@ func registerTools(s *mcp.Server, d *deps) error {
 			return textResult(fmt.Sprintf("stored rule %s", id)), map[string]string{"id": id, "short_id": sid}, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "list_rules", Description: fmt.Sprintf("List the COMPLETE rule set for one or more rule:* scopes, up to %d per scope, oldest-first; omit scopes to list every readable rule scope's rules (up to %d in total) with searched_scopes / scopes_truncated (or scopes_unknown) naming the rule scopes covered. Compact index shape by default (short_id, summary, tags); full=true adds content. Optional tags filter (AND). Rules are the repo/project's normative ground truth.", store.MaxRecallLimit, store.MaxRecallLimit), Annotations: annotationsFor("list_rules")},
+	mcp.AddTool(s, &mcp.Tool{Name: "list_rules", Description: fmt.Sprintf("List the COMPLETE rule set for one or more rule:* scopes, up to %d per scope, oldest-first; omit scopes to list every readable rule scope's rules (up to %d in total) with searched_scopes / scopes_truncated (or scopes_unknown) naming the rule scopes covered. Compact index shape by default (short_id, summary, tags); full=true adds content. Optional tags filter (AND). Rules are the repo/project's normative ground truth. %s", store.MaxRecallLimit, store.MaxRecallLimit, surfaces.RuleEnforcementSentence()), Annotations: annotationsFor("list_rules")},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a listRulesArgs) (*mcp.CallToolResult, any, error) {
 			c, err := callerFromContext(ctx)
 			if err != nil {
