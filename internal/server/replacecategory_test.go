@@ -408,41 +408,43 @@ func TestReplaceCategoryRace(t *testing.T) {
 		{"A discovery of another owner appears under the id of a store_discovery call", discovery, other.name, "discovery", nil, ""},
 		{"A memory of another owner appears under the id of a store_discovery call", discovery, other.name, "decision", nil, ""},
 	} {
-		for window, race := range map[string]func(hook func()) *deps{
-			"before the read": func(hook func()) *deps {
-				return &deps{st: hookStore{d.st, hook}, now: d.now, em: fakeEmbedder{}}
-			},
-			"during the embed": func(hook func()) *deps {
-				return &deps{st: d.st, now: d.now, em: hookEmbedder{hook: hook}}
-			},
-		} {
-			t.Run(tc.name+"/"+window, func(t *testing.T) {
-				id := uuid.NewString()
-				// The caller sends the id without hyphens. An error that names
-				// the resolved UUID then differs from the caller's own input.
-				input := strings.ReplaceAll(id, "-", "")
-				var landed store.Memory
-				_, _, err := tc.verb.core(race(func() {
-					landed = seedReplaceTarget(t, d, tc.owner, tc.category, func(m *store.Memory) {
-						m.ID = id
-						if tc.edit != nil {
-							tc.edit(m)
-						}
-					})
-				}), o.c, input)
-				if landed.ID != id {
-					t.Fatal("the competing record did not land before the write")
-				}
-				wantUnchanged(t, d, landed)
-				if tc.text != "" {
-					wantErrText(t, err, tc.text)
-					return
-				}
-				if want := fmt.Sprintf("%v: %s", store.ErrNotFound, input); !errors.Is(err, store.ErrNotFound) || err.Error() != want {
-					t.Fatalf("err = %v, want %q", err, want)
-				}
-			})
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			for window, race := range map[string]func(hook func()) *deps{
+				"before the read": func(hook func()) *deps {
+					return &deps{st: hookStore{d.st, hook}, now: d.now, em: fakeEmbedder{}}
+				},
+				"during the embed": func(hook func()) *deps {
+					return &deps{st: d.st, now: d.now, em: hookEmbedder{hook: hook}}
+				},
+			} {
+				t.Run(window, func(t *testing.T) {
+					id := uuid.NewString()
+					// The caller sends the id without hyphens. An error that names
+					// the resolved UUID then differs from the caller's own input.
+					input := strings.ReplaceAll(id, "-", "")
+					var landed store.Memory
+					_, _, err := tc.verb.core(race(func() {
+						landed = seedReplaceTarget(t, d, tc.owner, tc.category, func(m *store.Memory) {
+							m.ID = id
+							if tc.edit != nil {
+								tc.edit(m)
+							}
+						})
+					}), o.c, input)
+					if landed.ID != id {
+						t.Fatal("the competing record did not land before the write")
+					}
+					wantUnchanged(t, d, landed)
+					if tc.text != "" {
+						wantErrText(t, err, tc.text)
+						return
+					}
+					if want := fmt.Sprintf("%v: %s", store.ErrNotFound, input); !errors.Is(err, store.ErrNotFound) || err.Error() != want {
+						t.Fatalf("err = %v, want %q", err, want)
+					}
+				})
+			}
+		})
 	}
 }
 
