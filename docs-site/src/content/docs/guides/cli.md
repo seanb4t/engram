@@ -1094,6 +1094,8 @@ engram prime --output json | jq '.spine, .rule_scopes'
 |---|---|
 | `spine`, `overlay` | `{"scope": ..., "source": ...}`, or `null`. `source` is one of `flag`, `env`, `git_origin_remote`, `repo_directory_name` and `linked_worktree`. |
 | `rule_scopes` | The rule scopes that prime read |
+| `client` | The client id, or an empty string when you name no client |
+| `rule_enforcement` | `{"level": ..., "line": ...}`, or `null` when the primer lists no rule |
 | `rules` | The rules, in the record shape that `engram list` writes |
 | `memories.spine`, `memories.overlay`, `memories.user` | The digest records, in the same shape |
 | `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | `true` when the group holds 10 records, so older records exist. This is the JSON form of the full-group note. |
@@ -1110,7 +1112,7 @@ exits with the client exit code:
 | Code | Cause |
 |------|-------|
 | 0 | The primer was written. This includes a primer outside a git repository. |
-| 2 | No `--server`, `ENGRAM_SERVER_URL` or saved login; a rejected scope; an `--output` other than `text` or `json`; or a scope that the server rejected (its `field=` / `hint=` message is passed through) |
+| 2 | No `--server`, `ENGRAM_SERVER_URL` or saved login; a rejected scope; a rejected client id; an `--output` other than `text` or `json`; or a scope that the server rejected (its `field=` / `hint=` message is passed through) |
 | 3 | The server rejected the credential |
 | 5 | The server is unreachable |
 | 6 | The server did not answer within `--timeout` |
