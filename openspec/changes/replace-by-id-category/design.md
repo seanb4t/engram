@@ -71,16 +71,18 @@ The remedy is in the text, so a caller needs no hint to correct the call.
 
 ### D3: The first check runs after the owner gate and before the embed call
 
-Each handler compares the category of the record that it already reads. A record of another owner
-never reaches the comparison, because `OwnedOrAbsent` gives not found first. In `storeRule`, the
-external-origin check stays first, so the existing requirement and its text do not change.
+Each handler passes the record that it already reads to `store.CheckReplace`, the decision of D4.
+`OwnedOrAbsent` gives not found for a record of another owner, but it makes its own read. A record
+can land between that read and the read of the handler, so the decision compares the owner again. In
+`storeRule`, the external-origin check stays before the category check, so the existing requirement
+and its text do not change.
 
 - Alternative: check only under the lock. Rejected: a doomed call then pays for an embed.
 
 ### D4: The second check runs under the lock, on owner and category
 
-`Store.UpsertRule` and `Store.Replace` call one unexported function, `checkReplace`, on the record
-that they read under the lock. It compares in this order:
+`Store.UpsertRule` and `Store.Replace` call the same function, `CheckReplace`, on the record that
+they read under the lock. It compares in this order:
 
 1. The owner. A difference returns `ErrNotFound`.
 2. The external origin, if the new record is a rule. It returns `ErrExternalOriginRule`. This check
@@ -96,13 +98,16 @@ as they do for `OwnedOrAbsent`.
   signatures, and the only writer of `owner` on this path is the authenticated caller, whose own
   records the policy always allows.
 - Alternative: the category alone. Rejected for the leak above.
+- Alternative: an unexported function, and separate checks in the handlers. Rejected: the first
+  version did this, and its handlers compared the category without the owner.
 
 ### D5: Tests
 
 Scenario tests run against the real store, on the core and on the Connect handler, with the
-scenario titles as subtests. The race scenarios use an embedder that writes the competing record
-during the embed call. That call sits between the two checks, so the order is fixed and needs no
-wait. A test of a rejected replace compares the whole `store.Memory` that `Store.Get` returns
+scenario titles as subtests. Each race scenario runs in two windows. In the first, a store wrapper
+writes the competing record after `OwnedOrAbsent` passed, before the handler reads the record. In
+the second, an embedder writes it during the embed call, between the two checks. The order is fixed
+in both, so the tests need no wait. A test of a rejected replace compares the whole `store.Memory` that `Store.Get` returns
 before and after the call, not a list of fields. The CLI scenarios use the stub service and prove the passthrough and the exit code.
 
 The invariant has a rapid state machine, `TestModelReplaceCategory`. Its model is a map from id to
@@ -147,7 +152,7 @@ No stored data changes. A rollback restores the old behavior with no repair.
 
 - I1: A replace by id never changes the category of a stored record. Enforced: `internal/store/store.go`. Test: `TestModelReplaceCategory`.
 - I2: A replace by id never writes over a record of another owner. Enforced: `internal/store/store.go`. Test: `TestReplaceCategoryRace`.
-- I3: A rejected replace makes no embed call. Enforced: `internal/server/rules.go`, `internal/server/tools.go`. Test: `TestStoreRuleReplacesOnlyRule`, `TestStoreDiscoveryReplacesOnlyDiscovery`.
+- I3: A replace that the first check rejects makes no embed call. Enforced: `internal/server/rules.go`, `internal/server/tools.go`. Test: `TestStoreRuleReplacesOnlyRule`, `TestStoreDiscoveryReplacesOnlyDiscovery`.
 
 ## Not covered
 

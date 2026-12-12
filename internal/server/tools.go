@@ -1849,8 +1849,11 @@ func (d *deps) storeDiscovery(ctx context.Context, c caller, a storeDiscoveryArg
 			return "", "", replaceNotFound(err, a.ID)
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
-			if existing.Category != "discovery" {
-				return "", "", errReplaceCategory
+			// The record can land after the owner gate above read the id,
+			// so CheckReplace compares the owner of this read too.
+			target := store.Memory{ID: pointID, Owner: c.Subj.Owner(), Category: "discovery"}
+			if err := store.CheckReplace(existing, target); err != nil {
+				return "", "", replaceNotFound(err, a.ID)
 			}
 			carriedShortID = existing.ShortID
 			carriedExternal = existing.Origin == store.OriginExternal

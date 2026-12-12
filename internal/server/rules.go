@@ -129,14 +129,11 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 			return "", "", replaceNotFound(err, a.ID)
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
-			// A record with external origin never becomes a rule
-			// (discovery-research-notes D12). The owner gate above already
-			// passed, so naming the reason leaks nothing.
-			if existing.Origin == store.OriginExternal {
-				return "", "", errExternalOriginRule
-			}
-			if existing.Category != "rule" {
-				return "", "", errReplaceCategory
+			// The record can land after the owner gate above read the id,
+			// so CheckReplace compares the owner of this read too.
+			target := store.Memory{ID: pointID, Owner: c.Subj.Owner(), Category: "rule"}
+			if err := store.CheckReplace(existing, target); err != nil {
+				return "", "", replaceNotFound(err, a.ID)
 			}
 			carriedShortID = existing.ShortID
 		} else if !errors.Is(gerr, store.ErrNotFound) {

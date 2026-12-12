@@ -1100,10 +1100,11 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 	return m
 }
 
-// checkReplace decides whether m can replace fresh, the stored record with the
-// same id. The owner comes first, so the other two errors never tell a caller
-// that another owner holds a record under that id.
-func checkReplace(fresh, m Memory) error {
+// CheckReplace decides whether m can replace fresh, the stored record with the
+// same id. It reads the owner, the origin and the category of fresh, and the
+// ID, Owner and Category of m. The owner comes first, so the other two errors
+// never tell a caller that another owner holds a record under that id.
+func CheckReplace(fresh, m Memory) error {
 	switch {
 	case fresh.Owner != m.Owner:
 		return fmt.Errorf("%w: %s", ErrNotFound, m.ID)
@@ -1120,7 +1121,7 @@ func checkReplace(fresh, m Memory) error {
 // chain, and keeps an external origin, so the mark never reverts. It takes
 // the per-record lock that Update and Supersede take, so a link or a mark
 // that lands before the write survives it. It removes the stale state of
-// the record. It fails as checkReplace states when the stored record is not
+// the record. It fails as CheckReplace states when the stored record is not
 // one that m can replace.
 func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 	unlock, err := s.locker.Lock(ctx, m.ID)
@@ -1129,7 +1130,7 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 	}
 	defer unlock()
 	if fresh, gerr := s.Get(ctx, m.ID); gerr == nil {
-		if err := checkReplace(fresh, m); err != nil {
+		if err := CheckReplace(fresh, m); err != nil {
 			return err
 		}
 		m.Supersedes, m.SupersededBy = fresh.Supersedes, fresh.SupersededBy
@@ -1146,7 +1147,7 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 }
 
 // UpsertRule writes the rule m over the rule with the same id, or creates it.
-// It takes the per-record lock and fails as checkReplace states when the
+// It takes the per-record lock and fails as CheckReplace states when the
 // stored record is not one that m can replace, so a record that a concurrent
 // call writes or marks external never becomes a rule.
 func (s *Store) UpsertRule(ctx context.Context, m Memory, vec []float32) error {
@@ -1156,7 +1157,7 @@ func (s *Store) UpsertRule(ctx context.Context, m Memory, vec []float32) error {
 	}
 	defer unlock()
 	if fresh, gerr := s.Get(ctx, m.ID); gerr == nil {
-		if err := checkReplace(fresh, m); err != nil {
+		if err := CheckReplace(fresh, m); err != nil {
 			return err
 		}
 	} else if !errors.Is(gerr, ErrNotFound) {

@@ -41,6 +41,21 @@ func (e hookEmbedder) Embed(ctx context.Context, text string) ([]float32, error)
 	return e.fakeEmbedder.Embed(ctx, text)
 }
 
+// hookStore runs hook after each owner check of an id that passed, before the
+// verb reads the record.
+type hookStore struct {
+	memStore
+	hook func()
+}
+
+func (s hookStore) OwnedOrAbsent(ctx context.Context, id string, subj store.Subject) error {
+	if err := s.memStore.OwnedOrAbsent(ctx, id, subj); err != nil {
+		return err
+	}
+	s.hook()
+	return nil
+}
+
 // replaceVerb is one verb that replaces a record by id, on each server lane.
 type replaceVerb struct {
 	core    func(d *deps, c caller, id string) (string, string, error)
@@ -239,22 +254,28 @@ func (v replaceVerb) wantNotFound(t *testing.T, d *deps, o originOwner, before s
 	wantUnchanged(t, d, before)
 }
 
-// wantReplaced calls the verb with the short_id of before and returns the new
-// state. The record keeps both of its ids.
-func (v replaceVerb) wantReplaced(t *testing.T, d *deps, o originOwner, before store.Memory) store.Memory {
+// wantReplaced calls the verb on each lane with the short_id of a record of
+// its own, seeded in category with edit applied, and passes the new state to
+// check. The record keeps both of its ids.
+func (v replaceVerb) wantReplaced(t *testing.T, d *deps, o originOwner, category string, edit func(*store.Memory), check func(t *testing.T, got store.Memory)) {
 	t.Helper()
-	if err := v.viaMCP(t, d, o, before.ShortID); err != nil {
-		t.Fatalf("MCP replace: %v", err)
+	for lane, call := range map[string]func(id string) error{
+		"MCP":     func(id string) error { return v.viaMCP(t, d, o, id) },
+		"Connect": func(id string) error { return v.connect(&engramAPI{d: d}, o.conn, id) },
+	} {
+		before := seedReplaceTarget(t, d, o.name, category, edit)
+		if err := call(before.ShortID); err != nil {
+			t.Fatalf("%s replace: %v", lane, err)
+		}
+		got := mustGetRecord(t, d, before.ID)
+		if got.ShortID != before.ShortID || got.Category != before.Category || got.Content == before.Content {
+			t.Fatalf("%s replace gave %s %s %q, want short_id %s, category %s and new content",
+				lane, got.ShortID, got.Category, got.Content, before.ShortID, before.Category)
+		}
+		if check != nil {
+			check(t, got)
+		}
 	}
-	if err := v.connect(&engramAPI{d: d}, o.conn, before.ShortID); err != nil {
-		t.Fatalf("Connect replace: %v", err)
-	}
-	got := mustGetRecord(t, d, before.ID)
-	if got.ShortID != before.ShortID || got.Category != before.Category || got.Content == before.Content {
-		t.Fatalf("replace gave %s %s %q, want short_id %s, category %s and new content",
-			got.ShortID, got.Category, got.Content, before.ShortID, before.Category)
-	}
-	return got
 }
 
 // wantCreated calls the verb with a UUID that names no record.
@@ -310,7 +331,7 @@ func TestStoreRuleReplacesOnlyRule(t *testing.T) {
 		verb.wantRejected(t, d, o, seedReplaceTarget(t, d, o.name, "discovery", asSource), externalRuleText)
 	})
 	t.Run("A rule is still replaced by id", func(t *testing.T) {
-		verb.wantReplaced(t, d, o, seedReplaceTarget(t, d, o.name, "rule", nil))
+		verb.wantReplaced(t, d, o, "rule", nil, nil)
 	})
 	t.Run("store_rule still creates a rule at a new id", func(t *testing.T) {
 		verb.wantCreated(t, d, o, "rule")
@@ -350,10 +371,11 @@ func TestStoreDiscoveryReplacesOnlyDiscovery(t *testing.T) {
 		verb.wantNotFound(t, d, o, seedReplaceTarget(t, d, other.name, "rule", nil))
 	})
 	t.Run("A discovery is still replaced by id", func(t *testing.T) {
-		before := seedReplaceTarget(t, d, o.name, "discovery", func(m *store.Memory) { m.Kind = "fact" })
-		if got := verb.wantReplaced(t, d, o, before); got.Kind != "map" {
-			t.Errorf("kind = %s, want map", got.Kind)
-		}
+		verb.wantReplaced(t, d, o, "discovery", func(m *store.Memory) { m.Kind = "fact" }, func(t *testing.T, got store.Memory) {
+			if got.Kind != "map" {
+				t.Errorf("kind = %s, want map", got.Kind)
+			}
+		})
 	})
 	t.Run("store_discovery still creates a discovery at a new id", func(t *testing.T) {
 		verb.wantCreated(t, d, o, "discovery")
@@ -361,8 +383,9 @@ func TestStoreDiscoveryReplacesOnlyDiscovery(t *testing.T) {
 }
 
 // TestReplaceCategoryRace covers the two requirements on a concurrent write.
-// The competing record lands during the embed call, after the first check
-// found no record and before the write.
+// The competing record lands in one of two windows: after the owner check
+// found no record, before the verb reads it, or during the embed call, before
+// the write.
 func TestReplaceCategoryRace(t *testing.T) {
 	d, _ := newOriginDeps(t)
 	rule, discovery := newReplaceVerbs()
@@ -385,41 +408,50 @@ func TestReplaceCategoryRace(t *testing.T) {
 		{"A discovery of another owner appears under the id of a store_discovery call", discovery, other.name, "discovery", nil, ""},
 		{"A memory of another owner appears under the id of a store_discovery call", discovery, other.name, "decision", nil, ""},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			id := uuid.NewString()
-			// The caller sends the id without hyphens. An error that names
-			// the resolved UUID then differs from the caller's own input.
-			input := strings.ReplaceAll(id, "-", "")
-			var landed store.Memory
-			rd := &deps{st: d.st, now: d.now, em: hookEmbedder{hook: func() {
-				landed = seedReplaceTarget(t, d, tc.owner, tc.category, func(m *store.Memory) {
-					m.ID = id
-					if tc.edit != nil {
-						tc.edit(m)
-					}
-				})
-			}}}
-			_, _, err := tc.verb.core(rd, o.c, input)
-			if landed.ID != id {
-				t.Fatal("the competing record did not land before the write")
-			}
-			wantUnchanged(t, d, landed)
-			if tc.text != "" {
-				wantErrText(t, err, tc.text)
-				return
-			}
-			if want := fmt.Sprintf("%v: %s", store.ErrNotFound, input); !errors.Is(err, store.ErrNotFound) || err.Error() != want {
-				t.Fatalf("err = %v, want %q", err, want)
-			}
-		})
+		for window, race := range map[string]func(hook func()) *deps{
+			"before the read": func(hook func()) *deps {
+				return &deps{st: hookStore{d.st, hook}, now: d.now, em: fakeEmbedder{}}
+			},
+			"during the embed": func(hook func()) *deps {
+				return &deps{st: d.st, now: d.now, em: hookEmbedder{hook: hook}}
+			},
+		} {
+			t.Run(tc.name+"/"+window, func(t *testing.T) {
+				id := uuid.NewString()
+				// The caller sends the id without hyphens. An error that names
+				// the resolved UUID then differs from the caller's own input.
+				input := strings.ReplaceAll(id, "-", "")
+				var landed store.Memory
+				_, _, err := tc.verb.core(race(func() {
+					landed = seedReplaceTarget(t, d, tc.owner, tc.category, func(m *store.Memory) {
+						m.ID = id
+						if tc.edit != nil {
+							tc.edit(m)
+						}
+					})
+				}), o.c, input)
+				if landed.ID != id {
+					t.Fatal("the competing record did not land before the write")
+				}
+				wantUnchanged(t, d, landed)
+				if tc.text != "" {
+					wantErrText(t, err, tc.text)
+					return
+				}
+				if want := fmt.Sprintf("%v: %s", store.ErrNotFound, input); !errors.Is(err, store.ErrNotFound) || err.Error() != want {
+					t.Fatalf("err = %v, want %q", err, want)
+				}
+			})
+		}
 	}
 }
 
 // replaceModelRecord is what TestModelReplaceCategory knows of one record.
 type replaceModelRecord struct {
-	category string
-	content  string
-	archived bool
+	category   string
+	content    string
+	archived   bool
+	superseded bool
 }
 
 // TestModelReplaceCategory covers the requirement "No operation changes the
@@ -509,8 +541,9 @@ func TestModelReplaceCategory(t *testing.T) {
 						t.Fatalf("replace %s: %v", id, err)
 					}
 					recs[id].content = text
-					// What a replace in the same category does to the
-					// archived state is the subject of #1225.
+					// The requirement says nothing about the archived state
+					// after a replace in the same category, so the model
+					// takes the state that the store holds.
 					recs[id].archived = mustGetRecord(t, d, id).ArchivedAt != nil
 				}
 			}
@@ -526,9 +559,10 @@ func TestModelReplaceCategory(t *testing.T) {
 				"store_discovery by id": replace("discovery", storeDiscovery),
 				"update_memory": func(t *rapid.T) {
 					id, text := pick(t), content("update")
-					if _, err := d.updateMemory(ctx, c, updateArgs{ID: id, Content: &text, Summary: &text}); err == nil {
-						recs[id].content = text
+					if _, err := d.updateMemory(ctx, c, updateArgs{ID: id, Content: &text, Summary: &text}); err != nil {
+						t.Fatalf("updateMemory %s: %v", id, err)
 					}
+					recs[id].content = text
 				},
 				"supersede_memory": func(t *rapid.T) {
 					target, text := pick(t), content("supersede")
@@ -536,9 +570,14 @@ func TestModelReplaceCategory(t *testing.T) {
 						storeArgs:  storeArgs{Content: text, Scope: repo, Source: "user-said", Category: "decision"},
 						Supersedes: []string{target},
 					})
-					if err == nil {
-						recs[id] = &replaceModelRecord{category: "decision", content: text}
+					if want := recs[target].category == "decision" && !recs[target].superseded; (err == nil) != want {
+						t.Fatalf("supersedeMemory %s (%+v) err = %v, want success %v", target, *recs[target], err, want)
 					}
+					if err != nil {
+						return
+					}
+					recs[target].superseded = true
+					recs[id] = &replaceModelRecord{category: "decision", content: text}
 				},
 				"archive_memory": func(t *rapid.T) {
 					id := pick(t)
