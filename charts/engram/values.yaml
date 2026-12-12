@@ -5,7 +5,7 @@
 
 image:
   repository: ghcr.io/seanb4t/engram
-  tag: "@sha256:bf753aee405fb83e18420ee9dbdd83d536e5be4ac048a9cc17e1ef19818a2bfc" # defaults to .Chart.AppVersion
+  tag: "@sha256:fff184ae4aeda75984a15fadef11324382197d5910e67bf9cb10328af0e97886" # defaults to .Chart.AppVersion
   pullPolicy: IfNotPresent
 
 # e.g. [{ name: ghcr-pull-secret }] — the cluster sets this for a private image.
