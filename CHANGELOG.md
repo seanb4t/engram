@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.35.1](https://github.com/seanb4t/engram/compare/v0.35.0...v0.35.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1222](https://github.com/seanb4t/engram/issues/1222)) ([b9b2b94](https://github.com/seanb4t/engram/commit/b9b2b94387f09b212a687e07a69bf1a7c4d4b962))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.5 ([#1240](https://github.com/seanb4t/engram/issues/1240)) ([4a60ec9](https://github.com/seanb4t/engram/commit/4a60ec9bf593d1f7f093ce41e072bc41bf2fb6dc))
+
 ## [0.35.0](https://github.com/seanb4t/engram/compare/v0.34.1...v0.35.0) (2026-12-12)
 
 
