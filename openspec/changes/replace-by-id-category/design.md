@@ -16,9 +16,12 @@ See proposal.md for the motivation. The requirements are in the `specs/rule-memo
 - The handlers decide ownership before the lock only. A caller can choose the UUID of a new record,
   so a second call can write that UUID between the check and the write.
 - `TestNoUnregisteredConditionalRejection` (`internal/server/conditionalsweep_test.go`) allows
-  `HintNotApplicable` only from a declared rule of `internal/surfaces/rules.go`. A declared rule
-  whose field is `id` cannot bind: the conformance gate requires its sentence on `Rule.id` of the
-  imported `buf/validate` proto, which engram cannot edit (engram decision `2qwgm6n9q7`).
+  `HintNotApplicable` only from a declared rule of `internal/surfaces/rules.go`.
+- The external-origin rejection of `store_rule` is a typed sentinel by the owner's decision of
+  2026-12-03 (engram record `2qwgm6n9q7`). That record says that a declared rule on `id` cannot
+  bind. This reason no longer holds: since 2026-12-05 the proto gate skips a message that lacks one
+  of the `SurfaceFields` of the rule, and a trial on 2026-12-11 raised no violation on the imported
+  `buf/validate` proto.
 
 ## Goals / Non-Goals
 
@@ -50,8 +53,16 @@ The text is "a replace by id never changes the category of a record; omit id to 
 `connectError` maps it to `failed_precondition` beside `errExternalOriginRule`. The CLI maps that
 code to exit 2. The text names no value, so it is fixed and safe to log.
 
-- Alternative: `field=id hint=not_applicable` from a declared rule. Rejected: the rule cannot bind,
-  as Context states.
+The sentinel has three reasons. `store_rule` already rejects one kind of `id` target with a
+sentinel, and one verb with two error shapes for the same argument is harder to handle. The second
+check runs in `internal/store`, which returns sentinels and does not import `internal/surfaces`.
+The remedy is in the text, so a caller needs no hint to correct the call.
+
+- Alternative: one declared rule with `field=id hint=not_applicable` for both verbs. It can bind.
+  Rejected: the store still needs the sentinel, and the rule adds anchored text to the proto, the
+  generated clients, two tool descriptions, two flag texts and the registry that
+  `client-capability-table` (#1087) also edits. A later change can declare it for both `id`
+  rejections together.
 - Alternative: the same envelope from `argErrf`, with an entry in `conformanceExcludedSites`.
   Rejected: the list is pinned at one clock-dependent site, and this limit is a true conditional
   rule, so the exclusion has no honest reason.
@@ -69,9 +80,12 @@ external-origin check stays first, so the existing requirement and its text do n
 ### D4: The second check runs under the lock, on owner and category
 
 `Store.UpsertRule` and `Store.Replace` call one unexported function, `checkReplace`, on the record
-that they read under the lock. It returns `ErrNotFound` if the owner differs from the owner of the
-new record, and `ErrReplaceCategory` if the category differs. The order is owner, then (in
-`UpsertRule`) external origin, then category.
+that they read under the lock. It compares in this order:
+
+1. The owner. A difference returns `ErrNotFound`.
+2. The external origin, if the new record is a rule. It returns `ErrExternalOriginRule`. This check
+   moves here from `UpsertRule`, so that the owner check comes before it.
+3. The category. A difference returns `ErrReplaceCategory`.
 
 The owner comparison is needed here. Without it, the category error tells a caller that another
 owner holds a record under that UUID. A record of the same category is also overwritten across
@@ -88,10 +102,12 @@ as they do for `OwnedOrAbsent`.
 Scenario tests run against the real store, on the core and on the Connect handler, with the
 scenario titles as subtests. The race scenarios use an embedder that writes the competing record
 during the embed call. That call sits between the two checks, so the order is fixed and needs no
-wait. The CLI scenarios use the stub service and prove the passthrough and the exit code.
+wait. A test of a rejected replace compares the whole `store.Memory` that `Store.Get` returns
+before and after the call, not a list of fields. The CLI scenarios use the stub service and prove the passthrough and the exit code.
 
 The invariant has a rapid state machine, `TestModelReplaceCategory`. Its model is a map from id to
-category, content and archived state.
+category, content and archived state. Its step for a rejected replace also compares the whole
+record before and after.
 
 ## Risks / Trade-offs
 
@@ -129,16 +145,22 @@ No stored data changes. A rollback restores the old behavior with no repair.
 
 ## Invariants
 
-- I1: No operation changes the category of a stored record. Enforced: `internal/store/store.go`. Test: `TestModelReplaceCategory`.
+- I1: A replace by id never changes the category of a stored record. Enforced: `internal/store/store.go`. Test: `TestModelReplaceCategory`.
 - I2: A replace by id never writes over a record of another owner. Enforced: `internal/store/store.go`. Test: `TestReplaceCategoryRace`.
 - I3: A rejected replace makes no embed call. Enforced: `internal/server/rules.go`, `internal/server/tools.go`. Test: `TestStoreRuleReplacesOnlyRule`, `TestStoreDiscoveryReplacesOnlyDiscovery`.
 
 ## Not covered
 
-- A record of category `rule` outside a rule scope. `store_memory` accepts `category` `rule` in any
-  scope, so `store_rule` with `id` still replaces such a record and gives it the visibility of the
-  new tier. The category is the same, so this change leaves it alone.
+- A record of category `rule` outside a rule scope, or of category `discovery` outside a discovery
+  scope. `store_memory` accepts both in any scope. `store_rule` or `store_discovery` with `id` then
+  still replaces such a record, because the category is the same.
+- A `store_memory` or `schedule_memory` call with an `idempotency_key`. It writes a UUID that the
+  server derives from the key, with no lock and no second check. A record that lands under that
+  UUID during the embed call is overwritten, as today.
 - A delete between the check and the write. The call then creates the record again, as today.
+- A record of the same owner and category that lands between the check and the write. The call
+  replaces it and mints a new `short_id`, so the `short_id` that the other call returned names no
+  record, as today.
 - The locks are in one process. Two server processes can still race between the read under the
   lock and the write, as every locked write can today.
 - The `archived_at` and `visibility` that a replace in the same category drops. #1225 holds that.

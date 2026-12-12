@@ -76,11 +76,17 @@ record.
 - **WHEN** a discovery of another owner lands under that UUID before the write
 - **THEN** the call fails as not found, and the discovery of the other owner is unchanged
 
+#### Scenario: A memory of another owner appears under the id of a store_discovery call
+
+- **GIVEN** `store_discovery` with a UUID that names no record passed the first check
+- **WHEN** a `decision` memory of another owner lands under that UUID before the write
+- **THEN** the call fails as not found, not with the category error, and the memory is unchanged
+
 ### Requirement: No operation changes the category of a record
 
 The operations are `store_memory`, `store_rule` and `store_discovery` (each with and without `id`
 where it takes one), `update_memory`, `supersede_memory`, `archive_memory` and `restore_memory`.
-After any sequence of them, each record SHALL keep the category that its first write gave it. A
+After any sequence of completed calls, each record SHALL keep the category that its first write gave it. A
 replace by `id` from the verb of another category SHALL change no field of the record.
 
 #### Scenario: A rejected replace between other operations
