@@ -4,11 +4,13 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -165,6 +167,13 @@ func TestRenderClientCapabilities(t *testing.T) {
 		if len(rows) != 2+10 {
 			t.Fatalf("%d table lines, want a header, a separator and 10 capabilities", len(rows))
 		}
+		header := "| Capability |"
+		for _, c := range surfaces.Clients() {
+			header += fmt.Sprintf(" %s (`%s`) |", c.Name, c.ID)
+		}
+		if rows[0] != header {
+			t.Errorf("header = %q, want %q", rows[0], header)
+		}
 		for i, capability := range surfaces.Capabilities() {
 			want := fmt.Sprintf("| `%s` |", capability)
 			for _, c := range surfaces.Clients() {
@@ -174,6 +183,23 @@ func TestRenderClientCapabilities(t *testing.T) {
 			if got := rows[2+i]; got != want {
 				t.Errorf("row = %q, want %q", got, want)
 			}
+		}
+	})
+	t.Run("Each gap on the page", func(t *testing.T) {
+		rows := strings.Split(strings.TrimSpace(gaps), "\n")[2:]
+		var want []string
+		for _, capability := range surfaces.Capabilities() {
+			for _, c := range surfaces.Clients() {
+				d, _ := surfaces.DeclarationFor(c.ID, capability)
+				if d.Level == surfaces.LevelSupported {
+					continue
+				}
+				want = append(want, fmt.Sprintf("| `%s` | `%s` | %s | %s | %s | [#%d](https://github.com/seanb4t/engram/issues/%d) |",
+					capability, c.ID, d.Level, cmp.Or(d.Adapter, "Nothing"), cmp.Or(d.Verify, "Not applicable"), d.Issue, d.Issue))
+			}
+		}
+		if !slices.Equal(rows, want) {
+			t.Errorf("gap rows = %q, want %q", rows, want)
 		}
 	})
 	t.Run("Unknown cell on the page", func(t *testing.T) {

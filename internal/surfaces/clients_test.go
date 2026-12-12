@@ -4,6 +4,7 @@
 package surfaces
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ import (
 )
 
 // shippedClientIDs are the released client IDs. An entry is never renamed
-// or removed, because corrections are counted by these IDs.
+// or removed, because users set these IDs in --client and ENGRAM_CLIENT.
 var shippedClientIDs = []string{"claude-code", "codex", "opencode", "generic", "claude-ai", "chatgpt"}
 
 // withDeclaration returns a copy of the real table with one cell changed.
@@ -66,10 +67,22 @@ func TestValidateClients(t *testing.T) {
 	t.Run("Duplicate client id", func(t *testing.T) {
 		wantInvalid(t, validateClientSet(append(Clients(), Client{ID: "codex"}), Declarations()), "codex", "duplicate")
 	})
+	t.Run("Client name that breaks the table", func(t *testing.T) {
+		for _, name := range []string{"", "a | b", "a\nb"} {
+			set := Clients()
+			set[1].Name = name
+			wantInvalid(t, validateClientSet(set, Declarations()), "codex", "name")
+		}
+	})
 	t.Run("Shipped client id renamed", func(t *testing.T) {
 		for _, id := range shippedClientIDs {
 			if _, ok := ClientByID(id); !ok {
 				t.Errorf("shipped client id %q is gone", id)
+			}
+		}
+		for _, c := range Clients() {
+			if !slices.Contains(shippedClientIDs, c.ID) {
+				t.Errorf("add the new client id %q to shippedClientIDs", c.ID)
 			}
 		}
 	})
@@ -113,6 +126,7 @@ func TestValidateClients(t *testing.T) {
 		{"None with an adapter", ClientChatGPT, CapSkills, func(d *Declaration) { d.Adapter = "an adapter" }, "names the adapter"},
 		{"Planned without an issue", ClientClaudeCode, CapRuleJudge, func(d *Declaration) { d.Issue = 0 }, "no issue"},
 		{"Gap without an issue", ClientChatGPT, CapSkills, func(d *Declaration) { d.Issue = 0 }, "no issue"},
+		{"Unknown without an adapter", ClientCodex, CapSessionPrimer, noAdapter, "no adapter"},
 		{"Unknown without steps", ClientCodex, CapSessionPrimer, func(d *Declaration) { d.Verify = "" }, "no verification steps"},
 		{"Rule judge declared too early", ClientClaudeCode, CapRuleJudge, supportedAs(LevelSupported, unchanged), "no rule judge"},
 		{"Rule judge declared too early/partial", ClientClaudeCode, CapRuleJudge, supportedAs(LevelPartial, unchanged), "no rule judge"},
@@ -125,24 +139,31 @@ func TestValidateClients(t *testing.T) {
 	}
 }
 
-// The line is empty only for a client that enforces rules, and the
-// sentence names exactly those clients.
+// The line is empty only for a client that enforces rules, and it says
+// whether engram knows that a client does not. The sentence names exactly the
+// clients that enforce rules.
 func TestPropertyRuleEnforcementLine(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		ids := rapid.SliceOfNDistinct(rapid.StringMatching(`c[0-9]{3}`), 1, 6, rapid.ID[string]).Draw(t, "ids")
 		set := make([]Declaration, 0, 2*len(ids))
-		enforces := map[string]bool{}
+		enforces, says := map[string]bool{}, map[string]string{}
 		for _, id := range ids {
 			level := rapid.SampledFrom(levels).Draw(t, "level")
 			set = append(set, Declaration{Client: id, Capability: CapRuleJudge, Level: level},
 				Declaration{Client: id, Capability: CapSkills, Level: LevelSupported})
 			enforces[id] = level == LevelSupported
+			if level == LevelNone || level == LevelPlanned {
+				says[id] = id + " does not enforce"
+			}
 		}
 		sentence := ruleEnforcementSentence(set)
 		for _, id := range append(ids, "", "undeclared") {
 			line := ruleEnforcementLine(set, id)
 			if (line == "") != enforces[id] {
 				t.Fatalf("client %q enforces=%v, line = %q", id, enforces[id], line)
+			}
+			if want := cmp.Or(says[id], " is not known to enforce"); line != "" && !strings.Contains(line, want) {
+				t.Fatalf("client %q: line = %q, want %q in it", id, line, want)
 			}
 			if id != "" && strings.Contains(sentence, id) != enforces[id] {
 				t.Fatalf("client %q enforces=%v, sentence = %q", id, enforces[id], sentence)

@@ -24,7 +24,7 @@ proves for each client today.
 | Level | Meaning |
 |---|---|
 | `supported` | engram ships an adapter for the client, and the repository holds the evidence. |
-| `partial` | engram ships an adapter, but the client needs a manual step or gets only part of the feature. |
+| `partial` | engram ships an adapter, but the client gets only part of the feature or needs a manual step. Adding the hosted connector is not such a step. |
 | `none` | engram ships nothing that the client can load. |
 | `unknown` | Nothing in the repository shows whether the client uses what engram ships. The gap list names the steps that find out. |
 | `planned` | An open issue plans the adapter. engram ships none yet. |

@@ -11,9 +11,9 @@ import (
 )
 
 // Client is one way an agent reaches engram. ID is engram's own stable
-// name: it equals the --runtime name of an engram setup target, and it is
-// not the name an MCP client sends about itself. A released ID is never
-// renamed or removed.
+// name, not the name an MCP client sends about itself. For an engram setup
+// target it equals the --runtime name; a hosted client has no target. A
+// released ID is never renamed or removed.
 type Client struct {
 	ID   string
 	Name string
@@ -38,7 +38,7 @@ var clients = []Client{
 	{ID: ClientChatGPT, Name: "ChatGPT"},
 }
 
-// The declared capability IDs.
+// What each capability means is on docs-site reference/clients.
 const (
 	CapMCPTools        = "mcp-tools"
 	CapSessionPrimer   = "session-primer"
@@ -60,13 +60,14 @@ var capabilities = []string{
 // Level is how far one client has one capability.
 type Level string
 
-// The five levels.
+// The levels of a declaration.
 const (
 	// LevelSupported: engram ships an adapter, and the repository holds the
 	// evidence.
 	LevelSupported Level = "supported"
-	// LevelPartial: engram ships an adapter, but the client needs a manual
-	// step or gets only part of the capability.
+	// LevelPartial: engram ships an adapter, but the client gets only part
+	// of the capability or needs a manual step. Adding the hosted connector
+	// is not such a step.
 	LevelPartial Level = "partial"
 	// LevelNone: engram ships nothing that the client can load.
 	LevelNone Level = "none"
@@ -96,7 +97,6 @@ type Declaration struct {
 	Issue int
 }
 
-// The issues that several gaps share.
 const (
 	issueCodexHooks  = 1228
 	issueElicitation = 1229
@@ -242,6 +242,9 @@ func validateClientSet(clients []Client, set []Declaration) error {
 			return fmt.Errorf("surfaces: duplicate client ID %q", c.ID)
 		}
 		ids[c.ID] = true
+		if c.Name == "" || !tableText(c.Name) {
+			return fmt.Errorf("surfaces: client %q: name %q must be one line of ASCII text without a table separator", c.ID, c.Name)
+		}
 	}
 	seen := make(map[[2]string]bool, len(set))
 	for _, d := range set {
@@ -267,19 +270,25 @@ func validateClientSet(clients []Client, set []Declaration) error {
 	return nil
 }
 
+// tableText reports whether text fits in one cell of a Markdown table.
+func tableText(text string) bool {
+	return !strings.ContainsFunc(text, func(r rune) bool { return r < ' ' || r > '~' || r == '|' })
+}
+
 func validateDeclaration(d Declaration) error {
 	if !slices.Contains(levels, d.Level) {
 		return fmt.Errorf("unknown level %q", d.Level)
 	}
 	for _, text := range []string{d.Adapter, d.Evidence, d.Verify} {
-		if strings.ContainsFunc(text, func(r rune) bool { return r < ' ' || r > '~' || r == '|' }) {
+		if !tableText(text) {
 			return fmt.Errorf("%q must be one line of ASCII text without a table separator", text)
 		}
 	}
 	switch d.Level {
 	case LevelSupported, LevelPartial:
-		// No rule judge is released. The change that ships one removes
-		// this check.
+		// No rule judge is released. The change that ships one (#1085)
+		// removes this check, and then ruleEnforcementLine needs a text for
+		// partial.
 		if d.Capability == CapRuleJudge {
 			return fmt.Errorf("level %q, but no rule judge is released", d.Level)
 		}
@@ -294,6 +303,9 @@ func validateDeclaration(d Declaration) error {
 			return fmt.Errorf("level %q names the adapter %q", d.Level, d.Adapter)
 		}
 	case LevelUnknown:
+		if d.Adapter == "" {
+			return fmt.Errorf("level %q names no adapter", d.Level)
+		}
 		if d.Verify == "" {
 			return fmt.Errorf("level %q names no verification steps", d.Level)
 		}

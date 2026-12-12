@@ -115,8 +115,8 @@ Each declaration has these fields:
 - one declaration per pair, a level from the set, ASCII text and kebab-case ids
 - an adapter and an evidence path for `supported` and `partial`, and no adapter for `none` and
   `planned`
-- verification steps for `unknown`
-- unique client ids
+- an adapter and verification steps for `unknown`
+- unique client ids, and a name for each client that fits in a table cell
 - an issue for every level except `supported`
 
 It also verifies the rule-judge requirement: no `rule-judge` cell at `supported` or `partial`.
@@ -126,8 +126,9 @@ When #1085 ships, that change removes that rule together with the requirement.
 `validateRuleSet`. The tests of the package give that form a changed copy.
 
 `none` means that engram ships nothing that the client can load.
-`partial` means that engram ships an adapter, but the client needs a manual step or gets only
-part of the capability. `planned` means that engram has an open issue for the adapter and ships
+`partial` means that engram ships an adapter, but the client gets only part of the capability or
+needs a manual step. Adding the hosted connector is not such a step, because that is how these
+clients reach any MCP server. `planned` means that engram has an open issue for the adapter and ships
 none yet.
 
 ### D3: The first table
@@ -398,6 +399,9 @@ No stateful invariant needs a model. The registry is static data.
   of how the hook names Codex, and #1085 must answer it before a `rule-judge` cell changes.
 - A session whose `engram` binary predates `ENGRAM_CLIENT` shows no enforcement line in the
   primer path.
+- A server or a binary that is newer than the plugin. The enforcement statement comes from the
+  registry, not from a running judge. #1085 must make sure that no surface claims enforcement where
+  no judge runs.
 
 ## Migration Plan
 

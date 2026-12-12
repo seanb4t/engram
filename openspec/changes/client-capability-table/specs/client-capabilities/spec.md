@@ -34,7 +34,8 @@ client and a declared capability. The clients SHALL be `claude-code`, `codex`, `
 ### Requirement: A declaration has exactly one level
 
 Each declaration SHALL have exactly one level from `supported`, `partial`, `none`, `unknown` and
-`planned`. `supported` and `partial` SHALL name the adapter that engram ships and its evidence.
+`planned`. `supported`, `partial` and `unknown` SHALL name the adapter that engram ships.
+`supported` and `partial` SHALL also name its evidence.
 `none` SHALL state that engram ships no adapter. `planned` SHALL name the issue of the planned
 work.
 
@@ -51,6 +52,11 @@ work.
 #### Scenario: Supported without an adapter
 
 - **WHEN** a declaration is `supported` or `partial` and names no adapter
+- **THEN** the registry validation fails and names the client and the capability
+
+#### Scenario: Unknown without an adapter
+
+- **WHEN** a declaration is `unknown` and names no adapter
 - **THEN** the registry validation fails and names the client and the capability
 
 #### Scenario: None with an adapter
