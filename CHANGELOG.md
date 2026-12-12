@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.35.0](https://github.com/seanb4t/engram/compare/v0.34.1...v0.35.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** reject a replace by id across categories ([#1232](https://github.com/seanb4t/engram/issues/1232))
+
+### Features
+
+* **surfaces:** declare what each client supports and who enforces rules ([#1231](https://github.com/seanb4t/engram/issues/1231)) ([726301c](https://github.com/seanb4t/engram/commit/726301c20cb501fb80c1b26a5c9b3773e02fcabe))
+
+
+### Bug Fixes
+
+* **deps:** update module charm.land/bubbletea/v2 to v2.3.0 ([#1233](https://github.com/seanb4t/engram/issues/1233)) ([aaf2d50](https://github.com/seanb4t/engram/commit/aaf2d500bf07d43ecef2f3b874a9ca977167eb66))
+* **server:** reject a replace by id across categories ([#1232](https://github.com/seanb4t/engram/issues/1232)) ([21d44c6](https://github.com/seanb4t/engram/commit/21d44c61561715a8c1a59711074b88305826d638))
+
 ## [0.34.1](https://github.com/seanb4t/engram/compare/v0.34.0...v0.34.1) (2026-12-12)
 
 
