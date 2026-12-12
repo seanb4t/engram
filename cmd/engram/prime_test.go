@@ -17,6 +17,7 @@ import (
 	"connectrpc.com/connect"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
+	"github.com/seanb4t/engram/internal/surfaces"
 )
 
 const (
@@ -146,7 +147,7 @@ func defaultPrimeFixture() *primeFixture {
 // the environment cleared, so the developer's own values never leak in.
 func primeRun(t *testing.T, dir string, env map[string]string, args ...string) (string, error) {
 	t.Helper()
-	for _, k := range []string{"ENGRAM_SCOPE", "ENGRAM_PROJECT", "ENGRAM_SERVER_URL", "ENGRAM_TOKEN", "ENGRAM_TIMEOUT"} {
+	for _, k := range []string{"ENGRAM_SCOPE", "ENGRAM_PROJECT", "ENGRAM_CLIENT", "ENGRAM_SERVER_URL", "ENGRAM_TOKEN", "ENGRAM_TIMEOUT"} {
 		t.Setenv(k, env[k])
 	}
 	resetClientFlags(t)
@@ -1047,6 +1048,145 @@ func TestPrimeUserTierDigest(t *testing.T) {
 		}
 		if got := f.listedScopes(); !slices.Equal(got, []string{"user"}) {
 			t.Errorf("ListMemories scopes = %v, want user once", got)
+		}
+	})
+}
+
+func TestPrimeClient(t *testing.T) {
+	_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+	for _, c := range []struct {
+		name string
+		env  map[string]string
+		args []string
+		want string
+	}{
+		{"Flag wins over the environment", map[string]string{"ENGRAM_CLIENT": "codex"}, []string{"--client", "claude-code"}, "claude-code does not enforce"},
+		{"Environment alone", map[string]string{"ENGRAM_CLIENT": "codex"}, nil, "codex does not enforce"},
+		{"Empty variable", map[string]string{"ENGRAM_CLIENT": ""}, nil, "this client is not known to enforce"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := defaultPrimeFixture()
+			out, err := primeRun(t, repo, c.env, append([]string{"--server", f.start(t)}, c.args...)...)
+			wantExit(t, err, exitOK)
+			wantInOrder(t, out, "## Rules", c.want)
+		})
+	}
+	for _, c := range []struct {
+		name string
+		env  map[string]string
+		args []string
+		want []string
+	}{
+		{"Unknown client in the flag", nil, []string{"--client", "cursor"}, []string{"--client", "claude-code, codex, opencode, generic, claude-ai, chatgpt"}},
+		{"Unknown client in the environment", map[string]string{"ENGRAM_CLIENT": "Claude"}, nil, []string{"ENGRAM_CLIENT"}},
+		{"Explicitly empty flag", map[string]string{"ENGRAM_CLIENT": "codex"}, []string{"--client", ""}, []string{"--client"}},
+		{"Blank variable", map[string]string{"ENGRAM_CLIENT": " "}, nil, []string{"ENGRAM_CLIENT"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := defaultPrimeFixture()
+			out, err := primeRun(t, repo, c.env, append([]string{"--server", f.start(t)}, c.args...)...)
+			wantExit(t, err, exitUsage)
+			for _, w := range append(c.want, "field=client hint=enum") {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not contain %q", err, w)
+				}
+			}
+			if out != "" {
+				t.Errorf("stdout = %q, want empty", out)
+			}
+			if n := f.requestCount(); n != 0 {
+				t.Errorf("the server received %d request(s), want none", n)
+			}
+		})
+	}
+}
+
+func TestPrimeRuleEnforcement(t *testing.T) {
+	_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+	run := func(t *testing.T, f *primeFixture, args ...string) string {
+		t.Helper()
+		out, err := primeRun(t, repo, nil, append([]string{"--server", f.start(t)}, args...)...)
+		wantExit(t, err, exitOK)
+		return out
+	}
+	type jsonPrimer struct {
+		Client          *string `json:"client"`
+		RuleEnforcement *struct {
+			Level string `json:"level"`
+			Line  string `json:"line"`
+		} `json:"rule_enforcement"`
+	}
+	decode := func(t *testing.T, out string) jsonPrimer {
+		t.Helper()
+		var doc jsonPrimer
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatal(err)
+		}
+		if doc.Client == nil || !strings.Contains(out, `"rule_enforcement":`) {
+			t.Fatalf("client or rule_enforcement is missing: %s", out)
+		}
+		return doc
+	}
+
+	t.Run("Claude Code today", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.rules[primeRuleScope] = append(f.rules[primeRuleScope], primeMem("rule000002", "NEVER skip the tests", primeRuleScope))
+		out := run(t, f, "--client", "claude-code")
+		wantInOrder(t, out,
+			"## Rules\n\nRule enforcement: claude-code does not enforce these rules at tool time. You must follow them yourself.\n\n- rule000001",
+			"- rule000002")
+		if n := strings.Count(out, "Rule enforcement:"); n != 1 {
+			t.Errorf("%d enforcement lines, want one", n)
+		}
+	})
+	t.Run("No client named", func(t *testing.T) {
+		wantInOrder(t, run(t, defaultPrimeFixture()),
+			"## Rules\n\nRule enforcement: this client is not known to enforce these rules at tool time.", "- rule000001")
+	})
+	t.Run("No rules", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.rules = nil
+		out := run(t, f, "--client", "claude-code")
+		if strings.Contains(out, "## Rules") || strings.Contains(out, "Rule enforcement") {
+			t.Errorf("a primer without rules has a Rules section or an enforcement line:\n%s", out)
+		}
+	})
+	t.Run("Client that enforces rules", func(t *testing.T) {
+		var b strings.Builder
+		s := primeScopes{spine: &primeScope{Scope: primeRepoScope, Source: primeSourceOrigin}}
+		r := primeRecall{rules: defaultPrimeFixture().rules[primeRuleScope]}
+		if err := renderPrimeText(&b, s, r, primeEnforcement{client: "judge", level: surfaces.LevelSupported}); err != nil {
+			t.Fatal(err)
+		}
+		wantInOrder(t, b.String(), "## Rules\n\n- rule000001")
+	})
+	t.Run("JSON primer", func(t *testing.T) {
+		doc := decode(t, run(t, defaultPrimeFixture(), "--client", "claude-code", "--output", "json"))
+		if *doc.Client != "claude-code" || doc.RuleEnforcement == nil {
+			t.Fatalf("doc = %+v, want the client and its enforcement", doc)
+		}
+		if doc.RuleEnforcement.Level != "planned" {
+			t.Errorf("level = %q, want planned", doc.RuleEnforcement.Level)
+		}
+		wantInOrder(t, run(t, defaultPrimeFixture(), "--client", "claude-code"), "## Rules\n\n"+doc.RuleEnforcement.Line+"\n")
+	})
+	t.Run("JSON primer with no client named", func(t *testing.T) {
+		doc := decode(t, run(t, defaultPrimeFixture(), "--output", "json"))
+		if *doc.Client != "" || doc.RuleEnforcement == nil || doc.RuleEnforcement.Level != "unknown" {
+			t.Fatalf("doc = %+v, want an empty client at level unknown", doc)
+		}
+		wantInOrder(t, run(t, defaultPrimeFixture()), "## Rules\n\n"+doc.RuleEnforcement.Line+"\n")
+	})
+	t.Run("JSON primer with no rules", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.rules = nil
+		if doc := decode(t, run(t, f, "--client", "codex", "--output", "json")); *doc.Client != "codex" || doc.RuleEnforcement != nil {
+			t.Errorf("doc = %+v, want codex and a null rule_enforcement", doc)
+		}
+		out, err := primeRun(t, resolvedTempDir(t), nil, "--output", "json")
+		wantExit(t, err, exitOK)
+		if doc := decode(t, out); *doc.Client != "" || doc.RuleEnforcement != nil {
+			t.Errorf("outside a repository doc = %+v, want an empty client and a null rule_enforcement", doc)
 		}
 	})
 }

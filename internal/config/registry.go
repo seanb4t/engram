@@ -260,10 +260,12 @@ var registry = []field{
 	// this row also captures, but nothing else reads prime.scope. project is
 	// the variable the plugin's session-start hook already reads to add the
 	// rule:project:<name> rule scope; registering it here is additive and
-	// keeps that meaning, and it binds no flag. Neither has a Helm value:
-	// the chart deploys only the server.
+	// keeps that meaning, and it binds no flag. client names the client that
+	// shows the primer, by its internal/surfaces client ID, and prime checks
+	// it. None has a Helm value: the chart deploys only the server.
 	{Key: "prime.scope", Env: "ENGRAM_SCOPE", Flag: "scope"},
 	{Key: "prime.project", Env: "ENGRAM_PROJECT"},
+	{Key: "prime.client", Env: "ENGRAM_CLIENT", Flag: "client"},
 	// setup.* backs `engram setup` (D-04): --url and --auth are deployment
 	// facts, enrolled env-first with flag override like the 45/48 majority
 	// of this registry — unlike client.token_file/client.output/

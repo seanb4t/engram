@@ -424,6 +424,7 @@ Usage:
   engram prime [flags]
 
 Flags:
+      --client string           client that shows the primer, one of: claude-code, codex, opencode, generic, claude-ai, chatgpt; the primer then says whether that client enforces rules (default: ENGRAM_CLIENT, then no client)
   -h, --help[=true|false]       help for prime
       --insecure[=true|false]   skip TLS certificate verification (always warns on stderr; no environment fallback)
       --output string           output format: "text" or "json"; text whether or not stdout is a terminal (default "text")

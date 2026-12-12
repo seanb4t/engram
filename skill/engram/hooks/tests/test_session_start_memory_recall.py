@@ -257,3 +257,41 @@ def test_primer_guidance_does_not_say_always_shared(git_repo: Path, bin_dir: Pat
     assert "already recalled" in ctx
     assert "rule:user rules are yours alone" in ctx
     assert_no_always_shared(ctx)
+
+
+ENFORCEMENT = "Rule enforcement: claude-code does not enforce these rules at tool time."
+
+
+def test_primer_path(git_repo: Path, bin_dir: Path, monkeypatch):
+    # A value from the user's shell does not reach the hook's prime.
+    monkeypatch.setenv("ENGRAM_CLIENT", "codex")
+    stub_engram(
+        bin_dir,
+        "printf '# engram session primer\\n\\n## Rules\\n\\nRule enforcement: "
+        '%s does not enforce these rules at tool time.\\n\' "$ENGRAM_CLIENT"\n',
+    )
+    ctx = context_of(run_hook(str(git_repo)))
+    assert ENFORCEMENT in ctx
+    assert "REQUIRED FIRST ACTION" not in ctx
+
+
+def test_older_binary(git_repo: Path, bin_dir: Path):
+    # An older prime rejects an unknown flag and ignores an unknown variable.
+    stub_engram(
+        bin_dir,
+        f"""for arg in "$@"; do
+  if [ "$arg" = --client ]; then echo 'unknown flag: --client' >&2; exit 2; fi
+done
+printf '%s' '{PRIMER}'
+""",
+    )
+    ctx = context_of(run_hook(str(git_repo)))
+    assert ctx.startswith(PRIMER.rstrip())
+    assert "Rule enforcement:" not in ctx
+
+
+def test_fallback_path(git_repo: Path):
+    ctx = context_of(run_hook(str(git_repo)))
+    assert_fallback(ctx)
+    assert ctx.count("Rule enforcement:") == 1
+    assert ctx.index(ENFORCEMENT) < ctx.index("mcp__engram__list_rules")

@@ -976,8 +976,9 @@ The primer has five parts, in this order:
    where the scope came from. In a linked git worktree it adds
    `Memory workspace scope: <scope>` and its source. A last line names the
    rule scopes that prime read.
-2. **The rules index.** One line per rule: its full `short_id`, its summary and
-   its tags. There is no rule content. Fetch a rule's full text with
+2. **The rules index.** A first line says whether the client enforces the
+   rules at tool time (see [Name the client](#name-the-client)). Then there is
+   one line per rule: its full `short_id`, its summary and its tags. There is no rule content. Fetch a rule's full text with
    `engram get <short_id>`. When there are no rules, this part is not shown.
 3. **The recall digest.** It lists up to 10 recent records in each scope that
    you can recall. Each record has one line: its full `short_id` and its
@@ -1040,6 +1041,29 @@ error names the flag or the variable:
 - A `--scope` or `ENGRAM_SCOPE` value that starts with `rule:` or
   `discovery:`. Give the memory scope instead. prime finds the rule scope from
   it.
+- An empty `--client ""`, and a `--client` or `ENGRAM_CLIENT` value that is not
+  a declared client id.
+
+### Name the client
+
+`--client <id>` or `ENGRAM_CLIENT` names the client that shows the primer. The
+flag wins over the variable. The ids are `claude-code`, `codex`, `opencode`,
+`generic`, `claude-ai` and `chatgpt`. The Claude Code plugin's hook sets the
+variable for you.
+
+```sh
+engram prime --client codex
+```
+
+The first line of the rules index then says that this client does not enforce
+the rules, so the agent must follow them itself. If you name no client, the
+line says that the client is not known to enforce them. For a client that
+enforces rules, there is no such line. No client does today. See
+[Client capabilities](/reference/clients/).
+
+In `--output json`, `client` holds the id, or an empty string. The
+`rule_enforcement` key holds the `level` and the `line`. It is `null` when the
+primer lists no rule.
 
 ### Outside a git repository
 

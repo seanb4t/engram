@@ -840,6 +840,12 @@
       "summary": "Print a session primer for an agent: memory scope, rules index and recent memories",
       "flags": [
         {
+          "name": "client",
+          "type": "string",
+          "default": "",
+          "usage": "client that shows the primer, one of: claude-code, codex, opencode, generic, claude-ai, chatgpt; the primer then says whether that client enforces rules (default: ENGRAM_CLIENT, then no client)"
+        },
+        {
           "name": "insecure",
           "type": "bool",
           "default": "false",
