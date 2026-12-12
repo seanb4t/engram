@@ -12,9 +12,9 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --tsgo"
   },
   "devDependencies": {
-    "@lucide/svelte": "1.88.0",
+    "@lucide/svelte": "1.89.0",
     "@sveltejs/adapter-static": "4.0.1",
-    "@sveltejs/kit": "3.5.1",
+    "@sveltejs/kit": "3.5.2",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",
