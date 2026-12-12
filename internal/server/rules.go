@@ -126,13 +126,7 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		}
 		pointID = resolved
 		if err := d.st.OwnedOrAbsent(ctx, pointID, c.Subj); err != nil {
-			// Re-wrap not-found with the caller's ORIGINAL input: pointID may be
-			// another owner's record resolved from their short id, and echoing the
-			// resolved UUID would leak existence/identity (404-indistinguishability).
-			if errors.Is(err, store.ErrNotFound) {
-				return "", "", fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)
-			}
-			return "", "", err
+			return "", "", replaceNotFound(err, a.ID)
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
 			// A record with external origin never becomes a rule
@@ -140,6 +134,9 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 			// passed, so naming the reason leaks nothing.
 			if existing.Origin == store.OriginExternal {
 				return "", "", errExternalOriginRule
+			}
+			if existing.Category != "rule" {
+				return "", "", errReplaceCategory
 			}
 			carriedShortID = existing.ShortID
 		} else if !errors.Is(gerr, store.ErrNotFound) {
@@ -177,7 +174,7 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		CreatedAt:        d.clock(),
 		EmbedderIdentity: d.embedderIdentity,
 	}
-	return m.ID, m.ShortID, d.st.UpsertRule(ctx, m, vec)
+	return m.ID, m.ShortID, replaceNotFound(d.st.UpsertRule(ctx, m, vec), a.ID)
 }
 
 // ruleVisibility is the visibility a rule in scope s is stored with: a

@@ -1846,15 +1846,12 @@ func (d *deps) storeDiscovery(ctx context.Context, c caller, a storeDiscoveryArg
 		}
 		pointID = resolved
 		if err := d.st.OwnedOrAbsent(ctx, pointID, c.Subj); err != nil {
-			// Re-wrap not-found with the caller's ORIGINAL input: pointID may
-			// be another owner's record resolved from their short id, and
-			// echoing the resolved UUID would leak existence and identity.
-			if errors.Is(err, store.ErrNotFound) {
-				return "", "", fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)
-			}
-			return "", "", err
+			return "", "", replaceNotFound(err, a.ID)
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
+			if existing.Category != "discovery" {
+				return "", "", errReplaceCategory
+			}
 			carriedShortID = existing.ShortID
 			carriedExternal = existing.Origin == store.OriginExternal
 		} else if !errors.Is(gerr, store.ErrNotFound) {
@@ -1922,7 +1919,7 @@ func (d *deps) storeDiscovery(ctx context.Context, c caller, a storeDiscoveryArg
 		m.Origin = store.OriginExternal
 	}
 	if pointID != "" {
-		return m.ID, m.ShortID, d.st.Replace(ctx, m, vec)
+		return m.ID, m.ShortID, replaceNotFound(d.st.Replace(ctx, m, vec), a.ID)
 	}
 	if len(targets) == 0 {
 		return m.ID, m.ShortID, d.st.Upsert(ctx, m, vec)

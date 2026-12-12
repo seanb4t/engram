@@ -124,12 +124,29 @@ func (s *spyStore) record(method, owner string, args any) {
 	s.calls = append(s.calls, spyCall{Method: method, Owner: owner, Args: args})
 }
 
+// checkReplace mirrors the store's decision on a replace by id.
+func (s *spyStore) checkReplace(cur, m store.Memory) error {
+	switch {
+	case cur.Owner != m.Owner:
+		return fmt.Errorf("%w: %s", store.ErrNotFound, m.ID)
+	case m.Category == "rule" && cur.Origin == store.OriginExternal:
+		return store.ErrExternalOriginRule
+	case cur.Category != m.Category:
+		return store.ErrReplaceCategory
+	}
+	return nil
+}
+
 func (s *spyStore) Replace(ctx context.Context, m store.Memory, vec []float32) error {
 	s.mu.Lock()
-	if cur, ok := s.records[m.ID]; ok {
+	cur, ok := s.records[m.ID]
+	s.mu.Unlock()
+	if ok {
+		if err := s.checkReplace(cur, m); err != nil {
+			return err
+		}
 		m.Supersedes, m.SupersededBy = cur.Supersedes, cur.SupersededBy
 	}
-	s.mu.Unlock()
 	return s.Upsert(ctx, m, vec)
 }
 
@@ -137,8 +154,10 @@ func (s *spyStore) UpsertRule(ctx context.Context, m store.Memory, vec []float32
 	s.mu.Lock()
 	cur, ok := s.records[m.ID]
 	s.mu.Unlock()
-	if ok && cur.Origin == store.OriginExternal {
-		return store.ErrExternalOriginRule
+	if ok {
+		if err := s.checkReplace(cur, m); err != nil {
+			return err
+		}
 	}
 	return s.Upsert(ctx, m, vec)
 }
