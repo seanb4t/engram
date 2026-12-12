@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -6650,16 +6649,22 @@ func TestListRulesDescription(t *testing.T) {
 		}
 	})
 	t.Run("Input schema unchanged", func(t *testing.T) {
-		schema, ok := tool.InputSchema.(map[string]any)
-		if !ok {
-			t.Fatalf("input schema is a %T", tool.InputSchema)
+		var want any
+		if err := json.Unmarshal([]byte(`{
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"full": {"type": "boolean", "description": "true adds full content; default returns the compact index shape"},
+				"scopes": {"type": ["null", "array"], "items": {"type": "string"},
+					"description": "rule:* scopes to fetch the complete rule set from; omit or leave empty for every readable rule scope"},
+				"tags": {"type": ["null", "array"], "items": {"type": "string"},
+					"description": "restrict to rules carrying ALL listed tags (AND)"}
+			}
+		}`), &want); err != nil {
+			t.Fatal(err)
 		}
-		properties, _ := schema["properties"].(map[string]any)
-		if got, want := slices.Sorted(maps.Keys(properties)), []string{"full", "scopes", "tags"}; !slices.Equal(got, want) {
-			t.Errorf("properties = %v, want %v", got, want)
-		}
-		if required, ok := schema["required"]; ok {
-			t.Errorf("required = %v, want none", required)
+		if !reflect.DeepEqual(tool.InputSchema, want) {
+			t.Errorf("input schema = %v, want %v", tool.InputSchema, want)
 		}
 	})
 }

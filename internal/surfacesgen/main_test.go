@@ -165,9 +165,14 @@ func TestRenderClientCapabilities(t *testing.T) {
 		if len(rows) != 2+10 {
 			t.Fatalf("%d table lines, want a header, a separator and 10 capabilities", len(rows))
 		}
-		for _, row := range rows {
-			if n := strings.Count(row, "|") - 2; n != 6 {
-				t.Errorf("row %q has %d client columns, want 6", row, n)
+		for i, capability := range surfaces.Capabilities() {
+			want := fmt.Sprintf("| `%s` |", capability)
+			for _, c := range surfaces.Clients() {
+				d, _ := surfaces.DeclarationFor(c.ID, capability)
+				want += fmt.Sprintf(" %s |", d.Level)
+			}
+			if got := rows[2+i]; got != want {
+				t.Errorf("row = %q, want %q", got, want)
 			}
 		}
 	})

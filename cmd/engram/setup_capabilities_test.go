@@ -14,6 +14,23 @@ import (
 	"github.com/seanb4t/engram/internal/surfaces"
 )
 
+// wantDeclaredLevels fails unless row holds each capability once, in registry
+// order, at the level that the registry declares for the row's runtime.
+func wantDeclaredLevels(t *testing.T, row setupRuntimeRow) {
+	t.Helper()
+	var names []string
+	for pair := range strings.SplitSeq(row.Capabilities, ", ") {
+		name, level, _ := strings.Cut(pair, "=")
+		names = append(names, name)
+		if d, _ := surfaces.DeclarationFor(row.Name, name); string(d.Level) != level {
+			t.Errorf("%s: %q, want the level %q", row.Name, pair, d.Level)
+		}
+	}
+	if !slices.Equal(names, surfaces.Capabilities()) {
+		t.Errorf("%s: capabilities = %v, want %v", row.Name, names, surfaces.Capabilities())
+	}
+}
+
 func TestSetupCapabilities(t *testing.T) {
 	const url = "https://engram.example/mcp"
 
@@ -23,17 +40,7 @@ func TestSetupCapabilities(t *testing.T) {
 			t.Fatal("the report has no rows")
 		}
 		for _, row := range doc.Runtimes {
-			var names []string
-			for pair := range strings.SplitSeq(row.Capabilities, ", ") {
-				name, level, _ := strings.Cut(pair, "=")
-				names = append(names, name)
-				if d, _ := surfaces.DeclarationFor(row.Name, name); string(d.Level) != level {
-					t.Errorf("%s: %q, want the level %q", row.Name, pair, d.Level)
-				}
-			}
-			if !slices.Equal(names, surfaces.Capabilities()) {
-				t.Errorf("%s: capabilities = %v, want %v", row.Name, names, surfaces.Capabilities())
-			}
+			wantDeclaredLevels(t, row)
 		}
 	})
 
@@ -56,9 +63,7 @@ func TestSetupCapabilities(t *testing.T) {
 
 	t.Run("Generic row", func(t *testing.T) {
 		doc := setupPreviewDoc(t, fakeSetupEnv(), "--url", url, "--runtime", "generic", "--output", "json")
-		if got := doc.Runtimes[0].Capabilities; !strings.Contains(got, "mcp-tools=partial") {
-			t.Errorf("capabilities = %q, want the levels of generic", got)
-		}
+		wantDeclaredLevels(t, rowByName(t, doc.Runtimes, "generic"))
 	})
 
 	t.Run("Text report names the page", func(t *testing.T) {
