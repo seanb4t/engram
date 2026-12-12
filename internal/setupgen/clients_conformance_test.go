@@ -6,7 +6,6 @@ package setupgen
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,12 +37,25 @@ func readShippedAdapters(t *testing.T, root string) shippedAdapters {
 		t.Fatal(err)
 	}
 	var doc struct {
-		Hooks map[string]json.RawMessage `json:"hooks"`
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
+		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	a := shippedAdapters{hookEvents: slices.Sorted(maps.Keys(doc.Hooks))}
+	var a shippedAdapters
+	for event, matchers := range doc.Hooks {
+		// An event that runs no command is not a shipped hook.
+		for _, m := range matchers {
+			if len(m.Hooks) > 0 && m.Hooks[0].Command != "" {
+				a.hookEvents = append(a.hookEvents, event)
+				break
+			}
+		}
+	}
 	env := setup.Environment{
 		HomeDir: func() (string, error) { return "/synthetic/home", nil },
 		Getenv:  func(string) string { return "" },
