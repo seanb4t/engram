@@ -759,14 +759,16 @@ probes.
 ### 29. A replace by `id` no longer changes the category of a record
 
 `store_rule` with `id` now replaces only a rule, and `store_discovery` with `id` replaces
-only a discovery. Before this release, each one replaced any record that you own, so a
-wrong id destroyed a memory in place. Such a call now writes nothing and fails with
+only a discovery. Before this release, `store_discovery` replaced any record that you own,
+and `store_rule` any such record without external origin. A wrong id then destroyed a
+memory in place. Such a call now writes nothing and fails with
 `a replace by id never changes the category of a record; omit id to store a new one`.
-Connect returns `failed_precondition`, and the CLI exits 2. The same rule holds for
+Connect returns `failed_precondition`, and the CLI exits 2. `store_rule` keeps its own error
+for a record with external origin. The same rule holds for
 `StoreRule`, `StoreDiscovery`, `engram store-rule --id` and `engram store-discovery --id`.
 
-**Who should act:** callers that convert a record on purpose. Store the new rule or
-discovery without `id`, and then delete the old record.
+If you convert a record on purpose, store the new rule or discovery without `id`. Then
+delete the old record.
 
 ### 10. Consent forms on four MCP tools
 

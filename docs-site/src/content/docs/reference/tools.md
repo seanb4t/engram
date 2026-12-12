@@ -572,8 +572,8 @@ To correct a typo, replace in place with `id`. If the source changed, use
 `supersedes`, so the old note stays fetchable by id.
 
 `id` replaces only a discovery. If it names your record of another category, the call
-fails with "a replace by id never changes the category of a record; omit id to store a
-new one" and writes nothing. Connect returns `failed_precondition`. An `id` that names a
+writes nothing. It fails with "a replace by id never changes the category of a record;
+omit id to store a new one". Connect returns `failed_precondition`. An `id` that names a
 record of another owner reads as not found.
 
 Each **citation** object:
@@ -773,9 +773,9 @@ external origin when its kind and citations give it that origin. If `id` names
 a record with external origin, the call fails with "a record with external
 origin never becomes a rule" and writes nothing. Connect returns `failed_precondition`.
 
-`id` replaces only a rule. If it names your record of another category, the call fails
-with "a replace by id never changes the category of a record; omit id to store a new one"
-and writes nothing. Connect returns `failed_precondition`.
+`id` replaces only a rule. If it names your record of another category, the call writes
+nothing. It fails with "a replace by id never changes the category of a record; omit id to
+store a new one". Connect returns `failed_precondition`.
 
 Returns the stored rule's `id` and `short_id`.
 
