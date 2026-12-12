@@ -125,14 +125,15 @@ When #1085 ships, that change removes that rule together with the requirement.
 `ValidateClients()` wraps an unexported form that takes a table, as `ValidateRules` wraps
 `validateRuleSet`. The tests of the package give that form a changed copy.
 
-`none` means that engram ships nothing that the client can load. `partial` means that engram ships an adapter, but the client needs a manual step or gets only
+`none` means that engram ships nothing that the client can load.
+`partial` means that engram ships an adapter, but the client needs a manual step or gets only
 part of the capability. `planned` means that engram has an open issue for the adapter and ships
 none yet.
 
 ### D3: The first table
 
 The levels below are what the evidence proves today. "P-codex", "P-elicit" and "P-hosted" are
-the three parked issues that task 1.1 files (D8).
+the three parked issues that task 1.1 filed (D8): #1228, #1229 and #1230.
 
 | Capability | claude-code | codex | opencode | generic | claude-ai | chatgpt |
 |---|---|---|---|---|---|---|
@@ -160,8 +161,8 @@ The evidence of each cell:
   git repository, and look for the `# engram session primer` heading in the session context.
 - `skills`: the plugin lane in `internal/setup/plugin.go` for `claude-code` and `codex`, the
   native copy in `internal/setup/opencode.go`, and for `generic` the `skills_content` field that
-  `cmd/engram/setup.go` writes into the JSON report. `claude-ai` is `partial`: the user adds the plugin marketplace by
-  hand, as `docs-site/src/content/docs/guides/deploy.md` states after task 3.5. #1059 removes
+  `cmd/engram/setup.go` writes into the JSON report. `claude-ai` is `partial`: the user adds the
+  plugin marketplace by hand, as `docs-site/src/content/docs/guides/deploy.md` states after task 3.5. #1059 removes
   that step. `chatgpt` gets no skills until #1059 ships.
 - `form-elicitation`: engram ships the server gate in `internal/server/consent.go` for every MCP
   client. The level of each client is the client's own declaration, which the repository does not
