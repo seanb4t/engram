@@ -1,9 +1,9 @@
 ---
 verdict: approve
 phase: implementation
-reviewed_at: 2026-12-12T03:46:38+00:00
-head: ab2e6067b7b5e36ed69d55bfd4f3c58e4176f2e6
-round: 5
+reviewed_at: 2026-12-12T12:58:46+00:00
+head: 726301c20cb501fb80c1b26a5c9b3773e02fcabe
+round: 6
 next_id: 67
 lenses:
   spec-lint: not-applicable
@@ -37,6 +37,7 @@ None.
 | 3 | implementation | pass | 5f3b8579922863549a8f13bde3a75d94d1aae478 | ea4080939e0009f1bb9bd03e00428ffdbbadcdaca39e90323770e1ad2d55a8fb | 6cfe666cd70c | changes-requested | 9 | 0 | 0 | 0 |  |
 | 4 | implementation | pass | 8b4dd80eba8efc553221c1b46ed3345680b54cfd | b8c936d9138aab68efcc50024a781c66fbf29c3a7185c62698b8dab11b2cc739 | e87dd342cd97 | approve | 0 | 0 | 0 | 23 |  |
 | 5 | implementation | pass | ab2e6067b7b5e36ed69d55bfd4f3c58e4176f2e6 | b8c936d9138aab68efcc50024a781c66fbf29c3a7185c62698b8dab11b2cc739 | e87dd342cd97 | approve | 0 | 0 | 0 | 0 |  |
+| 6 | implementation | pass | 726301c20cb501fb80c1b26a5c9b3773e02fcabe | b8c936d9138aab68efcc50024a781c66fbf29c3a7185c62698b8dab11b2cc739 | e87dd342cd97 | approve | 0 | 0 | 0 | 0 |  |
 
 ## Judge
 
@@ -46,76 +47,76 @@ judge: 0 questions, 0.000 USD
 
 | requirement | grade | evidence | reason | round |
 |---|---|---|---|---|
-| Setup rows report client capability levels | MET | cmd/engram/setup.go:876 — "Capabilities: setupCapabilities(r.Runtime),"; cmd/engram/setup.go:582 — "pairs = append(pairs, capability+"="+string(d.Level))"; cmd/engram/setup.go:572 — "_, err := fmt.Fprintf(cmd.OutOrStdout(), "\\n%s\\n", setupCapabilitiesLine)"; cmd/engram/setup_capabilities_test.go:29 — "if !slices.Equal(names, surfaces.Capabilities()) {"; cmd/engram/setup_capabilities_test.go:49 — "for _, want := range []string{"session-primer=supported", "rule-judge=planned"} {"; cmd/engram/setup_capabilities_test.go:59 — "if row.Outcome != string(setup.OutcomeNotPresent) \|\| !strings.Contains(row.Capabilities, "skills=supported") {"; cmd/engram/setup_capabilities_test.go:66 — "wantDeclaredLevels(t, rowByName(t, doc.Runtimes, "generic"))"; cmd/engram/setup_capabilities_test.go:86 — "if last := lines[len(lines)-1]; !strings.Contains(last, "reference/clients") {" |  | 5 |
-| Capability levels never change a setup outcome | MET | cmd/engram/setup.go:985 — "class := setup.Classify(setupResultsFromRows(rows))"; cmd/engram/setup.go:894 — "row.Outcome = string(outcome)"; cmd/engram/setup_capabilities_test.go:112 — "if !strings.Contains(row.Capabilities, "session-primer=unknown") {"; cmd/engram/setup_capabilities_test.go:115 — "if row.Outcome != string(setup.OutcomeAlreadyCorrect) && row.Outcome != string(setup.OutcomeWrote) {" |  | 5 |
-| Each client declares each capability once | MET | internal/surfaces/clients.go:266 — "return fmt.Errorf("surfaces: client %q, capability %q: no declaration", c.ID, capability)"; internal/surfaces/clients.go:259 — "return fmt.Errorf("surfaces: client %q, capability %q: declared twice", d.Client, d.Capability)"; internal/surfaces/clients_test.go:48 — "if n := len(Declarations()); n != 60 {"; internal/surfaces/clients_test.go:56 — "wantInvalid(t, validateClientSet(Clients(), set), "opencode", "skills", "no declaration")" |  | 5 |
-| A declaration has exactly one level | MET | internal/surfaces/clients.go:280 — "return fmt.Errorf("unknown level %q", d.Level)"; internal/surfaces/clients.go:303 — "return fmt.Errorf("level %q names the adapter %q", d.Level, d.Adapter)"; internal/surfaces/clients_test.go:137 — "wantInvalid(t, validateClientSet(Clients(), set), c.client, c.capability, c.want)" |  | 5 |
-| An unknown cell names its verification | MET | internal/surfaces/clients.go:310 — "return fmt.Errorf("level %q names no verification steps", d.Level)"; internal/surfacesgen/main.go:217 — "cmp.Or(d.Adapter, "Nothing"), cmp.Or(d.Verify, "Not applicable"), issue, issueURL, issue)"; internal/surfaces/clients_test.go:130 — "{"Unknown without steps", ClientCodex, CapSessionPrimer, func(d *Declaration) { d.Verify = "" }, "no verification steps""; internal/surfacesgen/main_test.go:215 — "strings.Contains(row, d.Verify) && strings.Contains(row, fmt.Sprintf("/issues/%d)", d.Issue)) {" |  | 5 |
-| Each gap names its tracking issue | MET | internal/surfaces/clients.go:313 — "if d.Level != LevelSupported && d.Issue <= 0 {"; internal/surfaces/clients_test.go:128 — "{"Gap without an issue", ClientChatGPT, CapSkills, func(d *Declaration) { d.Issue = 0 }, "no issue"},"; internal/surfaces/clients_test.go:91 — "if d.Level != LevelSupported \|\| d.Issue != 0 {" |  | 5 |
-| Client ids are stable | MET | internal/surfaces/clients.go:239 — "return fmt.Errorf("surfaces: client ID %q is not lowercase kebab-case", c.ID)"; internal/surfaces/clients.go:242 — "return fmt.Errorf("surfaces: duplicate client ID %q", c.ID)"; internal/surfaces/clients_test.go:80 — "t.Errorf("shipped client id %q is gone", id)"; internal/setupgen/clients_conformance_test.go:86 — "problems = append(problems, fmt.Sprintf("setup runtime %q has no client declaration", rt.name))" |  | 5 |
-| The reference page renders the registry | MET | internal/surfacesgen/main.go:252 — "if err := surfaces.WriteRegion(clientCapabilitiesPath, clientCapabilitiesRegionID, renderClientCapabilities()); err != n"; .github/workflows/ci.yaml:331 — "\|\| (echo "interface surfaces are stale; run 'task surfaces:gen'"; exit 1)"; internal/surfacesgen/main_test.go:183 — "if got := rows[2+i]; got != want {"; internal/surfacesgen/main_test.go:201 — "if !slices.Equal(rows, want) {" |  | 5 |
-| Declarations agree with our own adapters | MET | internal/surfaces/clients.go:130 — "{Client: ClientCodex, Capability: CapSessionPrimer, Level: LevelUnknown, Adapter: "the SessionStart hook of the plugin, "; internal/setupgen/clients_conformance_test.go:107 — "if (claims && !ships) \|\| (d.Level == surfaces.LevelNone && ships) {"; internal/setupgen/clients_conformance_test.go:117 — "if !filepath.IsLocal(d.Evidence) {"; internal/setupgen/clients_conformance_test.go:134 — "for _, p := range checkClientCapabilities(root, surfaces.Declarations(), shipped) {"; internal/setupgen/clients_conformance_test.go:186 — "if len(problems) != 1 {" |  | 5 |
-| No client is declared to enforce rules until a judge ships | MET | internal/surfaces/clients.go:293 — "return fmt.Errorf("level %q, but no rule judge is released", d.Level)"; docs-site/src/content/docs/reference/clients.md:48 — "\| `rule-judge` \| planned \| none \| none \| none \| none \| none \|"; internal/surfaces/clients_test.go:101 — "if d.Level == LevelSupported \|\| d.Level == LevelPartial {"; internal/surfaces/clients_test.go:132 — "{"Rule judge declared too early/partial", ClientClaudeCode, CapRuleJudge, supportedAs(LevelPartial, unchanged), "no rule" |  | 5 |
-| list_rules states where rules are enforced | MET | internal/server/tools.go:3582 — "surfaces.RuleEnforcementSentence()), Annotations: annotationsFor("list_rules")}"; internal/surfaces/clients.go:355 — "return "No client enforces rules at tool time, so the agent must follow them itself.""; internal/surfacesgen/main.go:256 — "surfaces.WriteRegion(path, ruleEnforcementRegionID, surfaces.RuleEnforcementSentence())"; docs-site/src/content/docs/reference/tools.md:792 — "No client enforces rules at tool time, so the agent must follow them itself."; skill/engram/skills/curating-memory/SKILL.md:62 — "No client enforces rules at tool time, so the agent must follow them itself."; internal/server/tools_test.go:6633 — "!strings.HasSuffix(tool.Description, want)"; internal/server/tools_test.go:6646 — "if !strings.HasSuffix(tool.Description, ". "+sentence) {"; internal/server/tools_test.go:6666 — "if !reflect.DeepEqual(tool.InputSchema, want) {"; internal/surfaces/clients_test.go:168 — "if id != "" && strings.Contains(sentence, id) != enforces[id] {" |  | 5 |
-| Prime takes a client name | MET | cmd/engram/prime.go:131 — "if _, ok := surfaces.ClientByID(client); !ok {"; cmd/engram/prime.go:136 — "field=client hint=enum: %s %q: must be one of: %s"; internal/config/registry.go:268 — "{Key: "prime.client", Env: "ENGRAM_CLIENT", Flag: "client"},"; cmd/engram/prime_test.go:1063 — ""claude-code does not enforce""; cmd/engram/prime_test.go:1089 — "for _, w := range append(c.want, "field=client hint=enum") {"; cmd/engram/prime_test.go:1097 — "if n := f.requestCount(); n != 0 {" |  | 5 |
-| The primer states rule enforcement | MET | cmd/engram/prime.go:488 — "if e.line != "" {"; cmd/engram/prime.go:575 — "doc.RuleEnforcement = &primeEnforcementDoc{Level: e.level, Line: e.line}"; internal/surfaces/clients.go:336 — "" does not enforce these rules at tool time." + follow"; cmd/engram/prime_test.go:1136 — "Rule enforcement: claude-code does not enforce these rules at tool time. You must follow them yourself."; cmd/engram/prime_test.go:1161 — "wantInOrder(t, b.String(), "## Rules\\n\\n- rule000001")"; cmd/engram/prime_test.go:1171 — ""## Rules\\n\\n"+doc.RuleEnforcement.Line+"\\n""; internal/surfaces/clients_test.go:162 — "if (line == "") != enforces[id] {" |  | 5 |
-| The session-start hook names its client | MET | skill/engram/hooks/session-start-memory-recall:187 — "env={**os.environ, "ENGRAM_CLIENT": CLIENT},"; skill/engram/hooks/session-start-memory-recall:152 — "lines += ["", RULE_ENFORCEMENT, ""]"; skill/engram/hooks/tests/test_session_start_memory_recall.py:274 — "assert ENFORCEMENT in ctx"; skill/engram/hooks/tests/test_session_start_memory_recall.py:289 — "assert ctx.startswith(PRIMER.rstrip())"; skill/engram/hooks/tests/test_session_start_memory_recall.py:298 — "You must follow them yourself.\\n\\nRepository rules (normative ground truth)"; internal/setupgen/clients_conformance_test.go:203 — "if line == "" \|\| !strings.Contains(string(hook), `"`+line+`"`) {" |  | 5 |
+| Setup rows report client capability levels | MET | cmd/engram/setup.go:876 — "Capabilities: setupCapabilities(r.Runtime),"; cmd/engram/setup.go:582 — "pairs = append(pairs, capability+"="+string(d.Level))"; cmd/engram/setup.go:572 — "_, err := fmt.Fprintf(cmd.OutOrStdout(), "\\n%s\\n", setupCapabilitiesLine)"; cmd/engram/setup_capabilities_test.go:29 — "if !slices.Equal(names, surfaces.Capabilities()) {"; cmd/engram/setup_capabilities_test.go:49 — "for _, want := range []string{"session-primer=supported", "rule-judge=planned"} {"; cmd/engram/setup_capabilities_test.go:59 — "if row.Outcome != string(setup.OutcomeNotPresent) \|\| !strings.Contains(row.Capabilities, "skills=supported") {"; cmd/engram/setup_capabilities_test.go:66 — "wantDeclaredLevels(t, rowByName(t, doc.Runtimes, "generic"))"; cmd/engram/setup_capabilities_test.go:86 — "if last := lines[len(lines)-1]; !strings.Contains(last, "reference/clients") {" |  | 6 |
+| Capability levels never change a setup outcome | MET | cmd/engram/setup.go:894 — "row.Outcome = string(outcome)"; cmd/engram/setup.go:985 — "class := setup.Classify(setupResultsFromRows(rows))"; cmd/engram/setup_capabilities_test.go:104 — "if err != nil {"; cmd/engram/setup_capabilities_test.go:112 — "if !strings.Contains(row.Capabilities, "session-primer=unknown") {"; cmd/engram/setup_capabilities_test.go:115 — "if row.Outcome != string(setup.OutcomeAlreadyCorrect) && row.Outcome != string(setup.OutcomeWrote) {" |  | 6 |
+| Each client declares each capability once | MET | internal/surfaces/clients.go:259 — "capability %q: declared twice"; internal/surfaces/clients.go:266 — "capability %q: no declaration"; internal/surfaces/clients_test.go:48 — "if n := len(Declarations()); n != 60 {"; internal/surfaces/clients_test.go:56 — "wantInvalid(t, validateClientSet(Clients(), set), "opencode", "skills", "no declaration")"; internal/surfaces/clients_test.go:60 — "append(Declarations(), d)), "codex", "session-primer", "twice")" |  | 6 |
+| A declaration has exactly one level | MET | internal/surfaces/clients.go:280 — "return fmt.Errorf("unknown level %q", d.Level)"; internal/surfaces/clients.go:252 — "return fmt.Errorf("surfaces: client %q, capability %q: %w", d.Client, d.Capability, err)"; internal/surfaces/clients.go:303 — "return fmt.Errorf("level %q names the adapter %q", d.Level, d.Adapter)"; internal/surfaces/clients_test.go:137 — "wantInvalid(t, validateClientSet(Clients(), set), c.client, c.capability, c.want)"; internal/surfaces/clients_test.go:121 — "func(d *Declaration) { d.Level = "beta" }" |  | 6 |
+| An unknown cell names its verification | MET | internal/surfaces/clients.go:310 — "return fmt.Errorf("level %q names no verification steps", d.Level)"; internal/surfacesgen/main.go:217 — "cmp.Or(d.Verify, "Not applicable")"; internal/surfaces/clients_test.go:130 — "{"Unknown without steps", ClientCodex, CapSessionPrimer,"; internal/surfacesgen/main_test.go:215 — "strings.Contains(row, d.Verify)" |  | 6 |
+| Each gap names its tracking issue | MET | internal/surfaces/clients.go:313 — "if d.Level != LevelSupported && d.Issue <= 0 {"; internal/surfaces/clients_test.go:128 — "{"Gap without an issue", ClientChatGPT, CapSkills, func(d *Declaration) { d.Issue = 0 }, "no issue"}"; internal/surfaces/clients_test.go:91 — "if d.Level != LevelSupported \|\| d.Issue != 0 {" |  | 6 |
+| Client ids are stable | MET | internal/surfaces/clients.go:239 — "client ID %q is not lowercase kebab-case"; internal/surfaces/clients.go:242 — "duplicate client ID %q"; internal/surfaces/clients_test.go:80 — "t.Errorf("shipped client id %q is gone", id)"; internal/surfaces/clients_test.go:65 — "wantInvalid(t, validateClientSet(set, Declarations()), "ChatGPT", "kebab-case")"; internal/surfaces/clients_test.go:68 — "append(Clients(), Client{ID: "codex"}), Declarations()), "codex", "duplicate")"; internal/setupgen/clients_conformance_test.go:178 — "a.runtimes = append(a.runtimes, shippedRuntime{name: "new-runtime"})" |  | 6 |
+| The reference page renders the registry | MET | internal/surfacesgen/main.go:252 — "surfaces.WriteRegion(clientCapabilitiesPath, clientCapabilitiesRegionID, renderClientCapabilities())"; .github/workflows/ci.yaml:331 — "(echo "interface surfaces are stale; run 'task surfaces:gen'"; exit 1)"; internal/surfacesgen/main_test.go:183 — "if got := rows[2+i]; got != want {"; internal/surfacesgen/main_test.go:201 — "if !slices.Equal(rows, want) {" |  | 6 |
+| Declarations agree with our own adapters | MET | internal/surfaces/clients.go:136 — "{Client: ClientClaudeCode, Capability: CapCaptureNudge, Level: LevelSupported"; skill/engram/hooks/hooks.json:15 — ""PostToolUse": ["; internal/setupgen/clients_conformance_test.go:107 — "if (claims && !ships) \|\| (d.Level == surfaces.LevelNone && ships) {"; internal/setupgen/clients_conformance_test.go:117 — "if !filepath.IsLocal(d.Evidence) {"; internal/setupgen/clients_conformance_test.go:186 — "if len(problems) != 1 {" |  | 6 |
+| No client is declared to enforce rules until a judge ships | MET | internal/surfaces/clients.go:293 — "return fmt.Errorf("level %q, but no rule judge is released", d.Level)"; docs-site/src/content/docs/reference/clients.md:48 — "\| `rule-judge` \| planned \| none \| none \| none \| none \| none \|"; internal/surfaces/clients_test.go:101 — "if d.Level == LevelSupported \|\| d.Level == LevelPartial {"; internal/surfaces/clients_test.go:131 — "supportedAs(LevelSupported, unchanged), "no rule judge"}"; internal/surfaces/clients_test.go:132 — "supportedAs(LevelPartial, unchanged), "no rule judge"}" |  | 6 |
+| list_rules states where rules are enforced | MET | internal/server/tools.go:3582 — "surfaces.RuleEnforcementSentence()), Annotations: annotationsFor("list_rules")},"; internal/surfaces/clients.go:355 — "return "No client enforces rules at tool time, so the agent must follow them itself.""; internal/surfacesgen/main.go:256 — "surfaces.WriteRegion(path, ruleEnforcementRegionID, surfaces.RuleEnforcementSentence())"; docs-site/src/content/docs/reference/tools.md:801 — "No client enforces rules at tool time, so the agent must follow them itself."; skill/engram/skills/curating-memory/SKILL.md:62 — "No client enforces rules at tool time, so the agent must follow them itself."; internal/server/tools_test.go:6633 — "!strings.HasSuffix(tool.Description, want) {"; internal/server/tools_test.go:6646 — "if !strings.HasSuffix(tool.Description, ". "+sentence) {"; internal/server/tools_test.go:6666 — "if !reflect.DeepEqual(tool.InputSchema, want) {" |  | 6 |
+| Prime takes a client name | MET | internal/config/registry.go:268 — "{Key: "prime.client", Env: "ENGRAM_CLIENT", Flag: "client"},"; cmd/engram/prime.go:128 — "if client == "" && !fromFlag {"; cmd/engram/prime.go:136 — "return e, usageErrorf("field=client hint=enum: %s %q: must be one of: %s", name, client, primeClientIDs())"; cmd/engram/prime.go:186 — "enforcement, err := resolvePrimeEnforcement(cfg.Prime.Client, cmd.Flags().Changed("client"))"; cmd/engram/prime_test.go:1071 — "wantInOrder(t, out, "## Rules", c.want)"; cmd/engram/prime_test.go:1089 — "for _, w := range append(c.want, "field=client hint=enum") {"; cmd/engram/prime_test.go:1097 — "if n := f.requestCount(); n != 0 {" |  | 6 |
+| The primer states rule enforcement | MET | cmd/engram/prime.go:488 — "if e.line != "" {"; cmd/engram/prime.go:575 — "doc.RuleEnforcement = &primeEnforcementDoc{Level: e.level, Line: e.line}"; internal/surfaces/clients.go:333 — "case d.Level == LevelSupported:"; cmd/engram/prime_test.go:1144 — ""## Rules\\n\\nRule enforcement: this client is not known to enforce these rules at tool time.", "- rule000001")"; cmd/engram/prime_test.go:1161 — "wantInOrder(t, b.String(), "## Rules\\n\\n- rule000001")"; cmd/engram/prime_test.go:1171 — ""## Rules\\n\\n"+doc.RuleEnforcement.Line+"\\n")"; internal/surfaces/clients_test.go:162 — "if (line == "") != enforces[id] {" |  | 6 |
+| The session-start hook names its client | MET | skill/engram/hooks/session-start-memory-recall:187 — "env={**os.environ, "ENGRAM_CLIENT": CLIENT},"; skill/engram/hooks/session-start-memory-recall:152 — "lines += ["", RULE_ENFORCEMENT, ""]"; internal/config/config.go:549 — "return "", nil // ignore unknown ENGRAM_* vars"; skill/engram/hooks/tests/test_session_start_memory_recall.py:274 — "assert ENFORCEMENT in ctx"; skill/engram/hooks/tests/test_session_start_memory_recall.py:289 — "assert ctx.startswith(PRIMER.rstrip())"; skill/engram/hooks/tests/test_session_start_memory_recall.py:298 — "You must follow them yourself.\\n\\nRepository rules (normative ground truth)"; internal/setupgen/clients_conformance_test.go:203 — "if line == "" \|\| !strings.Contains(string(hook), `"`+line+`"`) {" |  | 6 |
 
 ## Coverage matrix
 
 | scenario | covered by | status | verified | added |
 |---|---|---|---|---|
-| JSON row carries the levels | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/JSON row carries the levels | covered | pass | 5 |
-| Claude Code row | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Claude Code row | covered | pass | 5 |
-| Absent runtime still reports its levels | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Absent runtime still reports its levels | covered | pass | 5 |
-| Generic row | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Generic row | covered | pass | 5 |
-| Text report names the page | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Text report names the page | covered | pass | 5 |
-| A gap is not a failure | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/A gap is not a failure | covered | pass | 5 |
-| Complete table | internal/surfaces/clients_test.go: TestValidateClients/Complete table | covered | pass | 5 |
-| Missing pair | internal/surfaces/clients_test.go: TestValidateClients/Missing pair | covered | pass | 5 |
-| Duplicate pair | internal/surfaces/clients_test.go: TestValidateClients/Duplicate pair | covered | pass | 5 |
-| Level outside the set | internal/surfaces/clients_test.go: TestValidateClients/Level outside the set | covered | pass | 5 |
-| Supported without evidence | internal/surfaces/clients_test.go: TestValidateClients/Supported without evidence | covered | pass | 5 |
-| Supported without an adapter | internal/surfaces/clients_test.go: TestValidateClients/Supported without an adapter | covered | pass | 5 |
-| Unknown without an adapter | internal/surfaces/clients_test.go: TestValidateClients/Unknown without an adapter | covered | pass | 5 |
-| None with an adapter | internal/surfaces/clients_test.go: TestValidateClients/None with an adapter | covered | pass | 5 |
-| Planned without an issue | internal/surfaces/clients_test.go: TestValidateClients/Planned without an issue | covered | pass | 5 |
-| Unknown without steps | internal/surfaces/clients_test.go: TestValidateClients/Unknown without steps | covered | pass | 5 |
-| Unknown cell on the page | internal/surfacesgen/main_test.go: TestRenderClientCapabilities/Unknown cell on the page | covered | pass | 5 |
-| Gap without an issue | internal/surfaces/clients_test.go: TestValidateClients/Gap without an issue | covered | pass | 5 |
-| Supported cell carries no issue | internal/surfaces/clients_test.go: TestValidateClients/Supported cell carries no issue | covered | pass | 5 |
-| Setup runtime without a client | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Setup runtime without a client | covered | pass | 5 |
-| Shipped client id renamed | internal/surfaces/clients_test.go: TestValidateClients/Shipped client id renamed | covered | pass | 5 |
-| Duplicate client id | internal/surfaces/clients_test.go: TestValidateClients/Duplicate client id | covered | pass | 5 |
-| Client id with a capital letter | internal/surfaces/clients_test.go: TestValidateClients/Client id with a capital letter | covered | pass | 5 |
-| Regenerated page | internal/surfacesgen/main_test.go: TestRenderClientCapabilities/Complete table on the page | covered | pass | 5 |
-| Stale page | .github/workflows/ci.yaml: interface-surface drift | covered | pass | 5 |
-| Declared hook without the hook | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Declared hook without the hook | covered | pass | 5 |
-| Supported hook cell without a plugin | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Supported hook cell without a plugin | covered | pass | 5 |
-| Evidence path does not exist | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Evidence path does not exist | covered | pass | 5 |
-| Shipped adapter declared as none | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Shipped adapter declared as none | covered | pass | 5 |
-| Skills delivery agrees with setup | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Skills delivery agrees with setup | covered | pass | 5 |
-| Rule judge today | internal/surfaces/clients_test.go: TestValidateClients/Rule judge today | covered | pass | 5 |
-| Rule judge declared too early | internal/surfaces/clients_test.go: TestValidateClients/Rule judge declared too early | covered | pass | 5 |
-| No client enforces rules | internal/server/tools_test.go: TestListRulesDescription/No client enforces rules | covered | pass | 5 |
-| Description and reference agree | internal/server/tools_test.go: TestListRulesDescription/Description and reference agree | covered | pass | 5 |
-| Input schema unchanged | internal/server/tools_test.go: TestListRulesDescription/Input schema unchanged | covered | pass | 5 |
-| Flag wins over the environment | cmd/engram/prime_test.go: TestPrimeClient/Flag wins over the environment | covered | pass | 5 |
-| Unknown client in the flag | cmd/engram/prime_test.go: TestPrimeClient/Unknown client in the flag | covered | pass | 5 |
-| Unknown client in the environment | cmd/engram/prime_test.go: TestPrimeClient/Unknown client in the environment | covered | pass | 5 |
-| Explicitly empty flag | cmd/engram/prime_test.go: TestPrimeClient/Explicitly empty flag | covered | pass | 5 |
-| Blank variable | cmd/engram/prime_test.go: TestPrimeClient/Blank variable | covered | pass | 5 |
-| Empty variable | cmd/engram/prime_test.go: TestPrimeClient/Empty variable | covered | pass | 5 |
-| Claude Code today | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/Claude Code today | covered | pass | 5 |
-| No client named | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/No client named | covered | pass | 5 |
-| No rules | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/No rules | covered | pass | 5 |
-| Client that enforces rules | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/Client that enforces rules | covered | pass | 5 |
-| JSON primer | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/JSON primer | covered | pass | 5 |
-| JSON primer with no client named | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/JSON primer with no client named | covered | pass | 5 |
-| JSON primer with no rules | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/JSON primer with no rules | covered | pass | 5 |
-| Primer path | skill/engram/hooks/tests/test_session_start_memory_recall.py: test_primer_path | covered | pass | 5 |
-| Older binary | skill/engram/hooks/tests/test_session_start_memory_recall.py: test_older_binary | covered | pass | 5 |
-| Fallback path | skill/engram/hooks/tests/test_session_start_memory_recall.py: test_fallback_path | covered | pass | 5 |
+| JSON row carries the levels | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/JSON row carries the levels | covered | pass | 6 |
+| Claude Code row | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Claude Code row | covered | pass | 6 |
+| Absent runtime still reports its levels | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Absent runtime still reports its levels | covered | pass | 6 |
+| Generic row | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Generic row | covered | pass | 6 |
+| Text report names the page | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/Text report names the page | covered | pass | 6 |
+| A gap is not a failure | cmd/engram/setup_capabilities_test.go: TestSetupCapabilities/A gap is not a failure | covered | pass | 6 |
+| Complete table | internal/surfaces/clients_test.go: TestValidateClients/Complete table | covered | pass | 6 |
+| Missing pair | internal/surfaces/clients_test.go: TestValidateClients/Missing pair | covered | pass | 6 |
+| Duplicate pair | internal/surfaces/clients_test.go: TestValidateClients/Duplicate pair | covered | pass | 6 |
+| Level outside the set | internal/surfaces/clients_test.go: TestValidateClients/Level outside the set | covered | pass | 6 |
+| Supported without evidence | internal/surfaces/clients_test.go: TestValidateClients/Supported without evidence | covered | pass | 6 |
+| Supported without an adapter | internal/surfaces/clients_test.go: TestValidateClients/Supported without an adapter | covered | pass | 6 |
+| Unknown without an adapter | internal/surfaces/clients_test.go: TestValidateClients/Unknown without an adapter | covered | pass | 6 |
+| None with an adapter | internal/surfaces/clients_test.go: TestValidateClients/None with an adapter | covered | pass | 6 |
+| Planned without an issue | internal/surfaces/clients_test.go: TestValidateClients/Planned without an issue | covered | pass | 6 |
+| Unknown without steps | internal/surfaces/clients_test.go: TestValidateClients/Unknown without steps | covered | pass | 6 |
+| Unknown cell on the page | internal/surfacesgen/main_test.go: TestRenderClientCapabilities/Unknown cell on the page | covered | pass | 6 |
+| Gap without an issue | internal/surfaces/clients_test.go: TestValidateClients/Gap without an issue | covered | pass | 6 |
+| Supported cell carries no issue | internal/surfaces/clients_test.go: TestValidateClients/Supported cell carries no issue | covered | pass | 6 |
+| Setup runtime without a client | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Setup runtime without a client | covered | pass | 6 |
+| Shipped client id renamed | internal/surfaces/clients_test.go: TestValidateClients/Shipped client id renamed | covered | pass | 6 |
+| Duplicate client id | internal/surfaces/clients_test.go: TestValidateClients/Duplicate client id | covered | pass | 6 |
+| Client id with a capital letter | internal/surfaces/clients_test.go: TestValidateClients/Client id with a capital letter | covered | pass | 6 |
+| Regenerated page | internal/surfacesgen/main_test.go: TestRenderClientCapabilities/Complete table on the page | covered | pass | 6 |
+| Stale page | .github/workflows/ci.yaml: interface-surface drift | covered | pass | 6 |
+| Declared hook without the hook | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Declared hook without the hook | covered | pass | 6 |
+| Supported hook cell without a plugin | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Supported hook cell without a plugin | covered | pass | 6 |
+| Evidence path does not exist | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Evidence path does not exist | covered | pass | 6 |
+| Shipped adapter declared as none | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Shipped adapter declared as none | covered | pass | 6 |
+| Skills delivery agrees with setup | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Skills delivery agrees with setup | covered | pass | 6 |
+| Rule judge today | internal/surfaces/clients_test.go: TestValidateClients/Rule judge today | covered | pass | 6 |
+| Rule judge declared too early | internal/surfaces/clients_test.go: TestValidateClients/Rule judge declared too early | covered | pass | 6 |
+| No client enforces rules | internal/server/tools_test.go: TestListRulesDescription/No client enforces rules | covered | pass | 6 |
+| Description and reference agree | internal/server/tools_test.go: TestListRulesDescription/Description and reference agree | covered | pass | 6 |
+| Input schema unchanged | internal/server/tools_test.go: TestListRulesDescription/Input schema unchanged | covered | pass | 6 |
+| Flag wins over the environment | cmd/engram/prime_test.go: TestPrimeClient/Flag wins over the environment | covered | pass | 6 |
+| Unknown client in the flag | cmd/engram/prime_test.go: TestPrimeClient/Unknown client in the flag | covered | pass | 6 |
+| Unknown client in the environment | cmd/engram/prime_test.go: TestPrimeClient/Unknown client in the environment | covered | pass | 6 |
+| Explicitly empty flag | cmd/engram/prime_test.go: TestPrimeClient/Explicitly empty flag | covered | pass | 6 |
+| Blank variable | cmd/engram/prime_test.go: TestPrimeClient/Blank variable | covered | pass | 6 |
+| Empty variable | cmd/engram/prime_test.go: TestPrimeClient/Empty variable | covered | pass | 6 |
+| Claude Code today | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/Claude Code today | covered | pass | 6 |
+| No client named | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/No client named | covered | pass | 6 |
+| No rules | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/No rules | covered | pass | 6 |
+| Client that enforces rules | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/Client that enforces rules | covered | pass | 6 |
+| JSON primer | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/JSON primer | covered | pass | 6 |
+| JSON primer with no client named | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/JSON primer with no client named | covered | pass | 6 |
+| JSON primer with no rules | cmd/engram/prime_test.go: TestPrimeRuleEnforcement/JSON primer with no rules | covered | pass | 6 |
+| Primer path | skill/engram/hooks/tests/test_session_start_memory_recall.py: test_primer_path | covered | pass | 6 |
+| Older binary | skill/engram/hooks/tests/test_session_start_memory_recall.py: test_older_binary | covered | pass | 6 |
+| Fallback path | skill/engram/hooks/tests/test_session_start_memory_recall.py: test_fallback_path | covered | pass | 6 |
 
 ### Not run
 
@@ -124,8 +125,8 @@ None.
 ## Verification runs
 
 - exit 0: `task`
-- exit 0: `bash /private/tmp/claude-501/s/400702236748/scratchpad/handoff/review-client-capability-table-implementation-r5/regenerated-and-stale-page.sh`
-- exit 0: `bash /private/tmp/claude-501/s/400702236748/scratchpad/handoff/review-client-capability-table-implementation-r5/regenerated-and-stale-page.sh 'interface-surface drift'`
+- exit 0: `bash /private/tmp/claude-501/s/400702236748/scratchpad/handoff/review-client-capability-table-implementation-r6/regenerated-and-stale-page.sh`
+- exit 0: `bash /private/tmp/claude-501/s/400702236748/scratchpad/handoff/review-client-capability-table-implementation-r6/regenerated-and-stale-page.sh 'interface-surface drift'`
 - exit 0: `go test -v ./cmd/engram -run 'TestSetupCapabilities/JSON row carries the levels'`
 - exit 0: `go test -v ./cmd/engram -run 'TestSetupCapabilities/Claude Code row'`
 - exit 0: `go test -v ./cmd/engram -run 'TestSetupCapabilities/Absent runtime still reports its levels'`
@@ -183,15 +184,18 @@ None.
 
 ## Lens notes
 
-- verify: apply.json lists all 28 tasks as done, and no verification run failed.
-- verify: The text report scenario is asserted on one selected row, generic, in preview and under --apply. Every row goes through the same viewRow path, so the other rows render the field in the same way.
-- verify: setupResultsFromRows does not copy Capabilities into setup.Result, so the levels cannot reach the exit class.
-- verify: unlisted-edge: a `planned` level on a hook cell whose adapter engram ships, such as codex and session-primer, passes both ValidateClients and the conformance test. D9 says that these cells must be `unknown` or better, but the spec states the rule for `none` only, and no cell at head has this state.
-- verify: D4 puts the sentence about the per-client correction count above the region. The page at head has it below the region, at docs-site/src/content/docs/reference/clients.md line 109. A reader gets the same statement.
-- verify: The text of the GitHub issues that the registry links, #1228, #1229 and #1230 among them, was not read, because this agent has no access to GitHub. Each gap cell names an issue number, and the numbers agree with the table of design.md D3.
-- verify: This batch read decisions D1 to D4, D8 and D9 and invariants I1, I2, I5, I6 and I7 against the code. D5, D6, D7, I3 and I4 belong to requirements of the other batches.
-- verify: The input struct listRulesArgs in internal/server/rules.go is not in the diff, and neither is go.mod, so the schema literal of the test states the schema from before this change.
-- verify: This batch read the code and tests of the primer, the hook, the registry and the conformance test. The setup report, the generator and the list_rules description belong to the requirements of the other batches.
+- verify: wantDeclaredLevels takes its expected levels from surfaces.DeclarationFor, which production also calls. This is no tautology: the requirement names the registry as the source, and the subtests for claude-code, codex and opencode, and the text report for generic, pin literal levels.
+- verify: All 28 tasks of apply.json are done, so there is no open task.
+- verify: The code, the tests and the generated page were also read against D1 to D7, D9, D10 and I1 to I7, and no drift was found. The filed issues of D8 were not read on GitHub.
+- verify: The text of the GitHub issues was not read, because this agent has no GitHub access. So the rule that each gap issue names its upstream change or its verification rests on task 1.1, not on this review. No scenario covers that rule.
+- verify: D4 of design.md puts the note about the correction count of #1084 in the page text above the region. The page has that note below the region. The content is the same, and a reader loses nothing.
+- verify: The recorded run of regenerated-and-stale-page.sh runs the surfacesgen step and the final diff of the CI step, not the buf and golden steps between them. Those steps do not read the client registry page.
+- verify: All 28 tasks of apply.json are done, so there is no open-task finding.
+- verify: This batch read the prime and setup code only for the decisions D5 and D6. The other batches grade the requirements of those surfaces and their tests.
+- verify: The branch of the sentence that names an enforcing client is not reachable with the real table. TestPropertyRuleEnforcementLine covers it over drawn tables, and the `task` run passed it.
+- verify: The arguments type of list_rules in internal/server/rules.go is not in the diff, and the test compares the whole input schema that a client receives with a literal.
+- verify: The TestPrimeClient error cases read the returned error, not stderr. cmd/engram/root.go line 131 prints that error to stderr unchanged, so the check is equal to the THEN of the scenarios.
+- verify: test_older_binary uses a stub for the older binary. The claim that a real older binary ignores the variable rests on the env loader of internal/config/config.go, which drops an unregistered ENGRAM_ variable and which this change does not touch.
 
 ## Ledger
 
@@ -225,7 +229,7 @@ None.
 
 | path | content |
 |---|---|
-| CLAUDE.md | 65207f4e403ca77b8ed3c0fe0ee812778d4ff27a |
+| CLAUDE.md | 2e7b228a613d373f21f51a47bae1458d07ce67c0 |
 | cmd/engram/prime.go | 5415401cca9e4e80b4a718bb1da8e0b75397c5db |
 | cmd/engram/prime_test.go | a03d131ded84501151888b3f9fd065bd095409e9 |
 | cmd/engram/setup.go | c5c8cfdca35553b9ae8888218b883c878318a54c |
@@ -233,17 +237,17 @@ None.
 | cmd/engram/testdata/catalog.golden | 05e075ee246085195e58f27794279daed7d51cad |
 | cmd/engram/testdata/help.golden | ba08088076b048880e5088f5a957855d23860d99 |
 | docs-site/src/content/docs/guides/agent-setup.md | 314e5afcf3e176a9889b7ac8079c4e88d8f63673 |
-| docs-site/src/content/docs/guides/cli.md | 15c23af10b37942d938c9186fdac57766b94f74f |
+| docs-site/src/content/docs/guides/cli.md | 61433843807cd3cf668449c2142a8f0f07eaf876 |
 | docs-site/src/content/docs/guides/deploy.md | 79dc549592f384fc5c78ad45960e07eb047f17eb |
 | docs-site/src/content/docs/guides/plugin.md | 618bc3d9d4568a85bfb8c1c9e0639dfefd8c38b2 |
 | docs-site/src/content/docs/reference/clients.md | 0152cbd774cbef6dd619e97465ae962ef0aecc8b |
-| docs-site/src/content/docs/reference/tools.md | 13bc8b3ec9d239d6d538df4717d91e781a7d64b4 |
+| docs-site/src/content/docs/reference/tools.md | 90a94a8ae636b78565fbf67ac8594c2361328f93 |
 | internal/config/config.go | 1c11009c64fd7ad6de414dbbaaf47e3d8fe628f8 |
 | internal/config/registry.go | a865608759f9d916686ae8e2dfb762eb9b4ab4e7 |
-| internal/server/tools.go | 953808d4447188cdb0e2a9e4918f1a1f3233e230 |
+| internal/server/tools.go | 41002ce04e1cb17dbd21a1864c6148c8abb5a7ce |
 | internal/server/tools_test.go | 169ba3ae19bff621a29dc14218487669d40f3e9b |
 | internal/setupgen/clients_conformance_test.go | 4540fa4d3cbdee0f38f63b9c8cce701279e85ed1 |
-| internal/skills/data/curating-memory/SKILL.md | 99a93f1cab083e1b2d0782d2b3fa7139536f94b2 |
+| internal/skills/data/curating-memory/SKILL.md | c29feae436a90ff80c536cc5ecb97599e7095452 |
 | internal/surfaces/clients.go | d03b31ff1992d7169321f3f97dd37d8f86c3243f |
 | internal/surfaces/clients_test.go | c29b1fa4e733c0adca2d27d811d659830724f7d1 |
 | internal/surfacesgen/main.go | ec516d8f93bcd28fda7f2aaa06c97742c729df17 |
@@ -260,7 +264,7 @@ None.
 | openspec/review.json | absent |
 | skill/engram/hooks/session-start-memory-recall | 4d20658cd85ef33f02dd43802e667b44763d17eb |
 | skill/engram/hooks/tests/test_session_start_memory_recall.py | 73277694b9eb7bacf410daa8594d47349e4dc5b7 |
-| skill/engram/skills/curating-memory/SKILL.md | 99a93f1cab083e1b2d0782d2b3fa7139536f94b2 |
+| skill/engram/skills/curating-memory/SKILL.md | c29feae436a90ff80c536cc5ecb97599e7095452 |
 
 ## Plan review (2026-12-12)
 
