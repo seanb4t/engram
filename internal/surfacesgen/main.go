@@ -9,6 +9,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"strconv"
@@ -179,16 +180,63 @@ func renderToolBlastRadius() string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
+const (
+	clientCapabilitiesPath     = "docs-site/src/content/docs/reference/clients.md"
+	clientCapabilitiesRegionID = "client-capabilities"
+	ruleEnforcementRegionID    = "rule-enforcement"
+
+	issueURL = "https://github.com/seanb4t/engram/issues/"
+)
+
+var ruleEnforcementPaths = []string{
+	"docs-site/src/content/docs/reference/tools.md",
+	"skill/engram/skills/curating-memory/SKILL.md",
+}
+
+// renderClientCapabilities renders the level table, with one row per
+// capability and one column per client, and then one row per gap.
+func renderClientCapabilities() string {
+	var b strings.Builder
+	clients := surfaces.Clients()
+	b.WriteString("| Capability |")
+	for _, c := range clients {
+		b.WriteString(" " + c.Name + " (`" + c.ID + "`) |")
+	}
+	b.WriteString("\n|---|" + strings.Repeat("---|", len(clients)) + "\n")
+	var gaps strings.Builder
+	for _, capability := range surfaces.Capabilities() {
+		b.WriteString("| `" + capability + "` |")
+		for _, c := range clients {
+			d, _ := surfaces.DeclarationFor(c.ID, capability)
+			b.WriteString(" " + string(d.Level) + " |")
+			if d.Level == surfaces.LevelSupported {
+				continue
+			}
+			issue := strconv.Itoa(d.Issue)
+			fmt.Fprintf(&gaps, "| `%s` | `%s` | %s | %s | %s | [#%s](%s%s) |\n", capability, c.ID, d.Level,
+				cmp.Or(d.Adapter, "Nothing"), cmp.Or(d.Verify, "Not applicable"), issue, issueURL, issue)
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n### Gaps\n\n")
+	b.WriteString("| Capability | Client | Level | What engram ships | How to verify | Issue |\n|---|---|---|---|---|---|\n")
+	return b.String() + strings.TrimSuffix(gaps.String(), "\n")
+}
+
 // run regenerates every anchored region ruleTargets names, in
 // surfaces.Rules() declaration order so output is stable across runs, then
-// regenerates the tool-blast-radius region from surfaces.Operations().
-// Finally it renders setup command tables from runtime-authored Plans.
+// regenerates the tool-blast-radius region from surfaces.Operations() and
+// the client capability and rule enforcement regions from the client
+// registry. Finally it renders setup command tables from runtime-authored Plans.
 func run() error {
 	if err := surfaces.ValidateRules(); err != nil {
 		return fmt.Errorf("surfacesgen: registry invalid: %w", err)
 	}
 	if err := surfaces.ValidateOperations(); err != nil {
 		return fmt.Errorf("surfacesgen: operations registry invalid: %w", err)
+	}
+	if err := surfaces.ValidateClients(); err != nil {
+		return fmt.Errorf("surfacesgen: client registry invalid: %w", err)
 	}
 	for _, rule := range surfaces.Rules() {
 		for _, t := range ruleTargets[rule.ID] {
@@ -200,6 +248,14 @@ func run() error {
 	}
 	if err := surfaces.WriteRegion(toolBlastRadiusPath, toolBlastRadiusRegionID, renderToolBlastRadius()); err != nil {
 		return fmt.Errorf("surfacesgen: tool-blast-radius: %w", err)
+	}
+	if err := surfaces.WriteRegion(clientCapabilitiesPath, clientCapabilitiesRegionID, renderClientCapabilities()); err != nil {
+		return fmt.Errorf("surfacesgen: client capabilities: %w", err)
+	}
+	for _, path := range ruleEnforcementPaths {
+		if err := surfaces.WriteRegion(path, ruleEnforcementRegionID, surfaces.RuleEnforcementSentence()); err != nil {
+			return fmt.Errorf("surfacesgen: rule enforcement: %w", err)
+		}
 	}
 	if err := setupgen.Write(setupgen.Path); err != nil {
 		return fmt.Errorf("surfacesgen: setup commands: %w", err)

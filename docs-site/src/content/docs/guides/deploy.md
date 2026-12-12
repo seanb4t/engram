@@ -147,6 +147,11 @@ engram at the public name plus the MCP path, for example
 `https://engram.example.com/mcp`. Each connector signs in through the
 authorization server that the protected-resource document names.
 
+A connector gives the client the MCP tools only. On claude.ai you can also add
+`seanb4t/engram` as a plugin marketplace by hand. The engram skills then load
+in chat, as observed on 2026-10-20. The plugin hooks do not load in chat.
+[Client capabilities](/reference/clients/) lists what each client gets.
+
 ### Summary sweep
 
 `memory.summarize.cronjob.enabled: true` adds the CronJob `memory-mcp-summarize`. It runs
