@@ -294,4 +294,7 @@ def test_fallback_path(git_repo: Path):
     ctx = context_of(run_hook(str(git_repo)))
     assert_fallback(ctx)
     assert ctx.count("Rule enforcement:") == 1
-    assert ctx.index(ENFORCEMENT) < ctx.index("mcp__engram__list_rules")
+    assert (
+        f"{ENFORCEMENT} You must follow them yourself.\n\nRepository rules (normative ground truth)"
+        in ctx
+    )

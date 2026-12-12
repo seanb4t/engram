@@ -111,7 +111,6 @@ type primeEnforcement struct {
 	line   string
 }
 
-// primeClientIDs lists the declared client IDs.
 func primeClientIDs() string {
 	clients := surfaces.Clients()
 	ids := make([]string, len(clients))

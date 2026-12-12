@@ -563,8 +563,8 @@ type setupRuntimeRow struct {
 // setupCapabilitiesLine ends the text report.
 const setupCapabilitiesLine = "What each level means, and every gap: docs-site page reference/clients"
 
-// renderSetupReport renders the report, and in text adds the line that
-// names the client capability page.
+// The JSON report must stay one document, so only the text report ends with
+// setupCapabilitiesLine.
 func renderSetupReport(cmd *cobra.Command, format outputFormat, headline string, doc setupReportDoc) error {
 	if err := renderOperator(cmd, format, headline, doc); err != nil || format != formatText {
 		return err

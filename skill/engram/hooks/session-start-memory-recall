@@ -34,8 +34,9 @@ from lib.scope import derive_scopes  # noqa: E402
 PRIME_TIMEOUT = "3s"
 PRIME_WAIT_SECONDS = 4
 
-# The client this hook runs in. engram's own name for it, as `engram prime
-# --client` takes it.
+# engram's client id for Claude Code, as `engram prime --client` takes it. The
+# plugin also installs this hook into Codex. If Codex runs it (#1228), this
+# value must depend on the client.
 CLIENT = "claude-code"
 
 # The line `engram prime` writes for CLIENT. A Go test compares the two.
