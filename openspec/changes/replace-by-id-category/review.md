@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-12T03:32:11+00:00
-head: ca4b2b148cb3b1d3edda7426575e4e5e576df10c
-round: 2
+reviewed_at: 2026-12-12T03:44:11+00:00
+head: a1178f1a0df61730031657dc1fc6d501a5af808e
+round: 3
 next_id: 19
 lenses:
   spec-lint: not-applicable
@@ -19,16 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-9 | verify | blocker | in-change | Task 4.1 is not done. Its gate half has evidence: the recorded run of `task` exited 0. What remains is the pull request body, with the release note for the new rejection and the overlap with #1225. | tasks.md > 4. Integration — "- [ ] 4.1 Run the full gates. Verify with `task`. In the pull request body, add a release note for the new rejection and" | Write the pull request body with the release note and the #1225 overlap, then tick 4.1. No code change is needed. |  | severity? should-fix 0.70 | unmet-requirement |
-| R-10 | verify | blocker | in-change | Task 4.1 is not done. Its gate half has a recorded run of `task` with exit code 0, but its box is open, and the release note and the #1225 overlap of the pull request body remain. | tasks.md > 4. Integration — "- [ ] 4.1 Run the full gates. Verify with `task`." | Write the pull request body with the release note and the #1225 overlap, then tick 4.1. The code needs no change for this. |  | severity? should-fix 0.65 | unmet-requirement |
-| R-11 | verify | blocker | in-change | covered row 'A memory appears under the id of a store_discovery call' failed its verification run | review > verification-failed — "A memory appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestReplaceCategoryRac" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
-| R-12 | verify | blocker | in-change | covered row 'A discovery of another owner appears under the id of a store_discovery call' failed its verification run | review > verification-failed — "A discovery of another owner appears under the id of a store_discovery call: internal/server/replacecategory_test.go: Te" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
-| R-13 | verify | blocker | in-change | covered row 'A memory of another owner appears under the id of a store_discovery call' failed its verification run | review > verification-failed — "A memory of another owner appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestR" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
-| R-14 | verify | blocker | in-change | covered row 'A memory appears under the id of a store_rule call' failed its verification run | review > verification-failed — "A memory appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A m" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
-| R-15 | verify | blocker | in-change | covered row 'A rule of another owner appears under the id of a store_rule call' failed its verification run | review > verification-failed — "A rule of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceC" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
-| R-16 | verify | blocker | in-change | covered row 'A source appears under the id of a store_rule call' failed its verification run | review > verification-failed — "A source appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A s" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
-| R-17 | verify | blocker | in-change | covered row 'A memory of another owner appears under the id of a store_rule call' failed its verification run | review > verification-failed — "A memory of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplac" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
-| R-18 | verify | blocker | in-change | covered row 'A source of another owner appears under the id of a store_rule call' failed its verification run | review > verification-failed — "A source of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplac" | fix the test or the code, then rerun the review |  |  | unmet-requirement |
 
 ## Repeats
 
@@ -44,10 +34,11 @@ None.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | plan | pass | 9f5cbbd453431c0873d44b3d0c0d13937a02093e | 11f5b8bc1483e94740d2b2f7bb7b3b15ee748bb4c8934ca6651d88f9770d044d | d0d7046cfd66 | approve-with-notes | 8 | 0 | 0 | 0 |  |
 | 2 | implementation | pass | ca4b2b148cb3b1d3edda7426575e4e5e576df10c | 891c324bcbdfcdca0719529c6188f242bda268f89ffb75da4d2565d404fec1b2 | 10b07331343d | changes-requested | 10 | 0 | 0 | 8 |  |
+| 3 | implementation | retry | a1178f1a0df61730031657dc1fc6d501a5af808e | 4ea8403d58c5b9999523c619089b4d17319d3a33d677975e29dd2fa5898c9f29 | 10b07331343d | approve | 0 | 0 | 0 | 10 |  |
 
 ## Judge
 
-judge: 4 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -71,9 +62,9 @@ judge: 4 questions, 0.000 USD
 | A rule of another owner reads as not found to store_discovery | internal/server/replacecategory_test.go: TestStoreDiscoveryReplacesOnlyDiscovery/A rule of another owner reads as not found to store_discovery | covered | pass | 2 |
 | A discovery is still replaced by id | internal/server/replacecategory_test.go: TestStoreDiscoveryReplacesOnlyDiscovery/A discovery is still replaced by id | covered | pass | 2 |
 | store_discovery still creates a discovery at a new id | internal/server/replacecategory_test.go: TestStoreDiscoveryReplacesOnlyDiscovery/store_discovery still creates a discovery at a new id | covered | pass | 2 |
-| A memory appears under the id of a store_discovery call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_discovery call | covered | fail | 2 |
-| A discovery of another owner appears under the id of a store_discovery call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A discovery of another owner appears under the id of a store_discovery call | covered | fail | 2 |
-| A memory of another owner appears under the id of a store_discovery call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_discovery call | covered | fail | 2 |
+| A memory appears under the id of a store_discovery call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_discovery call | covered | pass | 2 |
+| A discovery of another owner appears under the id of a store_discovery call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A discovery of another owner appears under the id of a store_discovery call | covered | pass | 2 |
+| A memory of another owner appears under the id of a store_discovery call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_discovery call | covered | pass | 2 |
 | A rejected replace between other operations | internal/server/replacecategory_test.go: TestModelReplaceCategory/A rejected replace between other operations | covered | pass | 2 |
 | store_rule cannot replace a memory | internal/server/replacecategory_test.go: TestStoreRuleReplacesOnlyRule/store_rule cannot replace a memory | covered | pass | 2 |
 | store_rule cannot replace a discovery | internal/server/replacecategory_test.go: TestStoreRuleReplacesOnlyRule/store_rule cannot replace a discovery | covered | pass | 2 |
@@ -84,11 +75,11 @@ judge: 4 questions, 0.000 USD
 | A target with external origin keeps its own error | internal/server/replacecategory_test.go: TestStoreRuleReplacesOnlyRule/A target with external origin keeps its own error | covered | pass | 2 |
 | A rule is still replaced by id | internal/server/replacecategory_test.go: TestStoreRuleReplacesOnlyRule/A rule is still replaced by id | covered | pass | 2 |
 | store_rule still creates a rule at a new id | internal/server/replacecategory_test.go: TestStoreRuleReplacesOnlyRule/store_rule still creates a rule at a new id | covered | pass | 2 |
-| A memory appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_rule call | covered | fail | 2 |
-| A rule of another owner appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A rule of another owner appears under the id of a store_rule call | covered | fail | 2 |
-| A source appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source appears under the id of a store_rule call | covered | fail | 2 |
-| A memory of another owner appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_rule call | covered | fail | 2 |
-| A source of another owner appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source of another owner appears under the id of a store_rule call | covered | fail | 2 |
+| A memory appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_rule call | covered | pass | 2 |
+| A rule of another owner appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A rule of another owner appears under the id of a store_rule call | covered | pass | 2 |
+| A source appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source appears under the id of a store_rule call | covered | pass | 2 |
+| A memory of another owner appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_rule call | covered | pass | 2 |
+| A source of another owner appears under the id of a store_rule call | internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source of another owner appears under the id of a store_rule call | covered | pass | 2 |
 
 ### Not run
 
@@ -96,6 +87,7 @@ None.
 
 ## Verification runs
 
+- exit 0: `task surfaces:gen && go test -timeout 40m ./internal/server ./internal/surfaces ./cmd/engram`
 - exit 0: `go test -v -count=1 ./internal/server -run TestReplaceCategoryRace`
 - exit 0: `go test -v -count=1 ./internal/server -run TestConnectError`
 - exit 0: `go test -v -count=1 ./internal/server -run TestStoreRuleReplacesOnlyRule`
@@ -105,7 +97,6 @@ None.
 - exit 0: `task lint:markdown`
 - exit 0: `task skills:vendor && go test ./internal/skills`
 - exit 0: `GOFLAGS=-timeout=40m task`
-- exit 0: `task surfaces:gen && go test -timeout 40m ./internal/server ./internal/surfaces ./cmd/engram`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreDiscoveryReplacesOnlyDiscovery/store_discovery cannot replace a memory'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreDiscoveryReplacesOnlyDiscovery/store_discovery cannot replace a rule'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreDiscoveryReplacesOnlyDiscovery/StoreDiscovery cannot replace a rule'`
@@ -114,9 +105,9 @@ None.
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreDiscoveryReplacesOnlyDiscovery/A rule of another owner reads as not found to store_discovery'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreDiscoveryReplacesOnlyDiscovery/A discovery is still replaced by id'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreDiscoveryReplacesOnlyDiscovery/store_discovery still creates a discovery at a new id'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory appears under the id of a store_discovery call'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A discovery of another owner appears under the id of a store_discovery call'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory of another owner appears under the id of a store_discovery call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory appears under the id of a store_discovery call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A discovery of another owner appears under the id of a store_discovery call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory of another owner appears under the id of a store_discovery call'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestModelReplaceCategory/A rejected replace between other operations'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreRuleReplacesOnlyRule/store_rule cannot replace a memory'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreRuleReplacesOnlyRule/store_rule cannot replace a discovery'`
@@ -127,11 +118,11 @@ None.
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreRuleReplacesOnlyRule/A target with external origin keeps its own error'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreRuleReplacesOnlyRule/A rule is still replaced by id'`
 - exit 0: `go test -v -count=1 ./internal/server -run 'TestStoreRuleReplacesOnlyRule/store_rule still creates a rule at a new id'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory appears under the id of a store_rule call'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A rule of another owner appears under the id of a store_rule call'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A source appears under the id of a store_rule call'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory of another owner appears under the id of a store_rule call'`
-- exit 1: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A source of another owner appears under the id of a store_rule call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory appears under the id of a store_rule call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A rule of another owner appears under the id of a store_rule call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A source appears under the id of a store_rule call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A memory of another owner appears under the id of a store_rule call'`
+- exit 0: `go test -v -count=1 ./internal/server -run 'TestReplaceCategoryRace/A source of another owner appears under the id of a store_rule call'`
 
 ## Dropped
 
@@ -139,11 +130,9 @@ None.
 
 ## Lens notes
 
-- verify: The CLI scenario test uses a stub service, as D5 states. It proves the text passthrough and exit code 2. The server decision and the Connect code are proven by TestStoreDiscoveryReplacesOnlyDiscovery.
-- verify: A text search for the category rule also returned matching lines of review.md of the change. They were not used for any grade.
-- verify: The server tests skip when no Qdrant is available and ENGRAM_REQUIRE_QDRANT is not set. verification-runs.txt records exit codes only, so it does not show whether these tests ran or skipped. The grades take the zero exit codes as passes.
-- verify: The open task 4.1 is change-wide, so batch 1 can report the same finding.
-- verify: The planned fixes of the fixed rows R-1 to R-8 are in the artifacts at head, so this batch raises none of them again.
+- verify: R-9 and R-10 are not raised again: apply.json lists task 4.1 as done and the recorded run of `task` exited 0. The pull request body, with the release note and the overlap with #1225, is not visible from the repository, so this review did not confirm it. Check it when the pull request opens.
+- verify: R-11 to R-18 are not raised again: TestReplaceCategoryRace gives each scenario its own subtest with the scenario title, each with the windows 'before the read' and 'during the embed', and the verification run of each subtest exited 0. The assertions compare the whole record and the error text.
+- verify: The retry names no requirement to grade, so requirements and matrix are empty and the earlier grades stand.
 
 ## Ledger
 
@@ -157,16 +146,16 @@ None.
 | R-6 | 1 | 2 | suggestion | in-change |  | ["artifact",["design.md","Not covered"],"A record of category `rule` outside a rule scope. `store_memory` accepts `category` `rule` in any"] | resolved | resolved in round 2 from fixed c4461c7bd2186ece8c4ec582ff82945d0611f106 | 1 |  | severity? should-fix 0.65 | MCP store_memory checks only that category is present, so it can store category `discovery` in any scope, and store_discovery with id then replaces that memory. `## Not covered` lists only the same gap for category `rule`. |
 | R-7 | 1 | 2 | suggestion | in-change |  | ["artifact",["specs/rule-memory/spec.md","Requirement: A concurrent write never lets store_rule replace another record"],"not a rule SHALL give the category error."] | resolved | resolved in round 2 from fixed c4461c7bd2186ece8c4ec582ff82945d0611f106 | 1 |  | severity? should-fix 0.67 | Both store_rule requirements say that each record of the caller that is not a rule gives the category error. A record with external origin is not a rule and gives the external-origin error, as D3, D4 and one scenario say. The race requirement has no scenario for this input. |
 | R-8 | 1 | 2 | suggestion | in-change |  | ["path","internal/server/rules.go",159] | resolved | resolved in round 2 from fixed c4461c7bd2186ece8c4ec582ff82945d0611f106 | 1 |  |  | If a record of the same owner and the same category lands between the checks, the write goes through with a newly minted short_id. The short_id that the other call returned then names no record. No scenario and no `## Not covered` item states this. |
-| R-9 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","4. Integration"],"- [ ] 4.1 Run the full gates. Verify with `task`. In the pull request body, add a release note for the new rejection and name the overlap with #1225."] | fixed | 7b2801ac61c07ce5ec88b746199454b28370fa5f | 2 |  | severity? should-fix 0.70 | Task 4.1 is not done. Its gate half has evidence: the recorded run of `task` exited 0. What remains is the pull request body, with the release note for the new rejection and the overlap with #1225. |
-| R-10 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","4. Integration"],"- [ ] 4.1 Run the full gates. Verify with `task`."] | fixed | 7b2801ac61c07ce5ec88b746199454b28370fa5f | 2 |  | severity? should-fix 0.65 | Task 4.1 is not done. Its gate half has a recorded run of `task` with exit code 0, but its box is open, and the release note and the #1225 overlap of the pull request body remain. |
-| R-11 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_discovery call"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory appears under the id of a store_discovery call' failed its verification run |
-| R-12 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A discovery of another owner appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A discovery of another owner appears under the id of a sto"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A discovery of another owner appears under the id of a store_discovery call' failed its verification run |
-| R-13 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory of another owner appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_dis"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory of another owner appears under the id of a store_discovery call' failed its verification run |
-| R-14 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_rule call"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory appears under the id of a store_rule call' failed its verification run |
-| R-15 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A rule of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A rule of another owner appears under the id of a store_rule call"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A rule of another owner appears under the id of a store_rule call' failed its verification run |
-| R-16 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A source appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source appears under the id of a store_rule call"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A source appears under the id of a store_rule call' failed its verification run |
-| R-17 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_rule cal"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory of another owner appears under the id of a store_rule call' failed its verification run |
-| R-18 | 2 | 2 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A source of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source of another owner appears under the id of a store_rule cal"] | fixed | b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A source of another owner appears under the id of a store_rule call' failed its verification run |
+| R-9 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","4. Integration"],"- [ ] 4.1 Run the full gates. Verify with `task`. In the pull request body, add a release note for the new rejection and name the overlap with #1225."] | resolved | resolved in round 3 from fixed 7b2801ac61c07ce5ec88b746199454b28370fa5f | 2 |  | severity? should-fix 0.70 | Task 4.1 is not done. Its gate half has evidence: the recorded run of `task` exited 0. What remains is the pull request body, with the release note for the new rejection and the overlap with #1225. |
+| R-10 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","4. Integration"],"- [ ] 4.1 Run the full gates. Verify with `task`."] | resolved | resolved in round 3 from fixed 7b2801ac61c07ce5ec88b746199454b28370fa5f | 2 |  | severity? should-fix 0.65 | Task 4.1 is not done. Its gate half has a recorded run of `task` with exit code 0, but its box is open, and the release note and the #1225 overlap of the pull request body remain. |
+| R-11 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_discovery call"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory appears under the id of a store_discovery call' failed its verification run |
+| R-12 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A discovery of another owner appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A discovery of another owner appears under the id of a sto"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A discovery of another owner appears under the id of a store_discovery call' failed its verification run |
+| R-13 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory of another owner appears under the id of a store_discovery call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_dis"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory of another owner appears under the id of a store_discovery call' failed its verification run |
+| R-14 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory appears under the id of a store_rule call"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory appears under the id of a store_rule call' failed its verification run |
+| R-15 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A rule of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A rule of another owner appears under the id of a store_rule call"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A rule of another owner appears under the id of a store_rule call' failed its verification run |
+| R-16 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A source appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source appears under the id of a store_rule call"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A source appears under the id of a store_rule call' failed its verification run |
+| R-17 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A memory of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A memory of another owner appears under the id of a store_rule cal"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A memory of another owner appears under the id of a store_rule call' failed its verification run |
+| R-18 | 2 | 3 | blocker | in-change | unmet-requirement | ["artifact",["review","verification-failed"],"A source of another owner appears under the id of a store_rule call: internal/server/replacecategory_test.go: TestReplaceCategoryRace/A source of another owner appears under the id of a store_rule cal"] | resolved | resolved in round 3 from fixed b33e4b46e40f867c61340d199d76038191ce5588 | 2 |  |  | covered row 'A source of another owner appears under the id of a store_rule call' failed its verification run |
 
 ## Reviewed files
 
@@ -182,7 +171,7 @@ None.
 | internal/server/connecterror_test.go | 59c4d67b6f355d56918e77edffa0dd7009a4385c |
 | internal/server/fakestore_test.go | c9111d88ef5806d8ca145c461c95b6f3f8338228 |
 | internal/server/identity.go | d8110b60353297ff1215f28ba52c35ddfb84bf94 |
-| internal/server/replacecategory_test.go | cbc59926ac373620fe64a49ae4dc1af3bf9ec717 |
+| internal/server/replacecategory_test.go | 20358244ca4e2ccfa34d7081aa64c4a675e1c931 |
 | internal/server/rules.go | 828510cbabcbf3a7f3b85e218bddfba8a9e463dd |
 | internal/server/tools.go | e1e251e82cf0936b580f67fc1beaceccfe80cb99 |
 | internal/skills/data/curating-memory/SKILL.md | 14d6af0fb51128dfba9cc07ae812a22590d6ff45 |
