@@ -20,7 +20,7 @@
 
 ## 4. Integration
 
-- [ ] 4.1 Run the full gates. Verify with `task`. In the pull request body, add a release note for the new rejection and name the overlap with #1225. Covers: none
+- [x] 4.1 Run the full gates. Verify with `task`. In the pull request body, add a release note for the new rejection and name the overlap with #1225. Covers: none
 
 ## Workflow follow-up
 
