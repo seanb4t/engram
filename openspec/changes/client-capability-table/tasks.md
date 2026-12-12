@@ -56,7 +56,7 @@
 
 ## 10. Integration
 
-- [ ] 10.1 Run the full gate. `charts/` and `ui/` do not change. Verify with `task`. Covers: none
+- [x] 10.1 Run the full gate. `charts/` and `ui/` do not change. Verify with `task`. Covers: none
 
 ## Workflow follow-up
 
