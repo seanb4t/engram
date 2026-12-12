@@ -195,7 +195,7 @@ applies depends on what actually changed:
 | Situation | Tool | Why |
 |-----------|------|-----|
 | Same constraint, better wording — a clearer index line, an added caveat, a tag fix | `update_memory` | in-place refinement; the `short_id` and index entry survive. The only two guards that apply to a rule: the summary must stay a valid single-line index entry, and a `shared` value that differs from the rule's tier is rejected. |
-| A full rewrite of the rule text against the same constraint | `store_rule` with `id` set to the existing UUID or `short_id` | an ownership-checked in-place replace that carries the existing `short_id` forward, so anything citing that handle still resolves |
+| A full rewrite of the rule text against the same constraint | `store_rule` with `id` set to the existing UUID or `short_id` | an ownership-checked in-place replace that carries the existing `short_id` forward, so anything citing that handle still resolves. The `id` must name a rule: a memory or a discovery is rejected, so a promoted fact is stored with no `id` |
 | The constraint is wrong, reversed, or rotted — the rule should stop existing | propose `delete_memory`, then `store_rule` fresh if a corrected rule should stand in its place | rules cannot be superseded, so there is no correcting-record path; this is the only delete-then-re-store case |
 | Change a rule's visibility | none — `set_visibility` rejects it, and so does `update_memory` with a `shared` value that differs from the tier | a rule's visibility follows its tier; to move a rule into the user tier, see User tier, below |
 

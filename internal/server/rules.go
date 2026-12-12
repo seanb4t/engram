@@ -34,7 +34,7 @@ type storeRuleArgs struct {
 	Scope   string   `json:"scope,omitempty" jsonschema:"rule scope: rule:repo:<repo>, rule:project:<project>, or rule:user for a rule that holds in every repository of its owner (private to the owner)"`
 	Summary string   `json:"summary,omitempty" jsonschema:"REQUIRED one-line index entry (single physical line, no newlines)"`
 	Tags    []string `json:"tags,omitempty" jsonschema:"concern-area labels e.g. vcs, deploy, authz"`
-	ID      string   `json:"id,omitempty" jsonschema:"omit to create; supply to replace in place"`
+	ID      string   `json:"id,omitempty" jsonschema:"omit to create; supply the full UUID or short_id of a rule to replace it in place; a record of another category is rejected"`
 }
 
 // listRulesArgs.Scopes carries omitempty (D-06a). Unlike before this plan, an
@@ -126,20 +126,14 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		}
 		pointID = resolved
 		if err := d.st.OwnedOrAbsent(ctx, pointID, c.Subj); err != nil {
-			// Re-wrap not-found with the caller's ORIGINAL input: pointID may be
-			// another owner's record resolved from their short id, and echoing the
-			// resolved UUID would leak existence/identity (404-indistinguishability).
-			if errors.Is(err, store.ErrNotFound) {
-				return "", "", fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)
-			}
-			return "", "", err
+			return "", "", replaceNotFound(err, a.ID)
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
-			// A record with external origin never becomes a rule
-			// (discovery-research-notes D12). The owner gate above already
-			// passed, so naming the reason leaks nothing.
-			if existing.Origin == store.OriginExternal {
-				return "", "", errExternalOriginRule
+			// The record can land after the owner gate above read the id,
+			// so CheckReplace compares the owner of this read too.
+			target := store.Memory{ID: pointID, Owner: c.Subj.Owner(), Category: "rule"}
+			if err := store.CheckReplace(existing, target); err != nil {
+				return "", "", replaceNotFound(err, a.ID)
 			}
 			carriedShortID = existing.ShortID
 		} else if !errors.Is(gerr, store.ErrNotFound) {
@@ -177,7 +171,7 @@ func (d *deps) storeRule(ctx context.Context, c caller, a storeRuleArgs) (string
 		CreatedAt:        d.clock(),
 		EmbedderIdentity: d.embedderIdentity,
 	}
-	return m.ID, m.ShortID, d.st.UpsertRule(ctx, m, vec)
+	return m.ID, m.ShortID, replaceNotFound(d.st.UpsertRule(ctx, m, vec), a.ID)
 }
 
 // ruleVisibility is the visibility a rule in scope s is stored with: a

@@ -126,10 +126,14 @@ func (s *spyStore) record(method, owner string, args any) {
 
 func (s *spyStore) Replace(ctx context.Context, m store.Memory, vec []float32) error {
 	s.mu.Lock()
-	if cur, ok := s.records[m.ID]; ok {
+	cur, ok := s.records[m.ID]
+	s.mu.Unlock()
+	if ok {
+		if err := store.CheckReplace(cur, m); err != nil {
+			return err
+		}
 		m.Supersedes, m.SupersededBy = cur.Supersedes, cur.SupersededBy
 	}
-	s.mu.Unlock()
 	return s.Upsert(ctx, m, vec)
 }
 
@@ -137,8 +141,10 @@ func (s *spyStore) UpsertRule(ctx context.Context, m store.Memory, vec []float32
 	s.mu.Lock()
 	cur, ok := s.records[m.ID]
 	s.mu.Unlock()
-	if ok && cur.Origin == store.OriginExternal {
-		return store.ErrExternalOriginRule
+	if ok {
+		if err := store.CheckReplace(cur, m); err != nil {
+			return err
+		}
 	}
 	return s.Upsert(ctx, m, vec)
 }

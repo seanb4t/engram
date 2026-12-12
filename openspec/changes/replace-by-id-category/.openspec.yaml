@@ -1,0 +1,8 @@
+schema: spec-driven-reviewed
+created: 2026-12-11
+goal: >-
+  Stop store_rule and store_discovery from replacing a record of another category. Each verb rejects a target of another category
+  with a typed error, and writes nothing. A replace of a record of the same category keeps working, and so does an id that
+  does not exist. The check runs after the owner gate, so a record of another owner stays indistinguishable from a missing
+  one. Run the check before the embed call, which costs money, and again under the lock. State the behavior on the MCP, Connect
+  and CLI lanes, and test each.

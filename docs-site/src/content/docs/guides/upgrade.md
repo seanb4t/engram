@@ -48,6 +48,7 @@ one predictable, migration-safe contract.
 | treat exit `7` as meaning only `spine-review verify --fail-on` findings | §26 |
 | branch on a Connect error code or the text of a Connect validation failure | §27 |
 | check engram's readiness with a TCP connect, or start engram before Qdrant is up | §28 |
+| call `store_rule` or `store_discovery` with an `id` to turn a record of another category into a rule or a discovery | §29 |
 | only run `engram` interactively | nothing — no action |
 
 ### 1. Framework flag errors now exit 2, not 1
@@ -754,6 +755,20 @@ probes.
 - Operators who start engram and Qdrant together: nothing to do. If Qdrant
   takes longer than 60 seconds to start, raise
   `ENGRAM_QDRANT_STARTUP_TIMEOUT`.
+
+### 29. A replace by `id` no longer changes the category of a record
+
+`store_rule` with `id` now replaces only a rule, and `store_discovery` with `id` replaces
+only a discovery. Before this release, `store_discovery` replaced any record that you own,
+and `store_rule` any such record without external origin. A wrong id then destroyed a
+memory in place. Such a call now writes nothing and fails with
+`a replace by id never changes the category of a record; omit id to store a new one`.
+Connect returns `failed_precondition`, and the CLI exits 2. `store_rule` keeps its own error
+for a record with external origin. The same rule holds for
+`StoreRule`, `StoreDiscovery`, `engram store-rule --id` and `engram store-discovery --id`.
+
+If you convert a record on purpose, store the new rule or discovery without `id`. Then
+delete the old record.
 
 ### 10. Consent forms on four MCP tools
 

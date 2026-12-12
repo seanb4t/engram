@@ -343,7 +343,7 @@ var fullWriteClassification = []writeClassification{
 	},
 	{
 		enclosingFunc: "Store.UpsertRule", receiver: "s", disposition: conformingDelegation,
-		justification: "return s.Upsert(ctx, m, vec) — it checks the stored origin under the per-record lock and transmits nothing itself; it routes through Store.Upsert and therefore through payload().",
+		justification: "return s.Upsert(ctx, m, vec) — it checks under the per-record lock that m can replace the stored record (CheckReplace) and transmits nothing itself; it routes through Store.Upsert and therefore through payload().",
 	},
 	{
 		enclosingFunc: "Store.Update", receiver: "s", disposition: conformingDelegation,

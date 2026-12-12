@@ -1251,7 +1251,7 @@ type storeDiscoveryArgs struct {
 	Scope     string        `json:"scope,omitempty" jsonschema:"discovery scope, must start with discovery: (e.g. discovery:repo:<repo>, or discovery:user for a discovery about a public source, private to its owner)"`
 	Tags      []string      `json:"tags,omitempty"`
 	Summary   string        `json:"summary,omitempty"`
-	ID        string        `json:"id,omitempty" jsonschema:"omit to create; supply the full UUID or short_id to replace in place"`
+	ID        string        `json:"id,omitempty" jsonschema:"omit to create; supply the full UUID or short_id of a discovery to replace it in place; a record of another category is rejected"`
 	// The research-note fields (discovery-research-notes D2, D5, D7, D9).
 	Queries    []string `json:"queries,omitempty" jsonschema:"the questions this discovery answers; embedded with the content; at most 32 of 512 bytes; required on a negative"`
 	Providers  []string `json:"providers,omitempty" jsonschema:"the tools that searched and found nothing; at most 16 of 128 bytes; required on a negative, rejected on other kinds"`
@@ -1846,15 +1846,15 @@ func (d *deps) storeDiscovery(ctx context.Context, c caller, a storeDiscoveryArg
 		}
 		pointID = resolved
 		if err := d.st.OwnedOrAbsent(ctx, pointID, c.Subj); err != nil {
-			// Re-wrap not-found with the caller's ORIGINAL input: pointID may
-			// be another owner's record resolved from their short id, and
-			// echoing the resolved UUID would leak existence and identity.
-			if errors.Is(err, store.ErrNotFound) {
-				return "", "", fmt.Errorf("%w: %s", store.ErrNotFound, a.ID)
-			}
-			return "", "", err
+			return "", "", replaceNotFound(err, a.ID)
 		}
 		if existing, gerr := d.st.Get(ctx, pointID); gerr == nil {
+			// The record can land after the owner gate above read the id,
+			// so CheckReplace compares the owner of this read too.
+			target := store.Memory{ID: pointID, Owner: c.Subj.Owner(), Category: "discovery"}
+			if err := store.CheckReplace(existing, target); err != nil {
+				return "", "", replaceNotFound(err, a.ID)
+			}
 			carriedShortID = existing.ShortID
 			carriedExternal = existing.Origin == store.OriginExternal
 		} else if !errors.Is(gerr, store.ErrNotFound) {
@@ -1922,7 +1922,7 @@ func (d *deps) storeDiscovery(ctx context.Context, c caller, a storeDiscoveryArg
 		m.Origin = store.OriginExternal
 	}
 	if pointID != "" {
-		return m.ID, m.ShortID, d.st.Replace(ctx, m, vec)
+		return m.ID, m.ShortID, replaceNotFound(d.st.Replace(ctx, m, vec), a.ID)
 	}
 	if len(targets) == 0 {
 		return m.ID, m.ShortID, d.st.Upsert(ctx, m, vec)

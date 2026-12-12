@@ -743,6 +743,43 @@ func TestStoreRuleCLITier(t *testing.T) {
 	}
 }
 
+// TestReplaceCategoryCLI is the CLI lane of the rule that a replace by id
+// never changes the category of a record. The server decides it, and each
+// verb passes the text through and exits with the usage code.
+func TestReplaceCategoryCLI(t *testing.T) {
+	const text = "a replace by id never changes the category of a record; omit id to store a new one"
+	rejected := connect.NewError(connect.CodeFailedPrecondition, errors.New(text))
+
+	t.Run("engram store-rule reports the category error", func(t *testing.T) {
+		resetClientFlags(t)
+		resetCommandFlagState(t, storeRuleCmd)
+		svc := &stubEngramService{storeRuleFn: func(_ context.Context, req *engramv1.StoreRuleRequest) (*engramv1.StoreRuleResponse, error) {
+			if req.GetId() != "DECN000001" {
+				t.Errorf("request id = %q, want DECN000001", req.GetId())
+			}
+			return nil, rejected
+		}}
+		url := startStubServer(t, svc)
+		_, _, err := runClient(t, "store-rule", "--server", url, "--id", "DECN000001", "--content", "MUST x", "--scope", "rule:repo:x", "--summary", "MUST x")
+		assertEnvelopePassthrough(t, err, text)
+	})
+
+	t.Run("engram store-discovery reports the category error", func(t *testing.T) {
+		resetClientFlags(t)
+		resetCommandFlagState(t, storeDiscoveryCmd)
+		svc := &stubEngramService{storeDiscoveryFn: func(_ context.Context, req *engramv1.StoreDiscoveryRequest) (*engramv1.StoreDiscoveryResponse, error) {
+			if req.GetId() != "RULE000001" {
+				t.Errorf("request id = %q, want RULE000001", req.GetId())
+			}
+			return nil, rejected
+		}}
+		url := startStubServer(t, svc)
+		_, _, err := runClient(t, "store-discovery", "--server", url, "--id", "RULE000001", "--content", "c", "--kind", "fact",
+			"--citation", "file:a.go", "--scope", "discovery:repo:x")
+		assertEnvelopePassthrough(t, err, text)
+	})
+}
+
 // TestUserTierNeverShared is the CLI lane of the never-shared requirement:
 // set-visibility --shared on a user-tier record passes the server's
 // envelope through, and the flag's usage names the rule.

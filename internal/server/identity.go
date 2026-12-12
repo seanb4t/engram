@@ -165,3 +165,19 @@ var errRuleNotSupersedable = errors.New("rules cannot be superseded")
 // user-blessed rule. Connect maps it to failed_precondition, as it maps
 // errRuleImmutable.
 var errExternalOriginRule = store.ErrExternalOriginRule
+
+// errReplaceCategory is the typed sentinel for a store_rule or
+// store_discovery call whose id names a record of another category. Connect
+// maps it to failed_precondition, as it maps errExternalOriginRule.
+var errReplaceCategory = store.ErrReplaceCategory
+
+// replaceNotFound renders a not-found error from a replace by id with input,
+// the id as the caller sent it. The record can belong to another owner and
+// input can be its short_id, so the resolved UUID must not reach the caller.
+// Every other error passes through.
+func replaceNotFound(err error, input string) error {
+	if errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("%w: %s", store.ErrNotFound, input)
+	}
+	return err
+}

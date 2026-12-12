@@ -45,6 +45,7 @@ func TestConnectError(t *testing.T) {
 		{"invalid_argument_past_not_after", pastNotAfter, connect.CodeInvalidArgument},
 		{"invalid_argument_rule_summary", ruleSummary, connect.CodeInvalidArgument},
 		{"rule_immutable", fmt.Errorf("%w — delete the rule instead", errRuleImmutable), connect.CodeFailedPrecondition},
+		{"replace_category", errReplaceCategory, connect.CodeFailedPrecondition},
 		{"stale_summary", errStaleSummary, connect.CodeFailedPrecondition},
 		{"ambiguous_short_id", fmt.Errorf("%w: abc123defg", store.ErrAmbiguousShortID), connect.CodeFailedPrecondition},
 		{"idempotency_conflict", fmt.Errorf("idempotency key %q reused with different content: %w", "k", store.ErrIdempotencyConflict), connect.CodeAlreadyExists},
