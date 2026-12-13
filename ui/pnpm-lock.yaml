@@ -171,10 +171,10 @@ importers:
         version: 2.17.0
       '@connectrpc/connect':
         specifier: ^2.1.1
-        version: 2.3.2(@bufbuild/protobuf@2.17.0)
+        version: 2.4.0(@bufbuild/protobuf@2.17.0)
       '@connectrpc/connect-web':
         specifier: ^2.1.1
-        version: 2.3.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.2(@bufbuild/protobuf@2.17.0))
+        version: 2.4.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.0(@bufbuild/protobuf@2.17.0))
       '@humanspeak/svelte-virtual-list':
         specifier: 0.5.16
         version: 0.5.16(svelte@5.60.2)
@@ -339,14 +339,14 @@ packages:
   '@bufbuild/protobuf@2.17.0':
     resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
 
-  '@connectrpc/connect-web@2.3.2':
-    resolution: {integrity: sha512-ogSvq6s6ZLa31jACW4gLSBCm4xdHNbMpXIYE2qkOnydLKbs4Wed4d/hgpXNX4pOQL++RZ+rauGKF/UjlSSyimQ==}
+  '@connectrpc/connect-web@2.4.0':
+    resolution: {integrity: sha512-RZv4wxlNTkcGwmDUTJMD5U8eCOCtIlyZwlrASqItSMyEwF76yU4+2coqzRfSyFdfXjXh2Stht026QC76v/7QlA==}
     peerDependencies:
       '@bufbuild/protobuf': ^2.7.0
-      '@connectrpc/connect': 2.3.2
+      '@connectrpc/connect': 2.4.0
 
-  '@connectrpc/connect@2.3.2':
-    resolution: {integrity: sha512-xW3AvCokl4BSnf8V5aiucC+W7Z/c1rtc3vIw5kZNVEWt74kt0yRFUtQOHOXvbBH/J7X99jZMyZxYOOvKzOFrHQ==}
+  '@connectrpc/connect@2.4.0':
+    resolution: {integrity: sha512-Ta/h9usgJ0HIY77QjbDQvclu/m7amLJKEKoNulrvF5e6ocxClQXpy6byeSOWwcodSFi6a4CSSz3Edup4FcOEQg==}
     peerDependencies:
       '@bufbuild/protobuf': ^2.7.0
 
@@ -1720,12 +1720,12 @@ snapshots:
 
   '@bufbuild/protobuf@2.17.0': {}
 
-  '@connectrpc/connect-web@2.3.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.2(@bufbuild/protobuf@2.17.0))':
+  '@connectrpc/connect-web@2.4.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.0(@bufbuild/protobuf@2.17.0))':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
-      '@connectrpc/connect': 2.3.2(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect': 2.4.0(@bufbuild/protobuf@2.17.0)
 
-  '@connectrpc/connect@2.3.2(@bufbuild/protobuf@2.17.0)':
+  '@connectrpc/connect@2.4.0(@bufbuild/protobuf@2.17.0)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
 
