@@ -31,7 +31,7 @@
     "playwright": "1.66.0",
     "shadcn-svelte": "1.8.2",
     "svelte": "5.60.2",
-    "svelte-check": "4.7.9",
+    "svelte-check": "4.8.0",
     "svelte-sonner": "1.2.3",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
