@@ -32,7 +32,7 @@ require (
 	github.com/open-feature/go-sdk v1.20.1
 	github.com/open-feature/go-sdk-contrib/hooks/open-telemetry v0.3.8
 	github.com/open-feature/go-sdk-contrib/providers/ofrep v0.1.7
-	github.com/qdrant/go-client v1.20.4
+	github.com/qdrant/go-client v1.20.5
 	github.com/sahilm/fuzzy v0.1.3
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
