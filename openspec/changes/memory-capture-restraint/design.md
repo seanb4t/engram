@@ -54,7 +54,9 @@ Alternatives:
 ### D2: The digest reads a larger page and drops handoffs
 
 Each digest group reads 110 records, which is the 10 places of a group plus the page of D1. Prime
-drops each record with the tag `handoff` and keeps the first 10. A group that keeps 10 records is full. The list result carries the tags of each record, so prime needs no other call.
+drops each record with the tag `handoff` and keeps the first 10. A group that keeps 10 records is full.
+Prime sets this mark after the filter, from the records that it keeps and not from the page that it
+read. The list result carries the tags of each record, so prime needs no other call.
 
 explore.md C9 describes two reads in sequence: the handoffs first, then 10 plus their count. This
 design uses a fixed page, so the reads stay parallel. The result is the same while a scope holds
@@ -81,7 +83,8 @@ A full page gives `at least 100 live`. The id passes through the same sanitizer 
 server value of the primer. With no handoff, the primer has no line.
 
 The JSON document gets the key `handoffs` with `count`, `at_least` and `newest`. `newest` is the
-full short id. With a count of 0, the document omits it. The type follows the due count of
+same handle as the text line gives: the full short id, or the id of a record that has none. With a
+count of 0, the document omits it. The type follows the due count of
 the same file.
 
 ### D4: Remove the capability from the registry
@@ -89,8 +92,9 @@ the same file.
 The constant of `capture-nudge` and its six declarations leave `internal/surfaces/clients.go`.
 The text of the Codex `host-hooks` cell that says how to test it then names the session-primer
 step only. The
-conformance test drops its PostToolUse comparison, and its case of a declared hook without the
-hook removes the SessionStart hook. `task surfaces:gen` writes the reference page again. The
+conformance test drops its PostToolUse comparison. Its case of a declared hook without the hook
+replaces the hook events with one event that is not SessionStart. The plugin then still ships a
+hook, so the `host-hooks` cell stays true, and the case gives exactly one problem. `task surfaces:gen` writes the reference page again. The
 issues that the six declarations name stay open, because each one tracks other cells too.
 
 Alternative: keep the name with the level `none` for each client. The owner rejected it
@@ -116,7 +120,9 @@ for guidance on store precedence and memory capture, and the hook still gives bo
 `skill/engram/skills/curating-memory/SKILL.md` changes in these places:
 
 - The front matter description. It no longer names a capture nudge as a trigger, and a durable
-  fact that the user states is a trigger for a proposal, not for a store.
+  fact that the user states is a trigger for a proposal, not for a store. The description is 1503
+  characters today, and Claude Code cuts a description in its skill listing at 1536 characters, so
+  the new text stays at or below that limit.
 - The routing bullet that tells the agent to capture a fact the moment it is established.
 - The junk taxonomy. It gets the home test of explore.md C1.
 - A new section on the moment of a store: at once on a request of the user, and otherwise a
@@ -193,7 +199,7 @@ older binary gets the new text and the old digest. Rollback is a revert of the c
 
 ## Invariants
 
-- I1: No record with the tag `handoff` appears in a digest group, for any mix and any order of records in a scope. Enforced: `cmd/engram/prime.go`. Test: `TestPropertyPrimeDigestHasNoHandoff` in `cmd/engram/prime_test.go`, a property test that compares the digest with a model: the records without the tag, newest first, cut to 10.
+- I1: No record with the tag `handoff` appears in a digest group, for any mix and any order of records in a scope. Enforced: `cmd/engram/prime.go`. Test: `TestPropertyPrimeDigestHasNoHandoff` in `cmd/engram/prime_test.go`, a property test that compares the digest with a model: the records without the tag, newest first, cut to 10, and a group that is full exactly when the model keeps 10. The test draws 0 to 100 handoffs and 0 to 15 other records in a drawn order, some of them with no short id.
 - I2: The text primer and the JSON document give the same handoff count and the same newest id for the same store. Enforced: `cmd/engram/prime.go`. Test: `TestPropertyPrimeDigestHasNoHandoff` in `cmd/engram/prime_test.go`, which renders both forms from one drawn store.
 
 ## Not covered
