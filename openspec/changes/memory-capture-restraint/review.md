@@ -1,9 +1,9 @@
 ---
 verdict: approve
 phase: plan
-reviewed_at: 2026-12-18T21:56:31+00:00
-head: f69d2640fe24efd29821ac9eff157f6384ab11a2
-round: 2
+reviewed_at: 2026-12-18T21:57:39+00:00
+head: d26ddeb5fc9dbfa4bad34ec7b5ae276cfaa7d9af
+round: 3
 next_id: 13
 lenses:
   spec-lint: ok
@@ -56,6 +56,7 @@ None.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | plan | pass | 4d61d3eec2171b710eea35fe1a0e8e215f53ad01 | d7ab1311977958a6a4a1d17b26b3247c3d90fe05a8e5e2736950807921567462 | 40df94b04781 | changes-requested | 12 | 0 | 0 | 0 |  |
 | 2 | plan | check | f69d2640fe24efd29821ac9eff157f6384ab11a2 | a7e4fa3455f8088b0db8a33ea90a408ec46b3f84490751407e39d6de7db95811 | 40df94b04781 | approve | 0 | 0 | 0 | 0 |  |
+| 3 | plan | check | d26ddeb5fc9dbfa4bad34ec7b5ae276cfaa7d9af | 36ac6524f09b709a2def006f71ee03cfdbbd755015de1df6a7f86837289e34c3 | 40df94b04781 | approve | 0 | 0 | 0 | 0 |  |
 
 ## Judge
 
@@ -103,7 +104,7 @@ None.
 | openspec/changes/memory-capture-restraint/clarify.md | 9cf25623a34fcd387196158731286f320f6a9a81 |  |
 | openspec/changes/memory-capture-restraint/design.md | b4e427b76b12b3d48097c07bf43e355c5440e70a |  |
 | openspec/changes/memory-capture-restraint/explore.md | 6525112ddc8a639e25688190a150dc823dab5ef5 |  |
-| openspec/changes/memory-capture-restraint/proposal.md | 8ebe24f18857e2e16f59a0f592c14e2d134d2aa1 |  |
+| openspec/changes/memory-capture-restraint/proposal.md | b063cc546f91ad1991f6d9a9e27c03e9789cc85c |  |
 | openspec/changes/memory-capture-restraint/specs/client-capabilities/spec.md | 4c38b602f61b879fe288a9aa4320e7152559d246 |  |
 | openspec/changes/memory-capture-restraint/specs/session-primer/spec.md | feee36a5bddda8acdb9d9c66e527f6ec92ad4748 |  |
 | openspec/changes/memory-capture-restraint/tasks.md | sha256:456b459e2e605522c0c8db65c2b0220da9e1c27b303b24354d5fe35a6291750f |  |
