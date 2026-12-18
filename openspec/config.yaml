@@ -39,6 +39,8 @@ context: |
   - Files under openspec/ carry no SPDX header, and every Markdown file there must pass
     `task lint:markdown`.
 
+  Explore: in Claude Code, /sb-agent-skills:explore runs an exploration and keeps its record.
+
 rules:
   proposal:
     - Name the originating GitHub issue as `#NNN` under Why, or state that there
@@ -117,8 +119,9 @@ operations:
       - Store durable decisions and gotchas in engram when they are established,
         not at the end.
       - >-
-        Before the final task group, run /sb:openspec-review <change>
-        implementation and treat changes-requested as a blocker
+        After the last task outside the post-merge group, and before the change
+        merges, run /sb-agent-skills:openspec-review <change> implementation and
+        treat changes-requested as a blocker
   archive:
     guidance:
       - Check that the merged specs pass `task lint:markdown` before committing
@@ -126,5 +129,22 @@ operations:
       - Keep the completion summary concise.
       - >-
         Archive only with an implementation-phase review.md whose verdict is not
-        changes-requested; the sb plugin's gate refuses otherwise
+        changes-requested; the gate of the plugin refuses otherwise
+lifecycle:
+  actions:
+    explore-before-create:
+      instructions: >-
+        In Claude Code, run /sb-agent-skills:explore for this change, if no open
+        or ready record has its name. In another agent, go on.
+    explore-adopt:
+      instructions: >-
+        In Claude Code, adopt the ready record of this change into the new
+        change, as /sb-agent-skills:explore says. With no record, go on.
+  triggers:
+    - on: change.create.before
+      action: explore-before-create
+      mode: auto
+    - on: change.create.completed
+      action: explore-adopt
+      mode: auto
 skillsScope: project
