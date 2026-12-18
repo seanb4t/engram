@@ -41,51 +41,65 @@ context: |
 
 rules:
   proposal:
-    - Name the originating GitHub issue as `#NNN` under Why, or state that there is none.
+    - Name the originating GitHub issue as `#NNN` under Why, or state that there
+      is none.
     - State what is out of scope.
     - >-
-      Under Impact, name each surface as affected or deliberately unchanged: MCP tool schemas, Connect proto, CLI, console
-      (`ui/`), Helm chart, docs-site, and the engram skill.
+      Under Impact, name each surface as affected or deliberately unchanged: MCP
+      tool schemas, Connect proto, CLI, console (`ui/`), Helm chart, docs-site,
+      and the engram skill.
     - >-
-      Treat a change to the wire contract as a compatibility decision and say so: proto fields, MCP input schemas, error hint
-      codes, `ENGRAM_` config keys, and stored payload keys.
+      Treat a change to the wire contract as a compatibility decision and say
+      so: proto fields, MCP input schemas, error hint codes, `ENGRAM_` config
+      keys, and stored payload keys.
   specs:
-    - Specify externally observable behaviour only. Implementation detail belongs in design.md.
+    - Specify externally observable behaviour only. Implementation detail
+      belongs in design.md.
     - >-
-      Give every rejected input a scenario that names the failing `field` and the machine-stable `hint` code (docs-site `reference/errors.md`).
+      Give every rejected input a scenario that names the failing `field` and
+      the machine-stable `hint` code (docs-site `reference/errors.md`).
     - >-
-      For a requirement that affects recall, state the behaviour for each derived state (archived, superseded, expired, scheduled)
-      and for a caller who does not own the record.
+      For a requirement that affects recall, state the behaviour for each
+      derived state (archived, superseded, expired, scheduled) and for a caller
+      who does not own the record.
     - >-
-      State an invariant as a requirement that holds after any sequence of named operations. Where recall is involved, name
-      each derived state and the caller who does not own the record.
+      State an invariant as a requirement that holds after any sequence of named
+      operations. Where recall is involved, name each derived state and the
+      caller who does not own the record.
   design:
     - Record each alternative considered and why it was rejected.
     - >-
-      Give every new setting an `ENGRAM_` env-first key in `internal/config`, its default, its validation, and its Helm chart
-      value.
+      Give every new setting an `ENGRAM_` env-first key in `internal/config`,
+      its default, its validation, and its Helm chart value.
     - >-
-      Where the design rests on measured behaviour (Qdrant, an embedder, a provider), cite the measurement or mark it as a
-      measurement to take before shipping.
+      Where the design rests on measured behaviour (Qdrant, an embedder, a
+      provider), cite the measurement or mark it as a measurement to take before
+      shipping.
     - >-
-      Name the test kind for each requirement. For a stateful invariant, name the model that the test compares against.
+      Name the test kind for each requirement. For a stateful invariant, name
+      the model that the test compares against.
   tasks:
     - Give each task its own verification, as a command or an observable result.
     - >-
-      Give each scenario about owned application behaviour a scenario-test task, with the scenario title as the subtest or
-      `it` title. Give each tooling or configuration scenario a task that names the command or review step and records the
-      result. Give each invariant a property or state-machine task, and each new parser or sanitizer a fuzz target.
+      Give each scenario about owned application behaviour a scenario-test task,
+      with the scenario title as the subtest or `it` title. Give each tooling or
+      configuration scenario a task that names the command or review step and
+      records the result. Give each invariant a property or state-machine task,
+      and each new parser or sanitizer a fuzz target.
     - >-
-      Verify a task that runs a new Go test with `-v` and its `--- PASS: <name>` line, so a selector that matches nothing
-      cannot pass.
+      Verify a task that runs a new Go test with `-v` and its `--- PASS: <name>`
+      line, so a selector that matches nothing cannot pass.
     - >-
-      Add a regeneration task whenever a generated tree's source changes: `task proto:gen` for `proto/`, `task ui:build` for
-      `ui/`, `task surfaces:gen` for the surface catalog, and `task skills:vendor` for `skill/engram/skills/`.
+      Add a regeneration task whenever a generated tree's source changes: `task
+      proto:gen` for `proto/`, `task ui:build` for `ui/`, `task surfaces:gen`
+      for the surface catalog, and `task skills:vendor` for
+      `skill/engram/skills/`.
     - >-
-      Add tasks for the documentation that moves with the change: docs-site guides and reference, the engram skill, and the
-      CLAUDE.md memory contract.
+      Add tasks for the documentation that moves with the change: docs-site
+      guides and reference, the engram skill, and the CLAUDE.md memory contract.
     - >-
-      End with the quality gate: `task` (lint and test), plus `task chart:validate` when `charts/` changes.
+      End with the quality gate: `task` (lint and test), plus `task
+      chart:validate` when `charts/` changes.
 # Guidance for the apply and archive steps. Keep this comment, not a blank line, above
 # `operations`: yamlfmt 0.21.0 writes its blank-line marker into a folded scalar that a blank
 # line follows.
@@ -94,18 +108,23 @@ operations:
     guidance:
       - Work on a branch and open a PR. Never commit to `main`.
       - >-
-        Commit in coherent groups with Conventional Commits, and pass an explicit pathspec to `git commit`, because other
-        agents may share this working directory.
+        Commit in coherent groups with Conventional Commits, and pass an
+        explicit pathspec to `git commit`, because other agents may share this
+        working directory.
       - >-
-        Run `task ui:build` and `task chart:validate` yourself when `ui/` or `charts/` change. CI requires both and `task`
-        runs neither.
-      - Store durable decisions and gotchas in engram when they are established, not at the end.
+        Run `task ui:build` and `task chart:validate` yourself when `ui/` or
+        `charts/` change. CI requires both and `task` runs neither.
+      - Store durable decisions and gotchas in engram when they are established,
+        not at the end.
       - >-
-        Before the final task group, run /sb:openspec-review <change> implementation and treat changes-requested as a blocker
+        Before the final task group, run /sb:openspec-review <change>
+        implementation and treat changes-requested as a blocker
   archive:
     guidance:
-      - Check that the merged specs pass `task lint:markdown` before committing the archive.
+      - Check that the merged specs pass `task lint:markdown` before committing
+        the archive.
       - Keep the completion summary concise.
       - >-
-        Archive only with an implementation-phase review.md whose verdict is not changes-requested; the sb plugin's gate refuses
-        otherwise
+        Archive only with an implementation-phase review.md whose verdict is not
+        changes-requested; the sb plugin's gate refuses otherwise
+skillsScope: project
