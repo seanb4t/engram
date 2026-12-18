@@ -12,7 +12,7 @@ and on handoffs: in this repository, 5 of its 10 lines are handoffs.
 
 The design intent of engram is explicit, zero-junk and correctable. The capture guidance works
 against it, so this change replaces the guidance. The exploration record `explore.md` holds the
-facts and the decisions of the owner. There is no originating GitHub issue.
+facts and the decisions of the owner. This change comes from #1272.
 
 ## What Changes
 
