@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.36.0](https://github.com/seanb4t/engram/compare/v0.35.0...v0.36.0) (2026-12-19)
+
+
+### Features
+
+* store memories on request and keep handoffs out of the primer digest ([#1273](https://github.com/seanb4t/engram/issues/1273)) ([b9479cb](https://github.com/seanb4t/engram/commit/b9479cb9a202357b335106ee385bab969f58867d))
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1222](https://github.com/seanb4t/engram/issues/1222)) ([b9b2b94](https://github.com/seanb4t/engram/commit/b9b2b94387f09b212a687e07a69bf1a7c4d4b962))
+* **deps:** update all non-major dependencies ([#1245](https://github.com/seanb4t/engram/issues/1245)) ([663b581](https://github.com/seanb4t/engram/commit/663b58188eb14051261dadadecf0a4b471b7ac33))
+* **deps:** update all non-major dependencies ([#1254](https://github.com/seanb4t/engram/issues/1254)) ([d774309](https://github.com/seanb4t/engram/commit/d774309bf63e5b849cc8ef4444307cba9d6e0e5f))
+* **deps:** update module connectrpc.com/otelconnect to v0.12.1 ([#1247](https://github.com/seanb4t/engram/issues/1247)) ([50d7cdc](https://github.com/seanb4t/engram/commit/50d7cdc22c70e2535beeb7231efcb866356be584))
+* **deps:** update module github.com/charmbracelet/x/ansi to v0.12.1 ([#1266](https://github.com/seanb4t/engram/issues/1266)) ([6d8e7d9](https://github.com/seanb4t/engram/commit/6d8e7d9e39587c70a3b5dcdf137a850bf127809d))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.5 ([#1240](https://github.com/seanb4t/engram/issues/1240)) ([4a60ec9](https://github.com/seanb4t/engram/commit/4a60ec9bf593d1f7f093ce41e072bc41bf2fb6dc))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.8 ([#1263](https://github.com/seanb4t/engram/issues/1263)) ([8ff23b7](https://github.com/seanb4t/engram/commit/8ff23b75458d26f4133d125ffe0a0c6122d7f9c6))
+* **deps:** update module github.com/chromedp/cdproto to v0.161.9 ([#1275](https://github.com/seanb4t/engram/issues/1275)) ([7c70280](https://github.com/seanb4t/engram/commit/7c7028030c8d7650599208151e526e87d90c0a5d))
+* **deps:** update module github.com/qdrant/go-client to v1.20.4 ([#1256](https://github.com/seanb4t/engram/issues/1256)) ([e12e800](https://github.com/seanb4t/engram/commit/e12e800c2d841823b608824191b7c234457e828c))
+* **deps:** update module github.com/qdrant/go-client to v1.20.5 ([#1259](https://github.com/seanb4t/engram/issues/1259)) ([d13ddcf](https://github.com/seanb4t/engram/commit/d13ddcf6e49ea4fb13e24ce607d182d304cfc424))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#1250](https://github.com/seanb4t/engram/issues/1250)) ([3a0b7f7](https://github.com/seanb4t/engram/commit/3a0b7f7eb16305818efe7db1e931caa29e3ad064))
+
 ## [0.35.0](https://github.com/seanb4t/engram/compare/v0.34.1...v0.35.0) (2026-12-12)
 
 
