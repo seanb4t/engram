@@ -1578,10 +1578,8 @@ func TestPropertyPrimeDigestHasNoHandoff(t *testing.T) {
 		}
 		isHandoff = rapid.Permutation(isHandoff).Draw(rt, "order")
 
-		var (
-			spine                   []*engramv1.Memory
-			wantGroup, wantHandoffs []string
-		)
+		spine := make([]*engramv1.Memory, 0, len(isHandoff))
+		var wantGroup, wantHandoffs []string
 		for i, handoff := range isHandoff {
 			m := &engramv1.Memory{Id: fmt.Sprintf("uuid-%03d", i), ShortId: fmt.Sprintf("rec%07d", i), Summary: "record", Scope: primeRepoScope}
 			if rapid.IntRange(0, 9).Draw(rt, "no short id") == 0 {
@@ -1607,8 +1605,9 @@ func TestPropertyPrimeDigestHasNoHandoff(t *testing.T) {
 			rt.Fatalf("JSON primer: %v", err)
 		}
 
-		var textGroup []string
-		for _, m := range groupLine.FindAllStringSubmatch(text, -1) {
+		groupLines := groupLine.FindAllStringSubmatch(text, -1)
+		textGroup := make([]string, 0, len(groupLines))
+		for _, m := range groupLines {
 			textGroup = append(textGroup, m[1])
 		}
 		jsonGroup, _, _, jsonFull := primeDigestDoc(t, jsonOut)
