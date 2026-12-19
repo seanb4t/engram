@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-19T01:29:52+00:00
-head: 77cbb29232b71cb730c606912300c596091e9bff
-round: 4
+reviewed_at: 2026-12-19T01:54:09+00:00
+head: 2cc6acf0dc30b3e9ab5663bdf7c3976cd42d2881
+round: 5
 next_id: 15
 lenses:
   spec-lint: not-applicable
@@ -19,7 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-13 | verify | blocker | in-change | The read check of task 4.1 says that a reader learns an agent stores at once only on a request of the user, and that each other fact is a proposal. At head, the section Proposing a rule of curating-memory still tells the agent to store a rule-declined decision record as soon as the user declines a rule. That is a store with no request and no yes. It contradicts the When to store section and the ask of proposal.md: the agent stores at once on a request "and in no other case". | tasks.md > 4. The capture rule — "a reader learns that a fact with a home does not go to engram and what counts as a home, that an agent stores at once on" | In skill/engram/skills/curating-memory/SKILL.md, step 4 of Proposing a rule and the paragraph at line 143: either drop the rule-declined store, or make it a proposal that waits for a yes, as When to store says for each other fact. Run task skills:vendor so internal/skills/data/curating-memory/SKILL.md follows. |  | severity? should-fix 0.69 | unmet-requirement |
 
 ## Repeats
 
@@ -37,10 +36,11 @@ None.
 | 2 | plan | check | f69d2640fe24efd29821ac9eff157f6384ab11a2 | a7e4fa3455f8088b0db8a33ea90a408ec46b3f84490751407e39d6de7db95811 | 40df94b04781 | approve | 0 | 0 | 0 | 0 |  |
 | 3 | plan | check | d26ddeb5fc9dbfa4bad34ec7b5ae276cfaa7d9af | 36ac6524f09b709a2def006f71ee03cfdbbd755015de1df6a7f86837289e34c3 | 40df94b04781 | approve | 0 | 0 | 0 | 0 |  |
 | 4 | implementation | pass | 77cbb29232b71cb730c606912300c596091e9bff | fc7e3bf985718922327e42fcd24f862882e631341a915ab21cb01bbef717ea11 | 40df94b04781 | changes-requested | 1 | 0 | 0 | 12 |  |
+| 5 | implementation | retry | 2cc6acf0dc30b3e9ab5663bdf7c3976cd42d2881 | fc7e3bf985718922327e42fcd24f862882e631341a915ab21cb01bbef717ea11 | 40df94b04781 | approve | 0 | 0 | 0 | 1 |  |
 
 ## Judge
 
-judge: 2 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -102,62 +102,62 @@ None.
 
 ## Verification runs
 
-- exit 0: `go test -v ./cmd/engram -run 'TestPrimeHandoffs|TestPrimeRequestShape|TestPrimeUserTierDigest'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run 'TestPrimeHandoffs|TestPrimeOutputFormats'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run 'TestPrimeDigestLeavesOutHandoffs|TestPrimeRequestShape|TestPrimeFullSpineFooter|TestPrimeUserTierDigest'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPropertyPrimeDigestHasNoHandoff` (round 4)
-- exit 0: `go build -o /tmp/engram-change ./cmd/engram` (round 4)
-- exit 0: `task surfaces:gen && go test -v ./internal/surfaces -run TestValidateClients` (round 4)
-- exit 0: `go test -v ./internal/setupgen -run TestClientCapabilityConformance && task test:python && task license:check` (round 4)
-- exit 0: `go test ./internal/surfaces ./internal/setupgen ./cmd/engram` (round 4)
-- exit 0: `task skills:vendor && go test ./internal/skills && awk '/^description:/ { exit (length($0) > 1549) }' skill/engram/skills/curating-memory/SKILL.md` (round 4)
-- exit 0: `task test:python && task lint` (round 4)
-- exit 0: `task surfaces:gen && go test ./internal/server ./internal/surfaces ./cmd/engram` (round 4)
-- exit 0: `openspec validate --all` (round 4)
-- exit 0: `gh issue list --search "second scan capture in:title" --state open --json number,title,body` (round 4)
-- exit 0: `task` (round 4)
-- exit 0: `go test -v ./internal/surfaces -run 'TestValidateClients/Complete table'` (round 4)
-- exit 0: `go test -v ./internal/surfaces -run 'TestValidateClients/Missing pair'` (round 4)
-- exit 0: `go test -v ./internal/surfaces -run 'TestValidateClients/Duplicate pair'` (round 4)
-- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Declared hook without the hook'` (round 4)
-- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Supported hook cell without a plugin'` (round 4)
-- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Shipped adapter declared as none'` (round 4)
-- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Skills delivery agrees with setup'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Live_handoffs` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/No_handoff` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Derived_states_are_not_counted` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Handoffs_of_another_caller` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/A_handoff_outside_the_spine_scope` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Full_handoff_page` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/The_handoff_read_fails` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeDigestLeavesOutHandoffs/Handoff_records_are_left_out` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeDigestLeavesOutHandoffs/Handoffs_do_not_shorten_a_full_group` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeDigestLeavesOutHandoffs/A_handoff_in_the_workspace_or_the_user_scope` (round 4)
 - exit 0: `go test -v ./cmd/engram -run 'TestPrimeDigestLeavesOutHandoffs/Another_caller'"'"'s_shared_handoff'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeOrderAndOriginSource` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeStdinNeverRead` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeDue/The_due_line_comes_before_the_catalog_line` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/The_handoff_line_comes_before_the_due_line` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeFullSpineFooter` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Full_spine` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Derived_states_are_not_shown` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Records_the_caller_does_not_own` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Empty_workspace_overlay` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeEmptyOverlayOmitted` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/User-wide_group` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Full_user-wide_group` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/User-wide_derived_states_and_other_owners` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Spine_override_names_the_user_scope` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/piped_output_stays_text` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/json_on_request` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeLinkedWorktreeJSON` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeRejections/unknown_output_format` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeDue/JSON_carries_the_due_count` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/JSON_carries_the_handoff_count` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/JSON_with_no_handoff` (round 4)
-- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Evidence path does not exist'` (round 4)
-- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Evidence path does not exist/outside the repository'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run "TestPrimeDigestLeavesOutHandoffs/Another_caller's_shared_handoff"` (round 4)
+- exit 0: `go test -v ./cmd/engram -run 'TestPrimeHandoffs|TestPrimeRequestShape|TestPrimeUserTierDigest'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run 'TestPrimeHandoffs|TestPrimeOutputFormats'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run 'TestPrimeDigestLeavesOutHandoffs|TestPrimeRequestShape|TestPrimeFullSpineFooter|TestPrimeUserTierDigest'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPropertyPrimeDigestHasNoHandoff` (round 5)
+- exit 0: `go build -o /tmp/engram-change ./cmd/engram` (round 5)
+- exit 0: `task surfaces:gen && go test -v ./internal/surfaces -run TestValidateClients` (round 5)
+- exit 0: `go test -v ./internal/setupgen -run TestClientCapabilityConformance && task test:python && task license:check` (round 5)
+- exit 0: `go test ./internal/surfaces ./internal/setupgen ./cmd/engram` (round 5)
+- exit 0: `task skills:vendor && go test ./internal/skills && awk '/^description:/ { exit (length($0) > 1549) }' skill/engram/skills/curating-memory/SKILL.md` (round 5)
+- exit 0: `task test:python && task lint` (round 5)
+- exit 0: `task surfaces:gen && go test ./internal/server ./internal/surfaces ./cmd/engram` (round 5)
+- exit 0: `openspec validate --all` (round 5)
+- exit 0: `gh issue list --search "second scan capture in:title" --state open --json number,title,body` (round 5)
+- exit 0: `task` (round 5)
+- exit 0: `go test -v ./internal/surfaces -run 'TestValidateClients/Complete table'` (round 5)
+- exit 0: `go test -v ./internal/surfaces -run 'TestValidateClients/Missing pair'` (round 5)
+- exit 0: `go test -v ./internal/surfaces -run 'TestValidateClients/Duplicate pair'` (round 5)
+- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Declared hook without the hook'` (round 5)
+- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Supported hook cell without a plugin'` (round 5)
+- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Shipped adapter declared as none'` (round 5)
+- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Skills delivery agrees with setup'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Live_handoffs` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/No_handoff` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Derived_states_are_not_counted` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Handoffs_of_another_caller` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/A_handoff_outside_the_spine_scope` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/Full_handoff_page` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/The_handoff_read_fails` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeDigestLeavesOutHandoffs/Handoff_records_are_left_out` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeDigestLeavesOutHandoffs/Handoffs_do_not_shorten_a_full_group` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeDigestLeavesOutHandoffs/A_handoff_in_the_workspace_or_the_user_scope` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeOrderAndOriginSource` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeStdinNeverRead` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeDue/The_due_line_comes_before_the_catalog_line` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeHandoffs/The_handoff_line_comes_before_the_due_line` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeFullSpineFooter` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Full_spine` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Derived_states_are_not_shown` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Records_the_caller_does_not_own` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Empty_workspace_overlay` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeEmptyOverlayOmitted` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/User-wide_group` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Full_user-wide_group` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/User-wide_derived_states_and_other_owners` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeUserTierDigest/Spine_override_names_the_user_scope` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/piped_output_stays_text` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/json_on_request` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeLinkedWorktreeJSON` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeRejections/unknown_output_format` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeDue/JSON_carries_the_due_count` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/JSON_carries_the_handoff_count` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats/JSON_with_no_handoff` (round 5)
+- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Evidence path does not exist'` (round 5)
+- exit 0: `go test -v ./internal/setupgen -run 'TestClientCapabilityConformance/Evidence path does not exist/outside the repository'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run "TestPrimeDigestLeavesOutHandoffs/Another_caller's_shared_handoff"` (round 5)
 
 ## Dropped
 
@@ -165,17 +165,10 @@ None.
 
 ## Lens notes
 
-- verify: Each client declares each capability once: the registry at head holds the 6 clients and the 9 capabilities, and capture-nudge is gone from all Go code and from the generated reference/clients.md. The count of 54 in Complete table fails if the capability or its six declarations come back.
-- verify: Declarations agree with our own adapters: Declared hook without the hook sets the hook events to Stop. claude-code session-primer then fails, host-hooks stays true, and the codex cells are unknown, so the case gives exactly one problem, as task 3.2 asks. No case of the conformance test can pass with its check removed: each check is the only code that yields its problem.
-- verify: The read checks of tasks 2.4 (guides/cli.md), 3.4 (guides/plugin.md, guides/upgrade.md), 4.2 (session-start-memory-recall), 4.3 (internal/server/tools.go, reference/tools.md) and 4.4 (openspec/config.yaml, CLAUDE.md) hold at head.
-- verify: Task 5.1 verifies by the output of gh issue list, which is not a read of a repository path, so it is not a read check of this batch.
-- verify: openspec/specs/client-capabilities/spec.md still names capture-nudge. The archive of the change applies the delta, so this is expected before the archive.
-- verify: Stale __pycache__ files of the removed test test_posttooluse_memory_capture_nudge.py sit under skill/engram/hooks/tests/__pycache__. They are untracked build output, not part of the change.
-- verify: D1, D2 and D3 match the code at head: a parallel handoff read of 100 on the spine scope, digest pages of 110 filtered before the full mark, the Handoffs line between the digest and the due line, and the handoffs JSON key with newest omitted at count 0.
-- verify: I1 and I2 are enforced in cmd/engram/prime.go (primeDigest, fetchPrimeRecall) and tested by TestPropertyPrimeDigestHasNoHandoff, which draws 0 to 100 handoffs and 0 to 15 other records, so every drawn store stays within the 110 page the design guarantees.
-- verify: The digest filter depends on the server returning tags in the compact list shape; the store's summaryView excludes only content and citations (internal/store/boundedread.go:307), so tags reach prime.
-- verify: The handoff read failure subtest asserts the exit code and empty stdout but not the stderr text; stderr comes from the shared CLI error path, which other failure tests already exercise.
-- verify: The new tests have no waits: each primeRun returns after wg.Wait in fetchPrimeRecall, and listAnswered is incremented before the stub writes its response.
+- verify: Retry of row R-13 only; the retry requirements line names none, so no requirement is graded and no matrix row is written.
+- verify: R-13 is fixed at head: Proposing a rule of skill/engram/skills/curating-memory/SKILL.md now says 'On no, store nothing' (line 137) and 'A decline is recorded only when the user asks for it' (line 142), which treats the ask as a request to remember; the backfill sweep (line 289) says 'Store nothing, unless the user asked you to record declines'.
+- verify: The vendored copy internal/skills/data/curating-memory/SKILL.md carries the same text at lines 137, 142 and 289.
+- verify: No other line of the skill tells an agent to store at once without a request: the matches for 'at once' are the description (store at once only when the user asks), the decline record on an ask, and an unrelated supersede rejection note.
 
 ## Ledger
 
@@ -193,7 +186,7 @@ None.
 | R-10 | 1 | 4 | should-fix | in-change | false-test | ["artifact",["design.md","D2: The digest reads a larger page and drops handoffs"],"The result is the same while a scope holds at most 100 live handoffs."] | resolved | resolved in round 4 from fixed f69d2640fe24efd29821ac9eff157f6384ab11a2 | 1 |  |  | D2 guarantees the digest is right while a scope holds at most 100 handoffs, but every planned digest case holds 5 or fewer handoffs, and task 2.2 names no generator bounds, so the 110 page edge is never reached. |
 | R-11 | 1 | 4 | suggestion | in-change |  | ["artifact",["design.md","Invariants"],"I2: The text primer and the JSON document give the same handoff count and the same newest id for the same store."] | resolved | resolved in round 4 from fixed f69d2640fe24efd29821ac9eff157f6384ab11a2 | 1 |  | severity? should-fix 0.63 | A newest handoff without a short_id renders as its UUID in text through primeHandle, but D3 makes the JSON newest the short id and omits an empty one, so I2 breaks for such a record, and Not covered does not list it. |
 | R-12 | 1 | 4 | suggestion | in-change |  | ["artifact",["design.md","D7: The rule in the skill"],"a durable fact that the user states is a trigger for a proposal, not for a store."] | resolved | resolved in round 4 from fixed f69d2640fe24efd29821ac9eff157f6384ab11a2 | 1 |  | severity? should-fix 0.63 | D7 rewrites the curating-memory description, which is about 1500 characters today, against the 1536-character listing cap of Claude Code; nothing checks the length, so added proposal text can push its last triggers past the cap. |
-| R-13 | 4 | 4 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","4. The capture rule"],"a reader learns that a fact with a home does not go to engram and what counts as a home, that an agent stores at once only on a request of the user, that each other fact is a proposal"] | fixed | 5a219fe9efacaac48352c13eb9b9346e24bd04c2 | 4 |  | severity? should-fix 0.69 | The read check of task 4.1 says that a reader learns an agent stores at once only on a request of the user, and that each other fact is a proposal. At head, the section Proposing a rule of curating-memory still tells the agent to store a rule-declined decision record as soon as the user declines a rule. That is a store with no request and no yes. It contradicts the When to store section and the ask of proposal.md: the agent stores at once on a request "and in no other case". |
+| R-13 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["tasks.md","4. The capture rule"],"a reader learns that a fact with a home does not go to engram and what counts as a home, that an agent stores at once only on a request of the user, that each other fact is a proposal"] | resolved | resolved in round 5 from fixed 5a219fe9efacaac48352c13eb9b9346e24bd04c2 | 4 |  | severity? should-fix 0.69 | The read check of task 4.1 says that a reader learns an agent stores at once only on a request of the user, and that each other fact is a proposal. At head, the section Proposing a rule of curating-memory still tells the agent to store a rule-declined decision record as soon as the user declines a rule. That is a store with no request and no yes. It contradicts the When to store section and the ask of proposal.md: the agent stores at once on a request "and in no other case". |
 
 ## Reviewed files
 
@@ -211,7 +204,7 @@ None.
 | docs-site/src/content/docs/reference/tools.md | bb0c8d476fcbbeac923dfb1e75603c14a75183ca | sha256:77b1fb395d029055dedc107348d60c6df18f629ece700f4bd59f57831c457750 |
 | internal/server/tools.go | 53566c89d2850c719c45a9e2505de6032eb03fe3 | sha256:d3b34c5ad722481eb96d82891140d63c8be5910481e2968700fe1e198759f6ec |
 | internal/setupgen/clients_conformance_test.go | 86e02290aa2e2072d6e7ff1824b72a79dccb8443 | sha256:e7d21ff0474317f290865793a6bcb3f2390ee248319aedd326fd53b3b436aee7 |
-| internal/skills/data/curating-memory/SKILL.md | bf20ab107ed461671b8ab29e16099a79b4a545de | sha256:877239f86a920cb5114ab8e266b8adb55859115b3ec61e455a1f2a6d39fbaa35 |
+| internal/skills/data/curating-memory/SKILL.md | 814377624154f6283a1eb70d85da2f5bddc54c07 | sha256:bf21275a3c21a6eced823aac159dd9368cc10faa94443d499e75d36c22fbf0f5 |
 | internal/surfaces/clients.go | 7f995c7728506cf9ea2c42e0f50eb3ee45ae7d38 | sha256:4bf94e584fe184ad910c848fceb5b1993647500ec1a3e6d5e2740b7724ed3f0e |
 | internal/surfaces/clients_test.go | a0a93eee0d2284d19455c9477e2250738f0c6164 | sha256:2bea1d5bded817eae68b2b5ebe203be38110fc173337f4cb00d06983bf396b54 |
 | internal/surfacesgen/main_test.go | 00c7428ee8f8fab88e3d516dc94c68216466b7f2 | sha256:206a81d033757e2c77882b732cc99203a6f49526565f34eee40d08b5f7b53b37 |
@@ -231,7 +224,7 @@ None.
 | skill/engram/hooks/tests/test_plugin_config.py | 099e530dc43ffa3627b47dade3901b57e83b3a37 | sha256:46533d54d4409c528beea5523f088a24d8e49c82969c7301aa52353f75a6f0d3 |
 | skill/engram/hooks/tests/test_posttooluse_memory_capture_nudge.py | absent | sha256:5de5fc0c069b08a130034439ca7cfe9195ec490ab8d7c1c632a959d0590af50d |
 | skill/engram/hooks/tests/test_session_start_memory_recall.py | 99daf44825cac1f1a965e23ff33a189c352bddc4 | sha256:20b771b913950cfece040286b693b3f21c89417cf37461847afbd122c9b287ae |
-| skill/engram/skills/curating-memory/SKILL.md | bf20ab107ed461671b8ab29e16099a79b4a545de | sha256:877239f86a920cb5114ab8e266b8adb55859115b3ec61e455a1f2a6d39fbaa35 |
+| skill/engram/skills/curating-memory/SKILL.md | 814377624154f6283a1eb70d85da2f5bddc54c07 | sha256:bf21275a3c21a6eced823aac159dd9368cc10faa94443d499e75d36c22fbf0f5 |
 
 ## Plan review (2026-12-18)
 
