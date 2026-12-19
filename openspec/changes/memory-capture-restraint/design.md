@@ -137,13 +137,15 @@ for guidance on store precedence and memory capture, and the hook still gives bo
 
 `task skills:vendor` writes the vendored copy.
 
-### D8: One sentence in the tool description
+### D8: The rule in the tool description
 
-The description of `store_memory` in `internal/server/tools.go` gets one sentence: store on a
-request of the user or after a yes, and not a fact that a spec, a design, the code, an
-instruction file or an open issue holds. The input schema does not change. The other write tools
-keep their descriptions, because the skill covers them and their descriptions hold no capture
-guidance today.
+The description of `store_memory` in `internal/server/tools.go` gets the rule in short: store on
+a request of the user or after a yes, and not a fact that a spec, a design, the code, an
+instruction file or an open issue holds. It also says not to store what a pull request or a
+commit records as done, and that a standing decision about what to do next is not such a fact.
+A client without the plugin reads only this description, so it must hold the whole home test.
+The input schema does not change. The other write tools keep their descriptions, because the
+skill covers them and their descriptions hold no capture guidance today.
 
 ### D9: Documents and follow-up
 
