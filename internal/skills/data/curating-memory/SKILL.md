@@ -134,19 +134,21 @@ Only the user blesses a rule.
    note and any record with a `url` citation. Do not propose such a record as
    a rule. The server rejects `store_rule` on it, and rejects `category=rule`
    on a write that carries external origin.
-4. On yes, call `store_rule` and cite the resulting `short_id`. On no, record
-   the decline as below. The fact can still be an ordinary `gotcha` or
-   `convention` under the rule of When to store. It just is not normative
-   ground truth. With no answer, store nothing and do not repeat the
-   proposal.
+4. On yes, call `store_rule` and cite the resulting `short_id`. On no, store
+   nothing. The fact can still be an ordinary `gotcha` or `convention` under
+   the rule of When to store. It just is not normative ground truth. With no
+   answer, store nothing and do not repeat the proposal.
 
-On a decline, store an ordinary memory with `category: decision`, tag
-`rule-declined`, `source: user-said`, in the spine scope. Its content states
-three things: what was proposed as a rule, that the user declined **rule
-status** for it and when, and that the underlying fact remains true and stays
-where it is. This is `decision`, not `gotcha` — a decline filed as a gotcha
-would be re-enumerated by the one-time backfill sweep and re-proposed, which
-is exactly the nag this record exists to prevent.
+A decline is recorded only when the user asks for it, for example with "do
+not ask again". That ask is a request to remember, so store the decline record
+at once: an ordinary memory with `category: decision`, tag `rule-declined`,
+`source: user-said`, in the spine scope. Its content states three things: what
+was proposed as a rule, that the user declined **rule status** for it and
+when, and that the underlying fact remains true and stays where it is. This is
+`decision`, not `gotcha` — a decline filed as a gotcha would be re-enumerated
+by the one-time backfill sweep and re-proposed, which is exactly the nag this
+record exists to prevent. Without that ask, a later session can propose the
+same rule one more time.
 
 Before proposing, check whether the `search_memory` you already ran surfaced
 a record tagged `rule-declined` covering this concern — if it did, do not
@@ -284,13 +286,15 @@ this on a cadence is the nag the decline record exists to prevent.
      does not carry. That deletion is its own user decision — never fold it
      into the rule proposal, and never perform it because the bless implied
      it.
-   - **Decline.** The user says no. Store the decline record exactly as
+   - **Decline.** The user says no. Store nothing, unless the user asked you
+     to record declines. Then store the decline record exactly as
      `### Proposing a rule` specifies (`category: decision`, tag
      `rule-declined`). Leave the source record untouched — a decline is
      about rule status, not about the fact.
 5. **Report a summary.** Each candidate's `short_id` and its outcome —
-   blessed with the new rule's `short_id`, declined with the decline
-   record's `short_id`, or skipped and why — plus which source records were
+   blessed with the new rule's `short_id`, declined (with the `short_id` of
+   the decline record when the user asked for one), or skipped and why — plus
+   which source records were
    deleted. Cite `short_id`s throughout.
 
 The sweep proposes, it never promotes: a sweep of twenty candidates is twenty
