@@ -36,8 +36,8 @@ feeds the conformance test, the generated reference page and the `capabilities` 
 ### D1: One handoff read on the spine scope
 
 `engram prime` makes one more `ListMemories` call: the spine scope, the tag `handoff`, and a page
-of 100 records. It runs beside the other reads. The count is the size of the page, and the newest
-handoff is its first record. A full page makes the count a lower bound, as the due read does. The
+of 1 record. It runs beside the other reads. The count is the `total` of the answer, which the
+server counts exactly over the filter of the page, and the newest handoff is the one record. The
 read uses the recall gate and the owner rules of every other list, so it asks for no derived
 state. If the read fails, prime fails, as the requirement "Prime failures" states for a server
 call. The due read stays the only exception.
@@ -46,6 +46,9 @@ Alternatives:
 
 - `ListTags` for an exact count. Rejected, because the id of the newest handoff then needs a
   second read.
+- A page of 100 handoffs, with the size of the page as the count and a lower-bound mark for a
+  full page. The first implementation did this. The suite review found that the list answer
+  already carries the exact total, and the owner chose the total.
 - Count the handoffs inside the digest read. Rejected, because a handoff that is older than the
   page is then not counted.
 - Read the workspace scope too. Rejected, because the handoff convention stores a handoff in the
@@ -53,10 +56,11 @@ Alternatives:
 
 ### D2: The digest reads a larger page and drops handoffs
 
-Each digest group reads 110 records, which is the 10 places of a group plus the page of D1. Prime
-drops each record with the tag `handoff` and keeps the first 10. A group that keeps 10 records is full.
-Prime sets this mark after the filter, from the records that it keeps and not from the page that it
-read. The list result carries the tags of each record, so prime needs no other call.
+Each digest group reads 110 records, which is the 10 places of a group plus room for 100
+handoffs. Prime drops each record with the tag `handoff` and keeps the first 10. A group that keeps
+10 records is full. If the page that prime read was full, the group is also full, because older
+records can then exist that prime did not read. The list result carries the tags of each record,
+so prime needs no other call.
 
 explore.md C9 describes two reads in sequence: the handoffs first, then 10 plus their count. This
 design uses a fixed page, so the reads stay parallel. The result is the same while a scope holds
@@ -79,13 +83,12 @@ The text primer gets one line after the digest groups and before the due line:
 Handoffs: 5 live in this repository, newest h1ts0v91hh.
 ```
 
-A full page gives `at least 100 live`. The id passes through the same sanitizer as each other
-server value of the primer. With no handoff, the primer has no line.
+The id passes through the same sanitizer as each other server value of the primer. With no
+handoff, the primer has no line.
 
-The JSON document gets the key `handoffs` with `count`, `at_least` and `newest`. `newest` is the
-same handle as the text line gives: the full short id, or the id of a record that has none. With a
-count of 0, the document omits it. The type follows the due count of
-the same file.
+The JSON document gets the key `handoffs` with `count` and `newest`. `newest` is the same handle
+as the text line gives: the full short id, or the id of a record that has none. With a count of
+0, the document omits it.
 
 ### D4: Remove the capability from the registry
 
@@ -204,7 +207,7 @@ older binary gets the new text and the old digest. Rollback is a revert of the c
 
 ## Not covered
 
-- A scope whose newest 110 records hold more than 100 handoffs. The digest can then show fewer than 10 records while older records exist. A handoff expires after 14 days, so a scope does not reach this number in normal use.
+- A scope whose newest 110 records hold more than 100 handoffs. Its group then shows fewer than 10 records and the note that older records exist, and prime reads no second page to fill the group. A handoff expires after 14 days, so a scope does not reach this number in normal use.
 - A handoff that its writer stored without the tag `handoff`. Prime treats it as any other record.
 - Whether an agent follows the new text. The second scan measures it after the release.
 - The fallback path of the session-start hook, with no `engram` binary. The agent then lists the records itself, handoffs included, and gets no handoff line.

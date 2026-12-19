@@ -992,11 +992,12 @@ The primer has these parts, in this order:
    user's record shows only when it is `shared`. The digest leaves out each
    record with the tag `handoff`, in each group. A handoff is a record that
    one session leaves for the next one, so it takes no place of a group.
+   prime reads 110 records for a group. If more than 100 of them are
+   handoffs, the group shows fewer than 10 records and the same note.
 4. **The handoff line.** It counts the records with the tag `handoff` that
    you can recall in the spine scope, and gives the full `short_id` of the
-   newest one. Fetch it with `engram get <short_id>`. prime reads one page of
-   100 handoffs. When that page is full, the line says "at least" before the
-   count. When the spine scope holds no such record, this part is not shown.
+   newest one. Fetch it with `engram get <short_id>`. The count is exact.
+   When the spine scope holds no such record, this part is not shown.
    A handoff in another scope does not count. With the default spine, that
    is a handoff in the workspace scope or the `user` scope.
 5. **The due line.** It counts your due records in scopes other than the
@@ -1107,8 +1108,8 @@ engram prime --output json | jq '.spine, .rule_scopes'
 | `rule_enforcement` | `{"level": ..., "line": ...}`, or `null` when the primer lists no rule |
 | `rules` | The rules, in the record shape that `engram list` writes |
 | `memories.spine`, `memories.overlay`, `memories.user` | The digest records, in the same shape |
-| `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | `true` when the group holds 10 records, so older records exist. This is the JSON form of the full-group note. |
-| `handoffs` | `{"count": ..., "at_least": ..., "newest": ...}`: the handoffs of the spine scope. `count` is `0` when the handoff line is not shown, and the document then has no `newest`. `at_least` is `true` when the page of 100 is full. `newest` is the `short_id` of the newest handoff, or its `id` for a record with no `short_id`. |
+| `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | The JSON form of the note that older records exist. When the group ends with that note, the value is `true`. |
+| `handoffs` | `{"count": ..., "newest": ...}`: the handoffs of the spine scope. `count` is exact. When the handoff line is not shown, `count` is `0` and the document has no `newest`. `newest` is the `short_id` of the newest handoff, or its `id` for a record with no `short_id`. |
 | `due` | `{"count": ..., "scopes": [...], "at_least": ..., "error": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. `count` `0` with `at_least` `true` means that the count is unknown. `error` names the failure of the due read, and is absent when the read succeeded. |
 | `catalog_command` | `engram catalog` |
 

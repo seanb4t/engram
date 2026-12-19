@@ -31,8 +31,8 @@ const (
 )
 
 // primeFixture is a stub server holding rules and memories by scope. It
-// honours ListMemories' tags filter and limit, as the server does, and
-// records every request it receives.
+// honours ListMemories' tags filter and limit and gives the total before
+// the limit, as the server does, and records every request it receives.
 type primeFixture struct {
 	rules    map[string][]*engramv1.Memory
 	memories map[string][]*engramv1.Memory
@@ -79,13 +79,14 @@ func (f *primeFixture) start(t *testing.T) string {
 					mems = append(mems, m)
 				}
 			}
+			total := uint64(len(mems))
 			if limit := int(req.GetLimit()); limit > 0 && len(mems) > limit {
 				mems = mems[:limit]
 			}
 			f.mu.Lock()
 			f.listAnswered++
 			f.mu.Unlock()
-			return &engramv1.ListMemoriesResponse{Memories: mems}, nil
+			return &engramv1.ListMemoriesResponse{Memories: mems, Total: total}, nil
 		},
 		listRulesFn: func(_ context.Context, req *engramv1.ListRulesRequest) (*engramv1.ListRulesResponse, error) {
 			f.mu.Lock()
@@ -639,8 +640,8 @@ func TestPrimeOutputFormats(t *testing.T) {
 		f.memories[primeRepoScope] = append(primeHandoffMems(2, primeRepoScope), f.memories[primeRepoScope]...)
 		out, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
 		wantExit(t, err, exitOK)
-		if h := primeHandoffsDoc(t, out); h.Count == nil || *h.Count != 2 || h.AtLeast == nil || *h.AtLeast || h.Newest == nil || *h.Newest != "hand000000" {
-			t.Errorf("handoffs is not a count of 2, no lower bound and the newer record:\n%s", out)
+		if h := primeHandoffsDoc(t, out); h.Count == nil || *h.Count != 2 || h.Newest == nil || *h.Newest != "hand000000" {
+			t.Errorf("handoffs is not a count of 2 and the newer record:\n%s", out)
 		}
 	})
 
@@ -657,9 +658,8 @@ func TestPrimeOutputFormats(t *testing.T) {
 // primeHandoffsDoc decodes the handoffs key of the JSON primer. A nil field
 // means that the document does not hold that key.
 func primeHandoffsDoc(t *testing.T, out string) (h struct {
-	Count   *int    `json:"count"`
-	AtLeast *bool   `json:"at_least"`
-	Newest  *string `json:"newest"`
+	Count  *int    `json:"count"`
+	Newest *string `json:"newest"`
 }) {
 	t.Helper()
 	var doc struct {
@@ -1305,7 +1305,7 @@ func TestPrimeHandoffs(t *testing.T) {
 	wantRequest := func(t *testing.T, f *primeFixture, spine string) {
 		t.Helper()
 		reqs := f.handoffReqs()
-		want := &engramv1.ListMemoriesRequest{Scope: spine, Tags: []string{primeHandoffTag}, Limit: 100}
+		want := &engramv1.ListMemoriesRequest{Scope: spine, Tags: []string{primeHandoffTag}, Limit: 1}
 		if len(reqs) != 1 || !proto.Equal(reqs[0], want) {
 			t.Fatalf("handoff requests = %v, want exactly %v", reqs, want)
 		}
@@ -1369,18 +1369,18 @@ func TestPrimeHandoffs(t *testing.T) {
 		wantNoLine(t, out)
 	})
 
-	t.Run("Full handoff page", func(t *testing.T) {
+	t.Run("The count is exact for many handoffs", func(t *testing.T) {
 		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
 		f := defaultPrimeFixture()
-		f.memories[primeRepoScope] = primeHandoffMems(101, primeRepoScope)
+		f.memories[primeRepoScope] = primeHandoffMems(150, primeRepoScope)
 		out, err := primeRun(t, repo, nil, "--server", f.start(t))
 		wantExit(t, err, exitOK)
-		wantInOrder(t, out, handoffLine+" at least 100 live in this repository, newest hand000000.\n")
+		wantInOrder(t, out, handoffLine+" 150 live in this repository, newest hand000000.\n")
 
 		jsonOut, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
 		wantExit(t, err, exitOK)
-		if h := primeHandoffsDoc(t, jsonOut); h.Count == nil || *h.Count != 100 || h.AtLeast == nil || !*h.AtLeast {
-			t.Errorf("handoffs is not a count of 100 marked as a lower bound:\n%s", jsonOut)
+		if h := primeHandoffsDoc(t, jsonOut); h.Count == nil || *h.Count != 150 {
+			t.Errorf("handoffs is not a count of 150:\n%s", jsonOut)
 		}
 	})
 
@@ -1484,6 +1484,14 @@ func TestPrimeDigestLeavesOutHandoffs(t *testing.T) {
 		return digest
 	}
 
+	t.Run("Handoffs fill the page of a group", func(t *testing.T) {
+		text, spine, full := run(t, 105, 20)
+		wantInOrder(t, text, "## Repo-wide memories", "- mem0000004 — ", "- (5 shown; "+fullNote)
+		if !slices.Equal(spine, plainIDs(5)) || !full {
+			t.Errorf("memories.spine = %v with full %v, want the 5 newest records without the tag and a full mark", spine, full)
+		}
+	})
+
 	t.Run("Handoff records are left out", func(t *testing.T) {
 		text, spine, _ := run(t, 3, 4)
 		wantInOrder(t, text, "## Repo-wide memories", "- mem0000000 — ", "- mem0000001 — ", "- mem0000002 — ", "- mem0000003 — ")
@@ -1568,7 +1576,7 @@ func TestPrimeDigestLeavesOutHandoffs(t *testing.T) {
 }
 
 // TestPropertyPrimeDigestHasNoHandoff: for any mix and order of up to
-// primeHandoffLimit handoffs and other records in the spine, the repo-wide
+// primeHandoffRoom handoffs and other records in the spine, the repo-wide
 // group is the model's (the
 // records that are no handoff, newest first, cut to 10, and full exactly
 // when it keeps 10), and the text and the JSON primer give the same handoff
@@ -1578,7 +1586,7 @@ func TestPropertyPrimeDigestHasNoHandoff(t *testing.T) {
 	f := defaultPrimeFixture()
 	server := f.start(t)
 	groupLine := regexp.MustCompile(`(?m)^- (\S+) — record$`)
-	handoffLine := regexp.MustCompile(`(?m)^Handoffs: (at least )?(\d+) live in this repository, newest (\S+)\.$`)
+	handoffLine := regexp.MustCompile(`(?m)^Handoffs: (\d+) live in this repository, newest (\S+)\.$`)
 
 	rapid.Check(t, func(rt *rapid.T) {
 		handoffs := rapid.IntRange(0, 100).Draw(rt, "handoffs")
@@ -1641,12 +1649,11 @@ func TestPropertyPrimeDigestHasNoHandoff(t *testing.T) {
 		if line == nil {
 			rt.Fatalf("%d handoffs, but the text primer has no handoff line:\n%s", len(wantHandoffs), text)
 		}
-		atLeast := len(wantHandoffs) == 100
-		if line[2] != strconv.Itoa(*h.Count) || line[3] != *h.Newest || (line[1] != "") != *h.AtLeast {
-			rt.Fatalf("the text line %q and the JSON handoffs {%d %v %s} differ", line[0], *h.Count, *h.AtLeast, *h.Newest)
+		if line[1] != strconv.Itoa(*h.Count) || line[2] != *h.Newest {
+			rt.Fatalf("the text line %q and the JSON handoffs {%d %s} differ", line[0], *h.Count, *h.Newest)
 		}
-		if *h.Count != len(wantHandoffs) || *h.Newest != wantHandoffs[0] || *h.AtLeast != atLeast {
-			rt.Fatalf("handoffs = {%d %v %s}, want {%d %v %s}", *h.Count, *h.AtLeast, *h.Newest, len(wantHandoffs), atLeast, wantHandoffs[0])
+		if *h.Count != len(wantHandoffs) || *h.Newest != wantHandoffs[0] {
+			rt.Fatalf("handoffs = {%d %s}, want {%d %s}", *h.Count, *h.Newest, len(wantHandoffs), wantHandoffs[0])
 		}
 	})
 }

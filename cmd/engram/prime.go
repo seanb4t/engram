@@ -34,18 +34,18 @@ import (
 const primeDigestLimit = 10
 
 // primeDigestPage is the page size of one digest read: the places of a
-// group plus one page of handoffs, which the digest leaves out. The server
+// group plus room for the handoffs, which the digest leaves out. The server
 // rejects a limit above its list maximum, so the sum must stay at or under
 // it.
-const primeDigestPage = primeDigestLimit + primeHandoffLimit
+const primeDigestPage = primeDigestLimit + primeHandoffRoom
 
 // primeHandoffTag is the tag of a handoff record, which a session leaves for
 // the next one.
 const primeHandoffTag = "handoff"
 
-// primeHandoffLimit is the page size of the primer's one handoff read. A
-// full page makes the handoff line say "at least".
-const primeHandoffLimit = 100
+// primeHandoffRoom is how many handoff records one digest page can hold
+// beside the places of a group.
+const primeHandoffRoom = 100
 
 // primeDueLimit is the page size of the primer's one due read. A full page
 // makes the due line say "at least".
@@ -173,12 +173,20 @@ type primeRecall struct {
 }
 
 // primeHandoffs counts the handoff records that recall shows the caller in
-// the spine scope. Newest is the handle of the newest one, and empty when
-// there is none.
+// the spine scope. Newest is the handle of the newest one, and empty
+// exactly when Count is 0.
 type primeHandoffs struct {
-	Count   int    `json:"count"`
-	AtLeast bool   `json:"at_least"`
-	Newest  string `json:"newest,omitempty"`
+	Count  uint64 `json:"count"`
+	Newest string `json:"newest,omitempty"`
+}
+
+// newPrimeHandoffs reads one answer of the handoff read: page holds the
+// newest handoff, and total is the server's exact count of them.
+func newPrimeHandoffs(page []*engramv1.Memory, total uint64) primeHandoffs {
+	if len(page) == 0 {
+		return primeHandoffs{}
+	}
+	return primeHandoffs{Count: max(total, 1), Newest: cmp.Or(page[0].GetShortId(), page[0].GetId())}
 }
 
 // primeDue counts the caller's due records outside the spine and overlay
@@ -342,10 +350,10 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	var (
 		wg                                                                sync.WaitGroup
 		r                                                                 primeRecall
-		userRules, handoffs                                               []*engramv1.Memory
+		userRules                                                         []*engramv1.Memory
 		rulesErr, userRulesErr, spineErr, overlayErr, userErr, handoffErr error
 	)
-	list := func(memoryScope string, limit uint64, tags ...string) ([]*engramv1.Memory, error) {
+	list := func(memoryScope string, limit uint64, tags ...string) (*engramv1.ListMemoriesResponse, error) {
 		resp, err := client.ListMemories(ctx, connect.NewRequest(&engramv1.ListMemoriesRequest{
 			Scope: memoryScope,
 			Limit: limit,
@@ -354,10 +362,15 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 		if err != nil {
 			return nil, err
 		}
-		return resp.Msg.GetMemories(), nil
+		return resp.Msg, nil
 	}
 	listRecent := func(memoryScope string) ([]*engramv1.Memory, error) {
-		return list(memoryScope, primeDigestPage)
+		resp, err := list(memoryScope, primeDigestPage)
+		return resp.GetMemories(), err
+	}
+	listHandoffs := func() (primeHandoffs, error) {
+		resp, err := list(s.spine.Scope, 1, primeHandoffTag)
+		return newPrimeHandoffs(resp.GetMemories(), resp.GetTotal()), err
 	}
 	listRules := func(scopes []string) ([]*engramv1.Memory, error) {
 		resp, err := client.ListRules(ctx, connect.NewRequest(&engramv1.ListRulesRequest{Scopes: scopes}))
@@ -379,7 +392,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	if s.overlay != nil {
 		wg.Go(func() { r.overlay, overlayErr = listRecent(s.overlay.Scope) })
 	}
-	wg.Go(func() { handoffs, handoffErr = list(s.spine.Scope, primeHandoffLimit, primeHandoffTag) })
+	wg.Go(func() { r.handoffs, handoffErr = listHandoffs() })
 	wg.Go(func() { r.due = fetchPrimeDue(ctx, client, s) })
 	if s.spine.Scope != scope.User {
 		wg.Go(func() { r.user, userErr = listRecent(scope.User) })
@@ -393,10 +406,6 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 		return primeRecall{}, err
 	}
 	r.rules = append(r.rules, userRules...)
-	r.handoffs = primeHandoffs{Count: len(handoffs), AtLeast: len(handoffs) >= primeHandoffLimit}
-	if len(handoffs) > 0 {
-		r.handoffs.Newest = cmp.Or(handoffs[0].GetShortId(), handoffs[0].GetId())
-	}
 	r.spine, r.spineFull = primeDigest(r.spine)
 	r.overlay, r.overlayFull = primeDigest(r.overlay)
 	r.user, r.userFull = primeDigest(r.user)
@@ -419,8 +428,8 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 }
 
 // primeDigest keeps the newest primeDigestLimit records of one page that
-// are no handoff. full says that it kept that many, so older records can
-// exist.
+// are no handoff. full says that older records can exist: it kept that
+// many, or the page was full.
 func primeDigest(page []*engramv1.Memory) (kept []*engramv1.Memory, full bool) {
 	for _, m := range page {
 		if len(kept) == primeDigestLimit {
@@ -430,7 +439,7 @@ func primeDigest(page []*engramv1.Memory) (kept []*engramv1.Memory, full bool) {
 			kept = append(kept, m)
 		}
 	}
-	return kept, len(kept) == primeDigestLimit
+	return kept, len(kept) == primeDigestLimit || len(page) >= primeDigestPage
 }
 
 // fetchPrimeDue reads one page of the caller's due records across every
@@ -498,11 +507,7 @@ func writePrimeHandoffs(b *strings.Builder, h primeHandoffs) {
 	if h.Count == 0 {
 		return
 	}
-	count := strconv.Itoa(h.Count)
-	if h.AtLeast {
-		count = "at least " + count
-	}
-	fmt.Fprintf(b, "\nHandoffs: %s live in this repository, newest %s.\n", count, consoleText(h.Newest, false))
+	fmt.Fprintf(b, "\nHandoffs: %d live in this repository, newest %s.\n", h.Count, consoleText(h.Newest, false))
 }
 
 // predatesUserTier reports whether err is an older server's rejection of
@@ -610,7 +615,8 @@ type primeEnforcementDoc struct {
 }
 
 // primeFullDoc is the JSON form of the text primer's full-group note: true
-// when a digest group holds the digest limit, so older records exist.
+// when a digest group holds the digest limit or its page was full, so older
+// records can exist.
 type primeFullDoc struct {
 	Spine   bool `json:"spine"`
 	Overlay bool `json:"overlay"`

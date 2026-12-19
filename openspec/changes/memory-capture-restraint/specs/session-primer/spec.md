@@ -4,7 +4,7 @@
 
 ### Requirement: The primer names live handoffs
 
-The primer SHALL hold one line that gives the number of records with the tag `handoff` that recall shows the caller in the spine scope, and the full `short_id` of the newest of them. WHEN recall shows no such record, the primer SHALL omit the line. IF the one page of the handoff read is full, THEN the line SHALL give the number as a lower bound.
+The primer SHALL hold one line that gives the number of records with the tag `handoff` that recall shows the caller in the spine scope, and the full `short_id` of the newest of them. WHEN recall shows no such record, the primer SHALL omit the line. The number SHALL be exact for any number of such records.
 
 #### Scenario: Live handoffs
 
@@ -36,11 +36,11 @@ The primer SHALL hold one line that gives the number of records with the tag `ha
 - **WHEN** `engram prime` runs in a linked worktree
 - **THEN** the primer holds no handoff line
 
-#### Scenario: Full handoff page
+#### Scenario: The count is exact for many handoffs
 
-- **GIVEN** the spine scope holds more records with the tag `handoff` than one page of the handoff read returns
+- **GIVEN** the spine scope holds 150 records with the tag `handoff` that recall shows the caller
 - **WHEN** `engram prime` runs, in text and in JSON
-- **THEN** the line gives the page size as a lower bound, and the JSON document marks the count as a lower bound
+- **THEN** the line and the JSON document each give the count 150
 
 #### Scenario: The handoff read fails
 
@@ -49,7 +49,7 @@ The primer SHALL hold one line that gives the number of records with the tag `ha
 
 ### Requirement: The digest leaves out handoff records
 
-The recall digest SHALL leave out each record that carries the tag `handoff`, in each group. A handoff record SHALL NOT take one of the 10 places of a group.
+The recall digest SHALL leave out each record that carries the tag `handoff`, in each group. A handoff record SHALL NOT take one of the 10 places of a group. IF handoff records fill the page that prime reads for a group, so that the group holds fewer than 10 records, THEN the group SHALL end with the note that older records exist.
 
 #### Scenario: Handoff records are left out
 
@@ -62,6 +62,12 @@ The recall digest SHALL leave out each record that carries the tag `handoff`, in
 - **GIVEN** the spine scope holds 12 records without the tag `handoff`, and 5 newer records with it
 - **WHEN** `engram prime` runs
 - **THEN** the repo-wide group lists the 10 most recent records without the tag, and ends with the note that older records exist
+
+#### Scenario: Handoffs fill the page of a group
+
+- **GIVEN** the spine scope holds 20 records without the tag `handoff`, and 105 newer records with it
+- **WHEN** `engram prime` runs, in text and in JSON
+- **THEN** the repo-wide group lists the 5 most recent records without the tag, and ends with the note that older records exist
 
 #### Scenario: A handoff in the workspace or the user scope
 
