@@ -42,7 +42,6 @@ var clients = []Client{
 const (
 	CapMCPTools        = "mcp-tools"
 	CapSessionPrimer   = "session-primer"
-	CapCaptureNudge    = "capture-nudge"
 	CapSkills          = "skills"
 	CapFormElicitation = "form-elicitation"
 	CapHostHooks       = "host-hooks"
@@ -53,7 +52,7 @@ const (
 )
 
 var capabilities = []string{
-	CapMCPTools, CapSessionPrimer, CapCaptureNudge, CapSkills, CapFormElicitation,
+	CapMCPTools, CapSessionPrimer, CapSkills, CapFormElicitation,
 	CapHostHooks, CapRuleJudge, CapReviewSurface, CapEventsConsumer, CapObservation,
 }
 
@@ -109,9 +108,7 @@ const (
 
 	verifyCodexPrimer = "Run engram setup --apply with Codex on PATH, start a Codex session in a git repository, " +
 		"and look for the heading 'engram session primer' in the session context."
-	verifyCodexNudge = "Run engram setup --apply with Codex on PATH, let Codex edit a file in a git repository, " +
-		"and look for the engram capture nudge in the session context."
-	verifyCodexHooks = "Run the session-primer and capture-nudge steps. This cell is supported when both hooks run."
+	verifyCodexHooks = "Run the session-primer step. This cell is supported when the hook runs."
 
 	verifyElicitation = "Store a test record, call archive_memory on it from the client, and decline the form. " +
 		"The form must appear, and the record must stay unarchived."
@@ -132,13 +129,6 @@ var declarations = []Declaration{
 	{Client: ClientGeneric, Capability: CapSessionPrimer, Level: LevelNone, Issue: 656},
 	{Client: ClientClaudeAI, Capability: CapSessionPrimer, Level: LevelNone, Issue: issueHostedHooks},
 	{Client: ClientChatGPT, Capability: CapSessionPrimer, Level: LevelNone, Issue: issueHostedHooks},
-
-	{Client: ClientClaudeCode, Capability: CapCaptureNudge, Level: LevelSupported, Adapter: "the PostToolUse hook of the plugin", Evidence: evidenceHooks},
-	{Client: ClientCodex, Capability: CapCaptureNudge, Level: LevelUnknown, Adapter: "the PostToolUse hook of the plugin, installed into Codex", Evidence: evidenceHooks, Verify: verifyCodexNudge, Issue: issueCodexHooks},
-	{Client: ClientOpenCode, Capability: CapCaptureNudge, Level: LevelNone, Issue: 732},
-	{Client: ClientGeneric, Capability: CapCaptureNudge, Level: LevelNone, Issue: 656},
-	{Client: ClientClaudeAI, Capability: CapCaptureNudge, Level: LevelNone, Issue: issueHostedHooks},
-	{Client: ClientChatGPT, Capability: CapCaptureNudge, Level: LevelNone, Issue: issueHostedHooks},
 
 	{Client: ClientClaudeCode, Capability: CapSkills, Level: LevelSupported, Adapter: "the engram plugin, installed by engram setup", Evidence: "internal/setup/plugin.go"},
 	{Client: ClientCodex, Capability: CapSkills, Level: LevelSupported, Adapter: "the engram plugin, installed by engram setup", Evidence: "internal/setup/plugin.go"},
