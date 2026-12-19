@@ -997,7 +997,8 @@ The primer has these parts, in this order:
    newest one. Fetch it with `engram get <short_id>`. prime reads one page of
    100 handoffs. When that page is full, the line says "at least" before the
    count. When the spine scope holds no such record, this part is not shown.
-   A handoff in the workspace scope or the `user` scope does not count.
+   A handoff in another scope does not count. With the default spine, that
+   is a handoff in the workspace scope or the `user` scope.
 5. **The due line.** It counts your due records in scopes other than the
    spine and the workspace scope, names up to three of those scopes and the
    number of the rest, and names `engram due`. Acknowledged records do not

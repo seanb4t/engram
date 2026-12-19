@@ -116,14 +116,14 @@ code in one envelope (`field=<name> hint=<code>: <text>`; see docs-site
 bytes), and `tags` at `ENGRAM_MEMORY_MAX_TAGS` entries of `ENGRAM_MEMORY_MAX_TAG_BYTES` bytes
 each (default 128 / 128), always enforced.
 
-**Capture:** a record reaches the store on one of two paths. An agent stores a fact at once
-when the user asks it to remember something. An agent proposes each other durable fact in one
-line of its report on the work, and stores it after a yes. A fact with a home does not go to
-engram: a home is a spec, a design, the code, an instruction file or an open issue, and a pull
-request or a commit is a home for what was done. A proposal never stops work in progress, and a
-proposal with no answer is dropped and not repeated. An unrequested `supersede_memory` or
-`update_memory` and a rule proposal follow the same timing. The plugin sends no capture
-reminder. The rule lives in the `curating-memory` skill.
+**Capture:** a record reaches the store on one of two paths. When the user asks an agent to
+remember something, the agent stores the fact at once. An agent proposes each other durable
+fact in one line of its report on the work, and stores it after the user says yes. A fact with
+a home does not go to engram: a home is a spec, a design, the code, an instruction file or an
+open issue, and a pull request or a commit is a home for what was done. A proposal never stops
+work in progress, and a proposal with no answer is dropped and not repeated. An unrequested
+`supersede_memory` or `update_memory` and a rule proposal follow the same timing. The plugin
+sends no capture reminder. The rule lives in the `curating-memory` skill.
 
 With `ENGRAM_SUMMARY_ON_WRITE=true` (and `ENGRAM_SUMMARY_MODEL` set), auto-generated
 summaries are filled **asynchronously** shortly after `store_memory`/`schedule_memory`

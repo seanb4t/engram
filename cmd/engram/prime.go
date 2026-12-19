@@ -34,7 +34,9 @@ import (
 const primeDigestLimit = 10
 
 // primeDigestPage is the page size of one digest read: the places of a
-// group plus one page of handoffs, which the digest leaves out.
+// group plus one page of handoffs, which the digest leaves out. The server
+// rejects a limit above its list maximum, so the sum must stay at or under
+// it.
 const primeDigestPage = primeDigestLimit + primeHandoffLimit
 
 // primeHandoffTag is the tag of a handoff record, which a session leaves for
@@ -332,10 +334,10 @@ func primeDeadlineErr(what string, err error) error {
 
 // fetchPrimeRecall makes the primer's RPCs at once under ctx: the rules
 // index, the most recent records in the spine, the overlay and the user
-// tier, and the handoffs of the spine, all compact and recall-gated. It
-// fails if any call fails, so the caller writes nothing on a failure. The
-// one exception is an older server that rejects rule:user: the primer then
-// goes on without the user-tier rules.
+// tier, and the handoffs of the spine, all compact and recall-gated, and
+// the due read. It fails if any call but the due read fails, so the caller
+// writes nothing on a failure. The one exception is an older server that
+// rejects rule:user: the primer then goes on without the user-tier rules.
 func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeRecall, error) {
 	var (
 		wg                                                                sync.WaitGroup
