@@ -29,7 +29,7 @@
 ## 5. Integration
 
 - [x] 5.1 Open a GitHub issue with the label `kind:followup`. It asks for a second scan of the Claude Code transcripts two weeks after the release, with the numbers of proposal.md as the baseline. It names a consent gate at the tool as the next change, for the case that the numbers did not move. Name the issue in the pull request body. Verify with `gh issue list --search "second scan capture in:title" --state open --json number,title,body`, and read the body in its output: it asks for the second scan two weeks after the release, gives the baseline numbers of proposal.md, and names the consent gate as the next change. Covers: none
-- [ ] 5.2 Run the full gates. In the pull request body, add a release note for the two compatibility decisions of proposal.md, and name the three active changes that build on the new text of the skill. Verify with `task`. Covers: none
+- [x] 5.2 Run the full gates. In the pull request body, add a release note for the two compatibility decisions of proposal.md, and name the three active changes that build on the new text of the skill. Verify with `task`. Covers: none
 
 ## Workflow follow-up
 
