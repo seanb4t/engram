@@ -164,8 +164,8 @@ func TestRenderClientCapabilities(t *testing.T) {
 	}
 	t.Run("Complete table on the page", func(t *testing.T) {
 		rows := strings.Split(strings.TrimSpace(table), "\n")
-		if len(rows) != 2+10 {
-			t.Fatalf("%d table lines, want a header, a separator and 10 capabilities", len(rows))
+		if len(rows) != 2+9 {
+			t.Fatalf("%d table lines, want a header, a separator and 9 capabilities", len(rows))
 		}
 		header := "| Capability |"
 		for _, c := range surfaces.Clients() {

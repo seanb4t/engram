@@ -45,8 +45,8 @@ func TestValidateClients(t *testing.T) {
 		if err := ValidateClients(); err != nil {
 			t.Fatal(err)
 		}
-		if n := len(Declarations()); n != 60 {
-			t.Errorf("%d declarations, want 60", n)
+		if n := len(Declarations()); n != 54 {
+			t.Errorf("%d declarations, want 54", n)
 		}
 	})
 	t.Run("Missing pair", func(t *testing.T) {

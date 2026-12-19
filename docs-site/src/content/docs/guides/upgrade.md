@@ -314,7 +314,7 @@ channel for everyone else.
 | `Taskfile.yaml` | Only builds the binary (`go build ... -o bin/engram`). No invocation of the CLI, no exit-status branch. |
 | `.github/workflows/` (`ci.yaml`, `docs-site.yaml`, `release.yaml`) | No workflow invokes the built `engram` binary or branches on its exit status. |
 | `charts/engram/templates/summarize-cronjob.yaml` | Runs `summarize-missing --all-scopes` as a CronJob container. Kubernetes CronJob semantics distinguish only zero from nonzero exit — confirmed no numeric status branch in the template. |
-| `skill/engram/hooks/` | `posttooluse-memory-capture-nudge` never shells out to the CLI or calls the Connect API. `session-start-memory-recall` runs `engram prime` (added after this audit) and distinguishes only a zero exit from a nonzero one: any nonzero exit falls back to its instruction text. Neither branches on a specific exit code. |
+| `skill/engram/hooks/` | `session-start-memory-recall` runs `engram prime` (added after this audit) and distinguishes only a zero exit from a nonzero one: any nonzero exit falls back to its instruction text. It does not branch on a specific exit code. |
 | `docs-site/` | `reference/errors.md` links to this guide's sibling [exit-code table](/guides/cli/#exit-codes) rather than duplicating it; no example in the docs site branches on a specific exit code. |
 | `internal/e2e/cli_exitcode_test.go` | **One consumer found.** `TestCLIExitCodes` asserts specific numeric exit codes end to end. Its `unknown flag` case expected `1` and now expects `2`; its `unknown verb` case still expects `1` and is unchanged. Updated in this release. |
 
@@ -781,6 +781,22 @@ refusal returns the new hint code `consent_declined`.
 - If `ENGRAM_UI_COOKIE_KEY` is set, make sure that it decodes to 32 bytes. The server now
   checks it with the web UI off too, and does not start when it is malformed.
 - If you run more than one replica, give every replica the same `ENGRAM_UI_COOKIE_KEY`.
+
+### 30. The plugin sends no capture reminder, and two outputs change
+
+The Claude Code plugin no longer ships its `PostToolUse` hook, which reminded the agent after an
+edit to store durable facts. The `curating-memory` skill now tells an agent to store a fact at
+once only on a request of the user, and to propose each other fact in its report on the work.
+See [Memory capture](/guides/plugin/#memory-capture). The client capability `capture-nudge` is
+gone with the hook.
+
+Two outputs changed their content:
+
+- The `capabilities` string of each `engram setup` row no longer holds a `capture-nudge=<level>`
+  pair. If you parse that string, do not expect the pair.
+- The JSON document of `engram prime --output json` has the new key `handoffs`, and the digest
+  of `engram prime` leaves out each record with the tag `handoff`. See
+  [Session primer](/guides/cli/#session-primer-engram-prime).
 
 ## v0.7.10 — Recall returns summaries by default
 

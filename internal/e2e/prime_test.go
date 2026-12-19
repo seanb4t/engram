@@ -55,6 +55,12 @@ func TestPrimeRecallGateAndIsolation(t *testing.T) {
 		{Summary: "shared-other", Owner: other, Visibility: "shared"},
 		{Summary: "private-other", Owner: other},
 		{Summary: "rule-mine", Owner: me, Scope: ruleScope, Category: "rule", Visibility: "shared"},
+		{Summary: "handoff-mine", Owner: me, Tags: []string{"handoff"}},
+		{Summary: "handoff-archived-mine", Owner: me, Tags: []string{"handoff"}, ArchivedAt: &past},
+		{Summary: "handoff-expired-mine", Owner: me, Tags: []string{"handoff"}, NotAfter: &past},
+		{Summary: "handoff-scheduled-mine", Owner: me, Tags: []string{"handoff"}, NotBefore: &future},
+		{Summary: "handoff-shared-other", Owner: other, Tags: []string{"handoff"}, Visibility: "shared"},
+		{Summary: "handoff-private-other", Owner: other, Tags: []string{"handoff"}},
 	}
 	for i, m := range seeds {
 		if m.ID == "" {
@@ -106,6 +112,10 @@ func TestPrimeRecallGateAndIsolation(t *testing.T) {
 		Memories struct {
 			Spine []struct{ Summary string } `json:"spine"`
 		} `json:"memories"`
+		Handoffs struct {
+			Count  int    `json:"count"`
+			Newest string `json:"newest"`
+		} `json:"handoffs"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("decode primer: %v\n%s", err, stdout.String())
@@ -120,6 +130,11 @@ func TestPrimeRecallGateAndIsolation(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{"live-mine", "shared-other"}; !slices.Equal(got, want) {
 		t.Errorf("digest summaries = %v, want %v", got, want)
+	}
+	// The live handoffs are the caller's own one and the other owner's shared
+	// one, which is the newer of the two.
+	if doc.Handoffs.Count != 2 || doc.Handoffs.Newest != "e2eprime12" {
+		t.Errorf("handoffs = %+v, want 2 with e2eprime12 as the newest", doc.Handoffs)
 	}
 	if len(doc.Rules) != 1 || doc.Rules[0].Summary != "rule-mine" {
 		t.Errorf("rules = %+v, want the one seeded rule", doc.Rules)

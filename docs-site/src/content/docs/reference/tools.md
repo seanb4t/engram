@@ -90,8 +90,12 @@ untrusted server.
 
 ## store_memory
 
-Persist a deliberate, well-formed memory. Do not store transient state, secrets,
-or timestamps.
+Persist a deliberate, well-formed memory. Store on a request of the user, or
+after the user said yes to a proposal. Do not store a fact that a spec, a
+design, the code, an instruction file or an open issue holds. Do not store
+what a pull request or a commit records as done. A standing decision about
+what to do next is not such a fact. Do not store transient state, secrets, or
+timestamps.
 
 | Argument | Type | Required | Description |
 |----------|------|----------|-------------|

@@ -10,7 +10,6 @@ proves for each client today.
 
 - `mcp-tools`: the client can call the engram MCP tools.
 - `session-primer`: the memory scope, the rules index and recent memories are in context when a session starts.
-- `capture-nudge`: after an edit, the agent gets a reminder to store durable facts.
 - `skills`: the client loads the engram skills.
 - `form-elicitation`: the client shows the consent form that the server sends before an archive, a restore or a delete.
 - `host-hooks`: the client runs the hooks that engram ships.
@@ -41,7 +40,6 @@ the MCP client.
 |---|---|---|---|---|---|---|
 | `mcp-tools` | supported | supported | partial | partial | supported | supported |
 | `session-primer` | supported | unknown | none | none | none | none |
-| `capture-nudge` | supported | unknown | none | none | none | none |
 | `skills` | supported | supported | supported | partial | partial | none |
 | `form-elicitation` | unknown | unknown | unknown | unknown | unknown | unknown |
 | `host-hooks` | supported | unknown | none | none | none | none |
@@ -61,11 +59,6 @@ the MCP client.
 | `session-primer` | `generic` | none | Nothing | Not applicable | [#656](https://github.com/seanb4t/engram/issues/656) |
 | `session-primer` | `claude-ai` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
 | `session-primer` | `chatgpt` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
-| `capture-nudge` | `codex` | unknown | the PostToolUse hook of the plugin, installed into Codex | Run engram setup --apply with Codex on PATH, let Codex edit a file in a git repository, and look for the engram capture nudge in the session context. | [#1228](https://github.com/seanb4t/engram/issues/1228) |
-| `capture-nudge` | `opencode` | none | Nothing | Not applicable | [#732](https://github.com/seanb4t/engram/issues/732) |
-| `capture-nudge` | `generic` | none | Nothing | Not applicable | [#656](https://github.com/seanb4t/engram/issues/656) |
-| `capture-nudge` | `claude-ai` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
-| `capture-nudge` | `chatgpt` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
 | `skills` | `generic` | partial | the skill text in the JSON report of engram setup, which the user installs | Not applicable | [#656](https://github.com/seanb4t/engram/issues/656) |
 | `skills` | `claude-ai` | partial | the plugin marketplace of this repository, which the user adds by hand | Not applicable | [#1059](https://github.com/seanb4t/engram/issues/1059) |
 | `skills` | `chatgpt` | none | Nothing | Not applicable | [#1059](https://github.com/seanb4t/engram/issues/1059) |
@@ -75,7 +68,7 @@ the MCP client.
 | `form-elicitation` | `generic` | unknown | the consent gate of the server | Store a test record, call archive_memory on it from the client, and decline the form. The form must appear, and the record must stay unarchived. | [#1229](https://github.com/seanb4t/engram/issues/1229) |
 | `form-elicitation` | `claude-ai` | unknown | the consent gate of the server | Store a test record, call archive_memory on it from the client, and decline the form. The form must appear, and the record must stay unarchived. | [#1229](https://github.com/seanb4t/engram/issues/1229) |
 | `form-elicitation` | `chatgpt` | unknown | the consent gate of the server | Store a test record, call archive_memory on it from the client, and decline the form. The form must appear, and the record must stay unarchived. | [#1229](https://github.com/seanb4t/engram/issues/1229) |
-| `host-hooks` | `codex` | unknown | the hook tree of the plugin, installed into Codex | Run the session-primer and capture-nudge steps. This cell is supported when both hooks run. | [#1228](https://github.com/seanb4t/engram/issues/1228) |
+| `host-hooks` | `codex` | unknown | the hook tree of the plugin, installed into Codex | Run the session-primer step. This cell is supported when the hook runs. | [#1228](https://github.com/seanb4t/engram/issues/1228) |
 | `host-hooks` | `opencode` | none | Nothing | Not applicable | [#732](https://github.com/seanb4t/engram/issues/732) |
 | `host-hooks` | `generic` | none | Nothing | Not applicable | [#656](https://github.com/seanb4t/engram/issues/656) |
 | `host-hooks` | `claude-ai` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
