@@ -970,7 +970,7 @@ context. The Claude Code plugin's session-start hook runs it for you (see
 engram prime
 ```
 
-The primer has five parts, in this order:
+The primer has these parts, in this order:
 
 1. **The scope header.** `Memory spine scope: <scope>` and a line that names
    where the scope came from. In a linked git worktree it adds
@@ -989,8 +989,16 @@ The primer has five parts, in this order:
    group shows only in the first of them. A group of 10 ends with a note
    that older records exist. An empty group is not shown. Archived,
    superseded, expired and not-yet-active records are never shown, and another
-   user's record shows only when it is `shared`.
-4. **The due line.** It counts your due records in scopes other than the
+   user's record shows only when it is `shared`. The digest leaves out each
+   record with the tag `handoff`, in each group. A handoff is a record that
+   one session leaves for the next one, so it takes no place of a group.
+4. **The handoff line.** It counts the records with the tag `handoff` that
+   you can recall in the spine scope, and gives the full `short_id` of the
+   newest one. Fetch it with `engram get <short_id>`. prime reads one page of
+   100 handoffs. When that page is full, the line says "at least" before the
+   count. When the spine scope holds no such record, this part is not shown.
+   A handoff in the workspace scope or the `user` scope does not count.
+5. **The due line.** It counts your due records in scopes other than the
    spine and the workspace scope, names up to three of those scopes and the
    number of the rest, and names `engram due`. Acknowledged records do not
    count. prime reads only your newest 1000 due records. When it reads a full
@@ -999,7 +1007,7 @@ The primer has five parts, in this order:
    no such record is due, or the server is older than the due read, this part
    is not shown. If the due read fails in another way, the line says that the
    count is unknown and names the failure, and prime still succeeds.
-5. **The catalog line.** It names `engram catalog`, the command that prints
+6. **The catalog line.** It names `engram catalog`, the command that prints
    [the machine-readable catalog](#the-self-describe-catalog).
 
 prime only reads. It never writes to the store, starts a login, prompts, or
@@ -1099,6 +1107,7 @@ engram prime --output json | jq '.spine, .rule_scopes'
 | `rules` | The rules, in the record shape that `engram list` writes |
 | `memories.spine`, `memories.overlay`, `memories.user` | The digest records, in the same shape |
 | `memories_full.spine`, `memories_full.overlay`, `memories_full.user` | `true` when the group holds 10 records, so older records exist. This is the JSON form of the full-group note. |
+| `handoffs` | `{"count": ..., "at_least": ..., "newest": ...}`: the handoffs of the spine scope. `count` is `0` when the handoff line is not shown, and the document then has no `newest`. `at_least` is `true` when the page of 100 is full. `newest` is the `short_id` of the newest handoff, or its `id` for a record with no `short_id`. |
 | `due` | `{"count": ..., "scopes": [...], "at_least": ..., "error": ...}`: the due records in other scopes, with each such scope once, most records first. `count` is `0` when the due line is not shown. `count` `0` with `at_least` `true` means that the count is unknown. `error` names the failure of the due read, and is absent when the read succeeded. |
 | `catalog_command` | `engram catalog` |
 
