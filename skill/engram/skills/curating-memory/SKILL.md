@@ -1,8 +1,8 @@
 ---
 name: curating-memory
-description: Use when storing or updating durable project memory via the engram MCP tools — enforces the engram-vs-beads routing gate (engram is preferred over `bd remember`/`bd memories` for durable facts), durable-only capture, search-before-store, supersede-on-contradiction, and the two-tier spine/overlay scope. Trigger when the user states a durable decision/preference/convention/gotcha, when the user explicitly asks to remember something (including a time-bound reminder, due date, or "not before"/expiry — even if it looks task-shaped), whenever you are about to record a durable fact and the repo also has a beads memory store (prefer engram; do not write it to `bd remember`), on the session-start recall and capture nudges, whenever a durable fact you are about to store contradicts or corrects one already in the store (supersede it, do not overwrite it), and before any mcp__engram__store_memory / schedule_memory / supersede_memory / update_memory / delete_memory / store_rule / list_rules / archive_memory / restore_memory / related_memories / list_tags call, when the user considers archiving, restoring, or otherwise retiring a memory (consent required every time — see Archiving), when curating (dedup before a store, finding what a correction should supersede) calls for a record's neighbourhood, when a fact you are about to store is phrased as a MUST / NEVER / ALWAYS constraint on future behavior (propose a rule, never promote one), and when a footgun the store already records is hit again.
+description: Use before any engram memory write, and when the user asks to remember something — enforces the engram-vs-beads routing gate (engram is preferred over `bd remember`/`bd memories`), the home test (a fact that a spec, a design, the code, an instruction file or an open issue holds does not go to engram), store-on-request (store at once only when the user asks; propose each other durable fact in one line of the report on the work and store it after a yes), search-before-store, supersede-on-contradiction, and the two-tier spine/overlay scope. Trigger when the user asks to remember something (including a time-bound reminder, due date, or "not before"/expiry — even if it looks task-shaped), when the user states a durable decision/preference/convention/gotcha that has no home (propose it in the report; never store it unasked), when the repo also has a beads memory store (prefer engram), when a fact contradicts or corrects one already in the store (supersede, do not overwrite; unasked, propose it first), before any mcp__engram__store_memory / schedule_memory / supersede_memory / update_memory / delete_memory / store_rule / list_rules / archive_memory / restore_memory / related_memories / list_tags call, when the user considers archiving, restoring, or retiring a memory (consent required every time), when curating calls for a record's neighbourhood, when a fact is phrased as a MUST / NEVER / ALWAYS constraint (propose a rule in the report, never promote one), and when a footgun the store already records is hit again.
 metadata:
-  engram-summary: "The routing gate and write discipline before any engram memory write — durable-only, search-before-store, supersede-on-contradiction, and engram preferred over beads."
+  engram-summary: "The routing gate and write discipline before any engram memory write — the home test, store on request or after a yes, search-before-store, supersede-on-contradiction, and engram preferred over beads."
 ---
 
 # Curating Memory
@@ -28,8 +28,8 @@ Decide *where* the fact belongs **before** applying the taxonomy below:
   engram is unavailable (401/403). Note the asymmetry that makes this easy to get
   wrong: `bd prime` *auto-injects* its memories at session start, so memory can
   *look* covered before you have read engram at all — it is not. Pull engram
-  explicitly, and capture into engram the moment a fact is established rather than
-  storing in beads and "lifting" later.
+  explicitly. When a fact goes to a store (see When to store), it goes to
+  engram and not to beads.
 - **An explicit ask to remember with a time bound** — "remember X by/until/after
   `<when>`", a due date, a deferred reveal → engram, via `schedule_memory`. The
   explicit *remember* plus the time window is the durability signal; do **not**
@@ -41,10 +41,37 @@ Decide *where* the fact belongs **before** applying the taxonomy below:
 ## Junk taxonomy
 
 **STORE (durable):** decisions, preferences, conventions, gotchas, and
-project-specific facts that outlive the session.
+project-specific facts that outlive the session and have no home.
+
+**The home test.** A fact with a home does not go to engram. A home is a place
+that a later session reads when it works in that area: a spec, a design, the
+code, an instruction file or an open issue. A pull request or a commit is a
+home for what was done. It is no home for a standing decision about what to do
+next, so such a decision can still go to engram.
 
 **DO NOT STORE:** transient state, current activity/progress, secrets or API
-keys, timestamps, one-off tool output, or anything trivially re-derivable.
+keys, timestamps, one-off tool output, anything trivially re-derivable, or a
+fact with a home. Examples of a fact with a home are the content of an OpenSpec
+change, the state of an issue or a pull request, a fix that merged, and a
+convention that an instruction file states.
+
+## When to store
+
+A fact that passes the tests above reaches the store on one of two paths:
+
+- **The user asks.** When the user asks you to remember something, store it at
+  once. An ask with a time bound goes to `schedule_memory` (see Scheduling).
+- **You propose, and the user says yes.** Each other fact is a proposal of one
+  line in your report on the work. The line gives the fact and the scope.
+  Store the fact after a yes.
+
+A proposal never stops work in progress. Do not ask in the middle of a task,
+and do not store first and report later. When a proposal gets no answer, store
+nothing and do not repeat it. A correction of a stored record follows the same
+timing (see Discipline), and so does a rule proposal (see Proposing a rule).
+
+Nothing asks you to store before a session ends. Most sessions establish no
+fact without a home, and they store nothing.
 
 ## Rules (user-blessed ground truth)
 
@@ -69,8 +96,8 @@ promotes a rule on its own.
 
 ### Proposing a rule
 
-Offer a rule the moment you notice a candidate. Proposing is not promoting —
-the user still decides.
+Offer a rule in your report on the work, after you noticed a candidate.
+Proposing is not promoting — the user still decides.
 
 Either of two triggers is sufficient:
 
@@ -80,7 +107,7 @@ Either of two triggers is sufficient:
   hit — that gap is what a rule closes. This trigger costs nothing new: the
   search-before-store step already runs and already returns the record.
 - **Normative phrasing at capture time.** The `content` of the record you are
-  about to write via `store_memory` or `schedule_memory` is phrased as a
+  about to write or to propose via `store_memory` or `schedule_memory` is phrased as a
   constraint on future behavior — MUST, MUST NOT, NEVER, ALWAYS, or a bare
   imperative with no exception. It is already a constraint; the only open
   question is whether it should be normative ground truth rather than a
@@ -89,9 +116,9 @@ Either of two triggers is sufficient:
   requirement you are restating. A trigger that fires on every MUST-shaped
   sentence in a session is the nag that gets the whole mechanism turned off.
 
-Propose inline, at the moment the trigger fires — never batched to a
-session-end sweep. The case for a candidate is strongest while the context
-that produced it is live.
+Propose in your report on the work, with the same timing as any other
+proposal (see When to store). Never stop work in progress to propose a rule.
+Only the user blesses a rule.
 
 1. Say what you noticed and why it reads as normative. One or two sentences.
    This is a note, not a pitch.
@@ -108,9 +135,10 @@ that produced it is live.
    a rule. The server rejects `store_rule` on it, and rejects `category=rule`
    on a write that carries external origin.
 4. On yes, call `store_rule` and cite the resulting `short_id`. On no, record
-   the decline as below, then carry on with the `store_memory` you were about
-   to make — the fact is still worth keeping as a `gotcha` or `convention`,
-   it just is not normative ground truth.
+   the decline as below. The fact can still be an ordinary `gotcha` or
+   `convention` under the rule of When to store. It just is not normative
+   ground truth. With no answer, store nothing and do not repeat the
+   proposal.
 
 On a decline, store an ordinary memory with `category: decision`, tag
 `rule-declined`, `source: user-said`, in the spine scope. Its content states
@@ -402,7 +430,10 @@ The two or three retry patterns that come up in practice:
    an existing memory, call `supersede_memory` — it stores the correcting record
    and links the stale one `superseded_by` it, so the old fact stops surfacing in
    recall but stays fetchable by id. **Correction preserves history; it never
-   overwrites.** Pick the verb by what actually happened:
+   overwrites.** A correction that the user did not ask for is a proposal:
+   name the record and the change in one line of your report on the work, and
+   call `supersede_memory` or `update_memory` after a yes. Pick the verb by
+   what actually happened:
 
    | Situation | Tool | Why |
    |-----------|------|-----|
@@ -547,7 +578,9 @@ Rules that will bite you if ignored:
 - **Never automatic.** Do not supersede on a similarity hunch or as a write-through
   side effect, no matter how large the target set. Supersession is an explicit
   correction of *specific* records you identified and the user blessed — if
-  you're unsure which record is wrong, search first.
+  you're unsure which record is wrong, search first. When the user did not
+  ask for the correction, propose it in your report on the work and wait for
+  a yes.
 - `idempotency_key` **is** supported here: pass one when retrying a merge after
   an ambiguous failure (e.g. you didn't see the response) — the fingerprint
   covers content and the target set, so a matching retry replays the original

@@ -101,7 +101,6 @@ operations:
       - >-
         Run `task ui:build` and `task chart:validate` yourself when `ui/` or `charts/` change. CI requires both and `task`
         runs neither.
-      - Store durable decisions and gotchas in engram when they are established, not at the end.
       - >-
         After the last task outside the post-merge group, and before the change merges, run /sb-agent-skills:openspec-review
         <change> implementation and treat changes-requested as a blocker
