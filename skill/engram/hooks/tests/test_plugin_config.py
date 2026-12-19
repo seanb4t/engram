@@ -42,16 +42,12 @@ def test_marketplace_points_at_bundle():
     assert names["engram"]["source"] == "./skill/engram"
 
 
-def test_hooks_register_sessionstart_and_posttooluse():
+def test_hooks_register_sessionstart_only():
     hooks = load(PLUGIN_ROOT / "hooks" / "hooks.json")["hooks"]
-    assert set(hooks) == {"SessionStart", "PostToolUse"}
-    assert "Stop" not in hooks  # the blocking Stop nudge was removed
+    assert set(hooks) == {"SessionStart"}
     ss = hooks["SessionStart"][0]
     assert ss["matcher"] == "startup|clear|compact"
     assert "session-start-memory-recall" in ss["hooks"][0]["command"]
-    ptu = hooks["PostToolUse"][0]
-    assert ptu["matcher"] == "Edit|Write|NotebookEdit"
-    assert "posttooluse-memory-capture-nudge" in ptu["hooks"][0]["command"]
 
 
 def test_engram_setup_command_shape():

@@ -96,6 +96,5 @@ header:
     UvScript:
       filenames:
         - "session-start-memory-recall"
-        - "posttooluse-memory-capture-nudge"
       comment_style_id: Hashtag
   comment: on-failure

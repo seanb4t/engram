@@ -7,12 +7,11 @@ The engram Claude Code plugin lives in `skill/engram/` and ships:
 
 - A `/engram-setup` command to register your server
 - A `SessionStart` hook that surfaces stored memories at the start of every session
-- A `PostToolUse` hook that nudges memory capture after you change repo state
 
 **There is no bundled MCP server.** Connect the plugin to your own engram
 deployment. [Install](/guides/install/) covers obtaining the binary;
 [Agent Setup](/guides/agent-setup/) covers MCP registration and curation skills
-across supported runtimes. The standalone plugin adds the hooks described below.
+across supported runtimes. The standalone plugin adds the hook described below. It is the only hook of the plugin.
 
 ## Install the plugin
 
@@ -116,8 +115,12 @@ To use the primer path:
 
 Both paths say whether the client enforces the rules. The hook gives prime the client name `claude-code` in `ENGRAM_CLIENT`, and the fallback text carries the same line. Claude Code does not enforce rules at tool time today, so the line tells Claude to follow them itself. An `engram` binary older than `ENGRAM_CLIENT` writes its primer without the line. See [Client capabilities](/reference/clients/) for the other clients.
 
-## PostToolUse hook — capture nudge
+## Memory capture
 
-After a mutating tool fires (Edit/Write/NotebookEdit), the `posttooluse-memory-capture-nudge` hook emits a silent `additionalContext` reminder to capture any durable facts established this session. The nudge fires at most once per session (throttled by a `session_id`-keyed marker file in `$TMPDIR`).
+The plugin sends no reminder to store a memory. The `curating-memory` skill holds the rule for a store:
 
-Use the `curating-memory` skill to store memories correctly: search before store, supersede on contradiction, default scope to the spine.
+- A fact that already has a home does not go to engram. A home is a place that a later session reads when it works in that area: a spec, a design, the code, an instruction file or an open issue.
+- Claude stores a fact at once only when you ask it to remember something.
+- Claude proposes each other durable fact in one line of its report on the work, and stores it after you say yes.
+
+The skill also covers how to store: search before the store, supersede a record that the new fact contradicts, and use the spine scope by default.

@@ -159,7 +159,6 @@ The gap review lists, for each area, behaviour that no test covers and the test 
 | --- | --- | --- |
 | Go `NormalizeRemote` gives `host/owner/repo` for generated remotes | property test | Closed by `TestPropertyNormalizeRemote` |
 | The Python scope derivation matches Go for generated remotes and worktree names | property test | [#940](https://github.com/seanb4t/engram/issues/940) |
-| Two hooks for one session show the capture nudge once | scenario test | [#940](https://github.com/seanb4t/engram/issues/940) |
 | The session-start hook works with a built `engram prime` against a live server | e2e test | [#940](https://github.com/seanb4t/engram/issues/940) |
 
 ### Helm chart

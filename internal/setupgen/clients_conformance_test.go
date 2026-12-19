@@ -98,10 +98,9 @@ func checkClientCapabilities(root string, table []surfaces.Declaration, a shippe
 				if !claims || (d.Level == surfaces.LevelSupported && !shipsSkills) {
 					fail(d, "setup delivers the skills itself: %v", shipsSkills)
 				}
-			case surfaces.CapSessionPrimer, surfaces.CapCaptureNudge, surfaces.CapHostHooks:
+			case surfaces.CapSessionPrimer, surfaces.CapHostHooks:
 				ships := map[string]bool{
 					surfaces.CapSessionPrimer: hook("SessionStart"),
-					surfaces.CapCaptureNudge:  hook("PostToolUse"),
 					surfaces.CapHostHooks:     rt.plugin && len(a.hookEvents) > 0,
 				}[d.Capability]
 				if (claims && !ships) || (d.Level == surfaces.LevelNone && ships) {
@@ -159,9 +158,11 @@ func TestClientCapabilityConformance(t *testing.T) {
 		change func([]surfaces.Declaration, *shippedAdapters)
 		want   []string
 	}{
+		// The plugin still ships a hook, so host-hooks stays true and the
+		// one problem is the missing SessionStart hook.
 		{"Declared hook without the hook", func(_ []surfaces.Declaration, a *shippedAdapters) {
-			a.hookEvents = slices.DeleteFunc(a.hookEvents, func(e string) bool { return e == "PostToolUse" })
-		}, []string{"claude-code", "capture-nudge"}},
+			a.hookEvents = []string{"Stop"}
+		}, []string{"claude-code", "session-primer"}},
 		{"Supported hook cell without a plugin", level("opencode", "session-primer", surfaces.LevelSupported), []string{"opencode", "session-primer"}},
 		{"Shipped adapter declared as none", level("codex", "session-primer", surfaces.LevelNone), []string{"codex", "session-primer"}},
 		{"Skills delivery agrees with setup", func(_ []surfaces.Declaration, a *shippedAdapters) {
