@@ -33,6 +33,18 @@ import (
 // the agent to use.
 const primeDigestLimit = 10
 
+// primeDigestPage is the page size of one digest read: the places of a
+// group plus one page of handoffs, which the digest leaves out.
+const primeDigestPage = primeDigestLimit + primeHandoffLimit
+
+// primeHandoffTag is the tag of a handoff record, which a session leaves for
+// the next one.
+const primeHandoffTag = "handoff"
+
+// primeHandoffLimit is the page size of the primer's one handoff read. A
+// full page makes the handoff line say "at least".
+const primeHandoffLimit = 100
+
 // primeDueLimit is the page size of the primer's one due read. A full page
 // makes the due line say "at least".
 const primeDueLimit = 1000
@@ -155,6 +167,16 @@ type primeRecall struct {
 	// owner-only, so the primer then shows no user-wide group either.
 	noUserRules bool
 	due         primeDue
+	handoffs    primeHandoffs
+}
+
+// primeHandoffs counts the handoff records that recall shows the caller in
+// the spine scope. Newest is the handle of the newest one, and empty when
+// there is none.
+type primeHandoffs struct {
+	Count   int    `json:"count"`
+	AtLeast bool   `json:"at_least"`
+	Newest  string `json:"newest,omitempty"`
 }
 
 // primeDue counts the caller's due records outside the spine and overlay
@@ -309,27 +331,31 @@ func primeDeadlineErr(what string, err error) error {
 }
 
 // fetchPrimeRecall makes the primer's RPCs at once under ctx: the rules
-// index and the most recent records in the
-// spine, the overlay and the user tier, all compact and recall-gated. It
+// index, the most recent records in the spine, the overlay and the user
+// tier, and the handoffs of the spine, all compact and recall-gated. It
 // fails if any call fails, so the caller writes nothing on a failure. The
 // one exception is an older server that rejects rule:user: the primer then
 // goes on without the user-tier rules.
 func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeRecall, error) {
 	var (
-		wg                                                    sync.WaitGroup
-		r                                                     primeRecall
-		userRules                                             []*engramv1.Memory
-		rulesErr, userRulesErr, spineErr, overlayErr, userErr error
+		wg                                                                sync.WaitGroup
+		r                                                                 primeRecall
+		userRules, handoffs                                               []*engramv1.Memory
+		rulesErr, userRulesErr, spineErr, overlayErr, userErr, handoffErr error
 	)
-	listRecent := func(memoryScope string) ([]*engramv1.Memory, error) {
+	list := func(memoryScope string, limit uint64, tags ...string) ([]*engramv1.Memory, error) {
 		resp, err := client.ListMemories(ctx, connect.NewRequest(&engramv1.ListMemoriesRequest{
 			Scope: memoryScope,
-			Limit: primeDigestLimit,
+			Limit: limit,
+			Tags:  tags,
 		}))
 		if err != nil {
 			return nil, err
 		}
 		return resp.Msg.GetMemories(), nil
+	}
+	listRecent := func(memoryScope string) ([]*engramv1.Memory, error) {
+		return list(memoryScope, primeDigestPage)
 	}
 	listRules := func(scopes []string) ([]*engramv1.Memory, error) {
 		resp, err := client.ListRules(ctx, connect.NewRequest(&engramv1.ListRulesRequest{Scopes: scopes}))
@@ -351,6 +377,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	if s.overlay != nil {
 		wg.Go(func() { r.overlay, overlayErr = listRecent(s.overlay.Scope) })
 	}
+	wg.Go(func() { handoffs, handoffErr = list(s.spine.Scope, primeHandoffLimit, primeHandoffTag) })
 	wg.Go(func() { r.due = fetchPrimeDue(ctx, client, s) })
 	if s.spine.Scope != scope.User {
 		wg.Go(func() { r.user, userErr = listRecent(scope.User) })
@@ -360,13 +387,17 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 		r.noUserRules, userRulesErr = true, nil
 		r.user, userErr = nil, nil
 	}
-	if err := cmp.Or(rulesErr, userRulesErr, spineErr, overlayErr, userErr); err != nil {
+	if err := cmp.Or(rulesErr, userRulesErr, spineErr, overlayErr, userErr, handoffErr); err != nil {
 		return primeRecall{}, err
 	}
 	r.rules = append(r.rules, userRules...)
-	r.spineFull = len(r.spine) >= primeDigestLimit
-	r.overlayFull = len(r.overlay) >= primeDigestLimit
-	r.userFull = len(r.user) >= primeDigestLimit
+	r.handoffs = primeHandoffs{Count: len(handoffs), AtLeast: len(handoffs) >= primeHandoffLimit}
+	if len(handoffs) > 0 {
+		r.handoffs.Newest = cmp.Or(handoffs[0].GetShortId(), handoffs[0].GetId())
+	}
+	r.spine, r.spineFull = primeDigest(r.spine)
+	r.overlay, r.overlayFull = primeDigest(r.overlay)
+	r.user, r.userFull = primeDigest(r.user)
 	// A record in more than one group is shown once, in the first of them.
 	seen := make(map[string]bool, len(r.spine)+len(r.overlay)+len(r.user))
 	keepUnseen := func(mems []*engramv1.Memory) []*engramv1.Memory {
@@ -383,6 +414,21 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	r.overlay = keepUnseen(r.overlay)
 	r.user = keepUnseen(r.user)
 	return r, nil
+}
+
+// primeDigest keeps the newest primeDigestLimit records of one page that
+// are no handoff. full says that it kept that many, so older records can
+// exist.
+func primeDigest(page []*engramv1.Memory) (kept []*engramv1.Memory, full bool) {
+	for _, m := range page {
+		if len(kept) == primeDigestLimit {
+			break
+		}
+		if !slices.Contains(m.GetTags(), primeHandoffTag) {
+			kept = append(kept, m)
+		}
+	}
+	return kept, len(kept) == primeDigestLimit
 }
 
 // fetchPrimeDue reads one page of the caller's due records across every
@@ -444,6 +490,19 @@ func writePrimeDue(b *strings.Builder, d primeDue) {
 	fmt.Fprintf(b, "\nDue in other scopes: %s due records in %s. List them with: %s\n", count, where, dueCmd.CommandPath())
 }
 
+// writePrimeHandoffs writes the handoff line, or nothing when recall shows
+// no handoff in the spine scope.
+func writePrimeHandoffs(b *strings.Builder, h primeHandoffs) {
+	if h.Count == 0 {
+		return
+	}
+	count := strconv.Itoa(h.Count)
+	if h.AtLeast {
+		count = "at least " + count
+	}
+	fmt.Fprintf(b, "\nHandoffs: %s live in this repository, newest %s.\n", count, consoleText(h.Newest, false))
+}
+
 // predatesUserTier reports whether err is an older server's rejection of
 // the rule:user scope: invalid_argument with field=scopes hint=prefix.
 func predatesUserTier(err error) bool {
@@ -499,6 +558,7 @@ func renderPrimeText(w io.Writer, s primeScopes, r primeRecall, e primeEnforceme
 		writePrimeGroup(&b, "Repo-wide memories", r.spine, r.spineFull)
 		writePrimeGroup(&b, "This workspace's memories", r.overlay, r.overlayFull)
 		writePrimeGroup(&b, "User-wide memories", r.user, r.userFull)
+		writePrimeHandoffs(&b, r.handoffs)
 		writePrimeDue(&b, r.due)
 	}
 	fmt.Fprintf(&b, "\nMachine-readable command catalog: %s\n", primeCatalogCommand())
@@ -536,6 +596,7 @@ type primeDoc struct {
 	RuleScopes     []string          `json:"rule_scopes"`
 	Rules          []json.RawMessage `json:"rules"`
 	Memories       primeMemoriesDoc  `json:"memories"`
+	Handoffs       primeHandoffs     `json:"handoffs"`
 	Due            primeDue          `json:"due"`
 	MemoriesFull   primeFullDoc      `json:"memories_full"`
 	CatalogCommand string            `json:"catalog_command"`
@@ -566,6 +627,7 @@ func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall, e primeEnforceme
 		Spine:          s.spine,
 		Overlay:        s.overlay,
 		RuleScopes:     append([]string{}, s.ruleScopes...),
+		Handoffs:       r.handoffs,
 		Due:            r.due,
 		MemoriesFull:   primeFullDoc{Spine: r.spineFull, Overlay: r.overlayFull, User: r.userFull},
 		CatalogCommand: primeCatalogCommand(),

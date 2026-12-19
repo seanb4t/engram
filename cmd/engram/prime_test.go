@@ -4,17 +4,22 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"pgregory.net/rapid"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
 	"github.com/seanb4t/engram/internal/surfaces"
@@ -26,12 +31,14 @@ const (
 )
 
 // primeFixture is a stub server holding rules and memories by scope. It
-// honours ListMemories' limit, as the server does, and records every
-// request it receives.
+// honours ListMemories' tags filter and limit, as the server does, and
+// records every request it receives.
 type primeFixture struct {
 	rules    map[string][]*engramv1.Memory
 	memories map[string][]*engramv1.Memory
 	listErr  error
+	// handoffErr fails only a ListMemories request with the tag handoff.
+	handoffErr error
 	// due, when set, answers ListDue; a nil due answers unimplemented, as
 	// a server older than the due read does. dueErr fails ListDue.
 	due    []*engramv1.DueRecord
@@ -42,10 +49,12 @@ type primeFixture struct {
 	// userRulesErr is the error ListRules returns for rule:user.
 	userRulesErr error
 
-	mu        sync.Mutex
-	listReqs  []*engramv1.ListMemoriesRequest
-	rulesReqs []*engramv1.ListRulesRequest
-	dueReqs   []*engramv1.ListDueRequest
+	mu       sync.Mutex
+	listReqs []*engramv1.ListMemoriesRequest
+	// listAnswered counts the ListMemories requests that got records.
+	listAnswered int
+	rulesReqs    []*engramv1.ListRulesRequest
+	dueReqs      []*engramv1.ListDueRequest
 }
 
 func (f *primeFixture) start(t *testing.T) string {
@@ -59,10 +68,22 @@ func (f *primeFixture) start(t *testing.T) string {
 			if f.listErr != nil {
 				return nil, f.listErr
 			}
-			mems := f.memories[req.GetScope()]
+			if f.handoffErr != nil && slices.Contains(req.GetTags(), primeHandoffTag) {
+				return nil, f.handoffErr
+			}
+			var mems []*engramv1.Memory
+			for _, m := range f.memories[req.GetScope()] {
+				hasAll := !slices.ContainsFunc(req.GetTags(), func(tag string) bool { return !slices.Contains(m.GetTags(), tag) })
+				if hasAll {
+					mems = append(mems, m)
+				}
+			}
 			if limit := int(req.GetLimit()); limit > 0 && len(mems) > limit {
 				mems = mems[:limit]
 			}
+			f.mu.Lock()
+			f.listAnswered++
+			f.mu.Unlock()
 			return &engramv1.ListMemoriesResponse{Memories: mems}, nil
 		},
 		listRulesFn: func(_ context.Context, req *engramv1.ListRulesRequest) (*engramv1.ListRulesResponse, error) {
@@ -117,6 +138,32 @@ func (f *primeFixture) listedScopes() []string {
 	return out
 }
 
+// handoffReqs returns the ListMemories requests with the tag handoff, and
+// digestReqs the others.
+func (f *primeFixture) handoffReqs() []*engramv1.ListMemoriesRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*engramv1.ListMemoriesRequest
+	for _, r := range f.listReqs {
+		if slices.Contains(r.GetTags(), primeHandoffTag) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (f *primeFixture) digestReqs() []*engramv1.ListMemoriesRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*engramv1.ListMemoriesRequest
+	for _, r := range f.listReqs {
+		if !slices.Contains(r.GetTags(), primeHandoffTag) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 func (f *primeFixture) requestCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -125,6 +172,15 @@ func (f *primeFixture) requestCount() int {
 
 func primeMem(id, summary, memoryScope string, tags ...string) *engramv1.Memory {
 	return &engramv1.Memory{Id: "uuid-" + id, ShortId: id, Summary: summary, Scope: memoryScope, Tags: tags}
+}
+
+// primeHandoffMems returns n handoff records in memoryScope, newest first.
+func primeHandoffMems(n int, memoryScope string) []*engramv1.Memory {
+	out := make([]*engramv1.Memory, 0, n)
+	for i := range n {
+		out = append(out, primeMem(fmt.Sprintf("hand%06d", i), fmt.Sprintf("Handoff %d", i), memoryScope, primeHandoffTag))
+	}
+	return out
 }
 
 // defaultPrimeFixture has one rule and two memories in the repository's
@@ -298,8 +354,8 @@ func TestPrimeEmptyOverlayOmitted(t *testing.T) {
 	if strings.Contains(out, "This workspace's memories") {
 		t.Errorf("empty overlay has a workspace group:\n%s", out)
 	}
-	if got := f.listedScopes(); !slices.Equal(got, []string{primeRepoScope, primeRepoScope + ":ws:feat", "user"}) {
-		t.Errorf("ListMemories scopes = %v, want the spine, the overlay and user", got)
+	if got := f.listedScopes(); !slices.Equal(got, []string{primeRepoScope, primeRepoScope, primeRepoScope + ":ws:feat", "user"}) {
+		t.Errorf("ListMemories scopes = %v, want the spine twice (digest and handoffs), the overlay and user", got)
 	}
 }
 
@@ -358,8 +414,8 @@ func TestPrimeScopeOverrides(t *testing.T) {
 			if strings.Contains(out, "Memory workspace scope:") {
 				t.Errorf("an overridden scope derived an overlay:\n%s", out)
 			}
-			if got := f.listedScopes(); !slices.Equal(got, []string{c.wantScope, "user"}) {
-				t.Errorf("ListMemories scopes = %v, want only %q and user", got, c.wantScope)
+			if got := f.listedScopes(); !slices.Equal(got, []string{c.wantScope, c.wantScope, "user"}) {
+				t.Errorf("ListMemories scopes = %v, want only %q twice (digest and handoffs) and user", got, c.wantScope)
 			}
 		})
 	}
@@ -469,19 +525,20 @@ func TestPrimeFullSpineFooter(t *testing.T) {
 }
 
 // TestPrimeRequestShape: the digest reads compact, recall-gated records,
-// at most 10 per scope, and compact rules.
+// one page of 110 per scope, and compact rules.
 func TestPrimeRequestShape(t *testing.T) {
 	_, repo := testGitRepo(t, "https://github.com/org/repo.git")
 	f := defaultPrimeFixture()
 	_, err := primeRun(t, repo, nil, "--server", f.start(t))
 	wantExit(t, err, exitOK)
-	if len(f.listReqs) != 2 || len(f.rulesReqs) != 2 {
-		t.Fatalf("got %d ListMemories and %d ListRules requests, want 2 each (spine and user)", len(f.listReqs), len(f.rulesReqs))
+	if len(f.digestReqs()) != 2 || len(f.handoffReqs()) != 1 || len(f.rulesReqs) != 2 {
+		t.Fatalf("got %d digest and %d handoff ListMemories requests and %d ListRules requests, want 2 (spine and user), 1 and 2",
+			len(f.digestReqs()), len(f.handoffReqs()), len(f.rulesReqs))
 	}
-	for _, lr := range f.listReqs {
-		if lr.GetLimit() != 10 || lr.GetFull() || lr.GetCrossSpine() ||
+	for _, lr := range f.digestReqs() {
+		if lr.GetLimit() != 110 || lr.GetFull() || lr.GetCrossSpine() ||
 			lr.GetIncludeArchived() || lr.GetIncludeSuperseded() || lr.GetIncludeScheduled() {
-			t.Errorf("ListMemories request = %v, want limit 10, compact, recall-gated, one scope", lr)
+			t.Errorf("ListMemories request = %v, want limit 110, compact, recall-gated, one scope", lr)
 		}
 	}
 	ruleScopes := make([][]string, 0, len(f.rulesReqs))
@@ -575,6 +632,48 @@ func TestPrimeOutputFormats(t *testing.T) {
 			t.Errorf("catalog_command = %q, want %q", doc.CatalogCommand, catalogCmd.CommandPath())
 		}
 	})
+
+	t.Run("JSON carries the handoff count", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		f.memories[primeRepoScope] = append(primeHandoffMems(2, primeRepoScope), f.memories[primeRepoScope]...)
+		out, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		if h := primeHandoffsDoc(t, out); h.Count == nil || *h.Count != 2 || h.AtLeast == nil || *h.AtLeast || h.Newest == nil || *h.Newest != "hand000000" {
+			t.Errorf("handoffs is not a count of 2, no lower bound and the newer record:\n%s", out)
+		}
+	})
+
+	t.Run("JSON with no handoff", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		out, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		if h := primeHandoffsDoc(t, out); h.Count == nil || *h.Count != 0 || h.Newest != nil {
+			t.Errorf("handoffs is not a count of 0 with no id:\n%s", out)
+		}
+	})
+}
+
+// primeHandoffsDoc decodes the handoffs key of the JSON primer. A nil field
+// means that the document does not hold that key.
+func primeHandoffsDoc(t *testing.T, out string) (h struct {
+	Count   *int    `json:"count"`
+	AtLeast *bool   `json:"at_least"`
+	Newest  *string `json:"newest"`
+}) {
+	t.Helper()
+	var doc struct {
+		Handoffs json.RawMessage `json:"handoffs"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("output is not one JSON document: %v\n%s", err, out)
+	}
+	if doc.Handoffs == nil {
+		t.Fatalf("the document has no handoffs key:\n%s", out)
+	}
+	if err := json.Unmarshal(doc.Handoffs, &h); err != nil {
+		t.Fatalf("handoffs is not an object: %v\n%s", err, out)
+	}
+	return h
 }
 
 func TestPrimeFailures(t *testing.T) {
@@ -1029,8 +1128,8 @@ func TestPrimeUserTierDigest(t *testing.T) {
 				continue
 			}
 			userReqs++
-			if lr.GetCrossSpine() || lr.GetIncludeArchived() || lr.GetIncludeSuperseded() || lr.GetIncludeScheduled() || lr.GetLimit() != 10 {
-				t.Errorf("user ListMemories request = %v, want limit 10, owner-filtered and recall-gated", lr)
+			if lr.GetCrossSpine() || lr.GetIncludeArchived() || lr.GetIncludeSuperseded() || lr.GetIncludeScheduled() || lr.GetLimit() != 110 {
+				t.Errorf("user ListMemories request = %v, want limit 110, owner-filtered and recall-gated", lr)
 			}
 		}
 		if userReqs != 1 {
@@ -1046,8 +1145,8 @@ func TestPrimeUserTierDigest(t *testing.T) {
 		if strings.Contains(out, "## User-wide memories") || strings.Count(out, "user000000") != 1 {
 			t.Errorf("--scope user shows the user records outside the repo-wide group:\n%s", out)
 		}
-		if got := f.listedScopes(); !slices.Equal(got, []string{"user"}) {
-			t.Errorf("ListMemories scopes = %v, want user once", got)
+		if got := f.listedScopes(); !slices.Equal(got, []string{"user", "user"}) {
+			t.Errorf("ListMemories scopes = %v, want user twice: the digest and the handoff read", got)
 		}
 	})
 }
@@ -1187,6 +1286,357 @@ func TestPrimeRuleEnforcement(t *testing.T) {
 		wantExit(t, err, exitOK)
 		if doc := decode(t, out); *doc.Client != "" || doc.RuleEnforcement != nil {
 			t.Errorf("outside a repository doc = %+v, want an empty client and a null rule_enforcement", doc)
+		}
+	})
+}
+
+// TestPrimeHandoffs: the primer names the live handoffs of the spine scope
+// in one line, after the digest and before the due line.
+func TestPrimeHandoffs(t *testing.T) {
+	const handoffLine = "Handoffs:"
+	// The recall gate and the owner filter run in the server, so the primer
+	// meets both only by asking for this exact request: one scope, the one
+	// tag, no derived state and no wider visibility.
+	wantRequest := func(t *testing.T, f *primeFixture, spine string) {
+		t.Helper()
+		reqs := f.handoffReqs()
+		want := &engramv1.ListMemoriesRequest{Scope: spine, Tags: []string{primeHandoffTag}, Limit: 100}
+		if len(reqs) != 1 || !proto.Equal(reqs[0], want) {
+			t.Fatalf("handoff requests = %v, want exactly %v", reqs, want)
+		}
+	}
+	wantNoLine := func(t *testing.T, out string) {
+		t.Helper()
+		if strings.Contains(out, handoffLine) {
+			t.Fatalf("primer holds a handoff line:\n%s", out)
+		}
+	}
+
+	t.Run("Live handoffs", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.memories[primeRepoScope] = append(primeHandoffMems(3, primeRepoScope), f.memories[primeRepoScope]...)
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if n := strings.Count(out, handoffLine); n != 1 {
+			t.Fatalf("primer holds %d handoff lines, want 1:\n%s", n, out)
+		}
+		wantInOrder(t, out, handoffLine+" 3 live in this repository, newest hand000000.\n")
+	})
+
+	t.Run("No handoff", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantNoLine(t, out)
+	})
+
+	t.Run("Derived states are not counted", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantRequest(t, f, primeRepoScope)
+		wantNoLine(t, out)
+	})
+
+	t.Run("Handoffs of another caller", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		// What the server returns for the request below: the caller's own
+		// handoff and another caller's shared one.
+		f.memories[primeRepoScope] = primeHandoffMems(2, primeRepoScope)
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantRequest(t, f, primeRepoScope)
+		wantInOrder(t, out, handoffLine+" 2 live in this repository, newest hand000000.\n")
+	})
+
+	t.Run("A handoff outside the spine scope", func(t *testing.T) {
+		root, repo := testGitRepo(t, "git@github.com:org/repo.git")
+		wt := testGitWorktree(t, root, repo, "feat")
+		f := defaultPrimeFixture()
+		f.memories[primeRepoScope+":ws:feat"] = primeHandoffMems(1, primeRepoScope+":ws:feat")
+		out, err := primeRun(t, wt, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantRequest(t, f, primeRepoScope)
+		wantNoLine(t, out)
+	})
+
+	t.Run("Full handoff page", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.memories[primeRepoScope] = primeHandoffMems(101, primeRepoScope)
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, handoffLine+" at least 100 live in this repository, newest hand000000.\n")
+
+		jsonOut, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		if h := primeHandoffsDoc(t, jsonOut); h.Count == nil || *h.Count != 100 || h.AtLeast == nil || !*h.AtLeast {
+			t.Errorf("handoffs is not a count of 100 marked as a lower bound:\n%s", jsonOut)
+		}
+	})
+
+	t.Run("The handoff read fails", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.handoffErr = connect.NewError(connect.CodeUnauthenticated, errors.New("missing bearer token"))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitAuth)
+		if out != "" {
+			t.Errorf("stdout = %q, want empty", out)
+		}
+		if len(f.handoffReqs()) != 1 || f.listAnswered != 2 {
+			t.Errorf("got %d handoff requests and %d answered list requests, want 1 failed handoff read beside the 2 answered digest reads",
+				len(f.handoffReqs()), f.listAnswered)
+		}
+	})
+
+	t.Run("The handoff line comes before the due line", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.memories[primeRepoScope] = append(primeHandoffMems(1, primeRepoScope), f.memories[primeRepoScope]...)
+		f.due = []*engramv1.DueRecord{primeDueRec("d1", "repo:b", false)}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "## Repo-wide memories", handoffLine, "Due in other scopes:", "Machine-readable command catalog: ")
+	})
+}
+
+// primeDigestDoc decodes the digest groups and their full marks from the
+// JSON primer.
+func primeDigestDoc(t *testing.T, out string) (spine, overlay, user []string, spineFull bool) {
+	t.Helper()
+	type rec struct {
+		ShortID string `json:"short_id"`
+		ID      string `json:"id"`
+	}
+	var doc struct {
+		Memories struct {
+			Spine   []rec `json:"spine"`
+			Overlay []rec `json:"overlay"`
+			User    []rec `json:"user"`
+		} `json:"memories"`
+		MemoriesFull struct {
+			Spine bool `json:"spine"`
+		} `json:"memories_full"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("output is not one JSON document: %v\n%s", err, out)
+	}
+	handles := func(recs []rec) []string {
+		out := make([]string, 0, len(recs))
+		for _, r := range recs {
+			out = append(out, cmp.Or(r.ShortID, r.ID))
+		}
+		return out
+	}
+	return handles(doc.Memories.Spine), handles(doc.Memories.Overlay), handles(doc.Memories.User), doc.MemoriesFull.Spine
+}
+
+// TestPrimeDigestLeavesOutHandoffs: a handoff record takes no place of a
+// digest group, and a group is full by the records that it keeps.
+func TestPrimeDigestLeavesOutHandoffs(t *testing.T) {
+	const fullNote = "older memories are reachable"
+	plain := func(n int, memoryScope string) []*engramv1.Memory {
+		out := make([]*engramv1.Memory, 0, n)
+		for i := range n {
+			out = append(out, primeMem(fmt.Sprintf("mem%07d", i), fmt.Sprintf("record %d", i), memoryScope))
+		}
+		return out
+	}
+	plainIDs := func(n int) []string {
+		out := make([]string, 0, n)
+		for i := range n {
+			out = append(out, fmt.Sprintf("mem%07d", i))
+		}
+		return out
+	}
+	// run returns the text primer and the spine group of the JSON primer
+	// with its full mark, for a spine of handoffs newer than plain records.
+	run := func(t *testing.T, handoffs, others int) (text string, spine []string, full bool) {
+		t.Helper()
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		f.memories[primeRepoScope] = append(primeHandoffMems(handoffs, primeRepoScope), plain(others, primeRepoScope)...)
+		server := f.start(t)
+		text, err := primeRun(t, repo, nil, "--server", server)
+		wantExit(t, err, exitOK)
+		jsonOut, err := primeRun(t, repo, nil, "--server", server, "--output", "json")
+		wantExit(t, err, exitOK)
+		spine, _, _, full = primeDigestDoc(t, jsonOut)
+		return text, spine, full
+	}
+	digestOf := func(text string) string {
+		digest, _, _ := strings.Cut(text, "\nHandoffs:")
+		return digest
+	}
+
+	t.Run("Handoff records are left out", func(t *testing.T) {
+		text, spine, _ := run(t, 3, 4)
+		wantInOrder(t, text, "## Repo-wide memories", "- mem0000000 — ", "- mem0000001 — ", "- mem0000002 — ", "- mem0000003 — ")
+		if strings.Contains(digestOf(text), "hand00000") {
+			t.Errorf("the digest lists a handoff record:\n%s", text)
+		}
+		if !slices.Equal(spine, plainIDs(4)) {
+			t.Errorf("memories.spine = %v, want the 4 records without the tag, newest first", spine)
+		}
+	})
+
+	t.Run("Handoffs do not shorten a full group", func(t *testing.T) {
+		text, spine, full := run(t, 5, 12)
+		wantInOrder(t, text, "## Repo-wide memories", "- mem0000000 — ", "- mem0000009 — ", "- (10 shown; "+fullNote)
+		if strings.Contains(text, "mem0000010") || !slices.Equal(spine, plainIDs(10)) || !full {
+			t.Errorf("the group is not the 10 most recent records without the tag, marked full: spine = %v, full = %v\n%s", spine, full, text)
+		}
+	})
+
+	t.Run("A handoff in the workspace or the user scope", func(t *testing.T) {
+		root, repo := testGitRepo(t, "git@github.com:org/repo.git")
+		wt := testGitWorktree(t, root, repo, "feat")
+		const overlay = primeRepoScope + ":ws:feat"
+		f := defaultPrimeFixture()
+		f.memories[overlay] = []*engramv1.Memory{
+			primeMem("wshand0001", "Handoff in the workspace", overlay, primeHandoffTag),
+			primeMem("wsmem00001", "workspace-only fact", overlay),
+		}
+		f.memories["user"] = []*engramv1.Memory{
+			primeMem("ushand0001", "Handoff in the user scope", "user", primeHandoffTag),
+			primeMem("usmem00001", "a preference", "user"),
+		}
+		server := f.start(t)
+		text, err := primeRun(t, wt, nil, "--server", server)
+		wantExit(t, err, exitOK)
+		wantInOrder(t, text, "## This workspace's memories", "- wsmem00001 — ", "## User-wide memories", "- usmem00001 — ")
+		if strings.Contains(text, "wshand0001") || strings.Contains(text, "ushand0001") {
+			t.Errorf("a group lists a handoff record:\n%s", text)
+		}
+		jsonOut, err := primeRun(t, wt, nil, "--server", server, "--output", "json")
+		wantExit(t, err, exitOK)
+		if _, ws, user, _ := primeDigestDoc(t, jsonOut); !slices.Equal(ws, []string{"wsmem00001"}) || !slices.Equal(user, []string{"usmem00001"}) {
+			t.Errorf("memories.overlay = %v and memories.user = %v, want only the records without the tag", ws, user)
+		}
+	})
+
+	t.Run("Another caller's shared handoff", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/org/repo.git")
+		f := defaultPrimeFixture()
+		shared := primeMem("othand0001", "Handoff of another caller", primeRepoScope, primeHandoffTag)
+		shared.Owner, shared.Visibility = "other@example.com", "shared"
+		f.memories[primeRepoScope] = append([]*engramv1.Memory{shared}, f.memories[primeRepoScope]...)
+		text, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Contains(digestOf(text), "othand0001") {
+			t.Errorf("the digest lists another caller's shared handoff:\n%s", text)
+		}
+	})
+
+	t.Run("9 records and 5 newer handoffs", func(t *testing.T) {
+		text, spine, full := run(t, 5, 9)
+		if strings.Contains(text, fullNote) || !slices.Equal(spine, plainIDs(9)) || full {
+			t.Errorf("a group of 9 is not listed whole with no full mark: spine = %v, full = %v\n%s", spine, full, text)
+		}
+	})
+
+	t.Run("10 records and 5 newer handoffs", func(t *testing.T) {
+		text, spine, full := run(t, 5, 10)
+		wantInOrder(t, text, "- mem0000009 — ", "- (10 shown; "+fullNote)
+		if !slices.Equal(spine, plainIDs(10)) || !full {
+			t.Errorf("a group of 10 is not marked full: spine = %v, full = %v", spine, full)
+		}
+	})
+
+	t.Run("100 handoffs newer than 10 records", func(t *testing.T) {
+		text, spine, full := run(t, 100, 10)
+		wantInOrder(t, text, "- mem0000000 — ", "- mem0000009 — ", "- (10 shown; "+fullNote)
+		if !slices.Equal(spine, plainIDs(10)) || !full {
+			t.Errorf("the group is not the 10 other records, marked full: spine = %v, full = %v", spine, full)
+		}
+	})
+}
+
+// TestPropertyPrimeDigestHasNoHandoff: for any mix and order of handoffs
+// and other records in the spine, the repo-wide group is the model's (the
+// records that are no handoff, newest first, cut to 10, and full exactly
+// when it keeps 10), and the text and the JSON primer give the same handoff
+// count and the same newest handoff.
+func TestPropertyPrimeDigestHasNoHandoff(t *testing.T) {
+	dir := resolvedTempDir(t)
+	f := defaultPrimeFixture()
+	server := f.start(t)
+	groupLine := regexp.MustCompile(`(?m)^- (\S+) — record$`)
+	handoffLine := regexp.MustCompile(`(?m)^Handoffs: (at least )?(\d+) live in this repository, newest (\S+)\.$`)
+
+	rapid.Check(t, func(rt *rapid.T) {
+		handoffs := rapid.IntRange(0, 100).Draw(rt, "handoffs")
+		others := rapid.IntRange(0, 15).Draw(rt, "others")
+		isHandoff := make([]bool, handoffs+others)
+		for i := range handoffs {
+			isHandoff[i] = true
+		}
+		isHandoff = rapid.Permutation(isHandoff).Draw(rt, "order")
+
+		var (
+			spine                   []*engramv1.Memory
+			wantGroup, wantHandoffs []string
+		)
+		for i, handoff := range isHandoff {
+			m := &engramv1.Memory{Id: fmt.Sprintf("uuid-%03d", i), ShortId: fmt.Sprintf("rec%07d", i), Summary: "record", Scope: primeRepoScope}
+			if rapid.IntRange(0, 9).Draw(rt, "no short id") == 0 {
+				m.ShortId = ""
+			}
+			handle := cmp.Or(m.ShortId, m.Id)
+			if handoff {
+				m.Tags, m.Summary = []string{primeHandoffTag}, "handoff"
+				wantHandoffs = append(wantHandoffs, handle)
+			} else if len(wantGroup) < 10 {
+				wantGroup = append(wantGroup, handle)
+			}
+			spine = append(spine, m)
+		}
+		f.memories[primeRepoScope] = spine
+
+		text, err := primeRun(t, dir, nil, "--server", server, "--scope", primeRepoScope)
+		if err != nil {
+			rt.Fatalf("text primer: %v", err)
+		}
+		jsonOut, err := primeRun(t, dir, nil, "--server", server, "--scope", primeRepoScope, "--output", "json")
+		if err != nil {
+			rt.Fatalf("JSON primer: %v", err)
+		}
+
+		var textGroup []string
+		for _, m := range groupLine.FindAllStringSubmatch(text, -1) {
+			textGroup = append(textGroup, m[1])
+		}
+		jsonGroup, _, _, jsonFull := primeDigestDoc(t, jsonOut)
+		wantFull := len(wantGroup) == 10
+		if !slices.Equal(textGroup, wantGroup) || !slices.Equal(jsonGroup, wantGroup) {
+			rt.Fatalf("repo-wide group: text %v, JSON %v, want %v", textGroup, jsonGroup, wantGroup)
+		}
+		if textFull := strings.Contains(text, "older memories are reachable"); textFull != wantFull || jsonFull != wantFull {
+			rt.Fatalf("full mark: text %v, JSON %v, want %v for a group of %d", textFull, jsonFull, wantFull, len(wantGroup))
+		}
+
+		h := primeHandoffsDoc(t, jsonOut)
+		line := handoffLine.FindStringSubmatch(text)
+		if len(wantHandoffs) == 0 {
+			if line != nil || *h.Count != 0 || h.Newest != nil {
+				rt.Fatalf("no handoff, but the text line is %q and the JSON count is %d", line, *h.Count)
+			}
+			return
+		}
+		if line == nil {
+			rt.Fatalf("%d handoffs, but the text primer has no handoff line:\n%s", len(wantHandoffs), text)
+		}
+		atLeast := len(wantHandoffs) == 100
+		if line[2] != strconv.Itoa(*h.Count) || line[3] != *h.Newest || (line[1] != "") != *h.AtLeast {
+			rt.Fatalf("the text line %q and the JSON handoffs {%d %v %s} differ", line[0], *h.Count, *h.AtLeast, *h.Newest)
+		}
+		if *h.Count != len(wantHandoffs) || *h.Newest != wantHandoffs[0] || *h.AtLeast != atLeast {
+			rt.Fatalf("handoffs = {%d %v %s}, want {%d %v %s}", *h.Count, *h.AtLeast, *h.Newest, len(wantHandoffs), atLeast, wantHandoffs[0])
 		}
 	})
 }
