@@ -26,7 +26,7 @@
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
     "axe-core": "4.14.1",
-    "fast-check": "4.11.0",
+    "fast-check": "4.11.1",
     "paneforge": "1.0.2",
     "playwright": "1.66.0",
     "shadcn-svelte": "1.8.2",
