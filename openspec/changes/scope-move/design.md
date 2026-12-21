@@ -161,6 +161,10 @@ holds a record, the command makes no write, names `--merge` and each such target
 2. The gate looks at all target scopes of the run and not at one pair, so a run never moves the
 spine and then stops at the rule scope.
 
+A target scope exists only for a source scope of the listing, and a source scope is an old scope
+that holds a record. So a run with no record in the old scopes has no target scope for the gate.
+It moves 0 records and exits 0, with or without `--merge`.
+
 The gate does not tell the records of an earlier partial run from other records of the target.
 So a second run after a partial apply needs `--merge`, and each report of a partial apply says
 so (D5).
