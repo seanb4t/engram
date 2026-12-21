@@ -1,9 +1,9 @@
 ---
 verdict: approve
 phase: plan
-reviewed_at: 2026-12-21T22:50:16+00:00
-head: 246ecade645eaaf62ab280c843b5d2a0f8b6e66e
-round: 2
+reviewed_at: 2026-12-21T22:55:19+00:00
+head: 97c24a6780caf3a8caee50f6c7368edcfae57521
+round: 3
 next_id: 16
 lenses:
   spec-lint: ok
@@ -52,6 +52,7 @@ None.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | plan | pass | a3bcf077ad53a3ea170668d097c6093918ccc13c | 45386cd4812f9a88d862cd05e6bd2e21c2dd604c054bc4493b360fc1defb65f4 | e023332a4e30 | changes-requested | 15 | 0 | 0 | 0 |  |
 | 2 | plan | check | 246ecade645eaaf62ab280c843b5d2a0f8b6e66e | 21e6bfbd87fa3758cfa2d57b7b4ab3592e7a895cf163204151e844767994b36c | 0ccf5775df16 | approve | 0 | 0 | 0 | 0 |  |
+| 3 | plan | check | 97c24a6780caf3a8caee50f6c7368edcfae57521 | 0a4c2f3f59d35c8309d2ddc9152db81d6f930c930cb1de77621b24afb62c63f8 | 0ccf5775df16 | approve | 0 | 0 | 0 | 0 |  |
 
 ## Judge
 
@@ -100,7 +101,7 @@ None.
 |---|---|---|
 | openspec/changes/scope-move/.openspec.yaml | 3f5a7d47a2c564542ae7d03b7488fb3f186bbef9 |  |
 | openspec/changes/scope-move/clarify.md | a4db183279e59021a461de62ac7e3320334d85c2 |  |
-| openspec/changes/scope-move/design.md | f0dc75d0690b7ebedf5209fa003262c96152b8bc |  |
+| openspec/changes/scope-move/design.md | 82a8a807d21410b12a8f58e337739e8a5eac3ffb |  |
 | openspec/changes/scope-move/explore.md | bb43bbc61912b19d927053ef404029ae0206df25 |  |
 | openspec/changes/scope-move/proposal.md | 98f293b3891eb58809f09ac2fd4c91385907cefc |  |
 | openspec/changes/scope-move/specs/collection-provisioning/spec.md | 229605a3d460d5e352d608fa1d04e1f18bc128ba |  |
