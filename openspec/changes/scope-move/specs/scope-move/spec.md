@@ -195,7 +195,7 @@ WHEN a caller fetches a moved record that they can read, the record SHALL carry 
 
 ### Requirement: A move previews by default
 
-WHEN `engram scope move` runs without `--apply`, it SHALL change no record. It SHALL print one line for each old scope that holds records, with the number of records there, the target scope and the number of records in the target scope, and one line with the total. With `--output json` it SHALL write one JSON document with the same facts and a `dry_run` value of true.
+WHEN `engram scope move` runs without `--apply`, it SHALL change no record. It SHALL show, for each old scope that holds records, the number of records there, the target scope and the number of records in the target scope, and it SHALL show the total. With `--output json` it SHALL write one JSON document with the same facts and a `dry_run` value of true.
 
 #### Scenario: A preview
 
@@ -247,7 +247,7 @@ IF a target scope of the move holds a record and the operator did not pass `--me
 
 ### Requirement: Repository ids are validated before any store call
 
-IF `<old-id>` or `<new-id>` is missing, empty or blank, holds a colon, or both are the same, THEN `engram scope move` SHALL make no store call, SHALL exit 2, and SHALL name the argument on stderr.
+IF `<old-id>` or `<new-id>` is missing, empty or blank, holds a colon, or both are the same, THEN `engram scope move` SHALL make no store call, SHALL exit 2, and SHALL name the argument on stderr. The same SHALL hold for a `<new-id>` that is not in the form that engram derives from a remote, and the message SHALL then name the id in that form.
 
 #### Scenario: A scope in place of an id
 
@@ -269,6 +269,22 @@ IF `<old-id>` or `<new-id>` is missing, empty or blank, holds a colon, or both a
 - **WHEN** `engram scope move github.com/a/app github.com/a/app` runs
 - **THEN** the command exits 2, and stderr says that the two ids are the same
 
+#### Scenario: A new id with a suffix that no clone derives
+
+- **WHEN** `engram scope move github.com/a/app github.com/b/app.git --apply` runs
+- **THEN** the command exits 2, stderr names `<new-id>` and `github.com/b/app`, and no record changes
+
+#### Scenario: A new id with a slash at its end
+
+- **WHEN** `engram scope move github.com/a/app github.com/b/app/` runs
+- **THEN** the command exits 2, and stderr names `<new-id>` and `github.com/b/app`
+
+#### Scenario: An old id in a form that no clone derives
+
+- **GIVEN** `repo:github.com/a/app.git` holds a record
+- **WHEN** `engram scope move github.com/a/app.git github.com/a/app --apply` runs
+- **THEN** the record is in `repo:github.com/a/app`, and the command exits 0
+
 #### Scenario: One argument
 
 - **WHEN** `engram scope move github.com/a/app` runs
@@ -276,7 +292,7 @@ IF `<old-id>` or `<new-id>` is missing, empty or blank, holds a colon, or both a
 
 ### Requirement: The apply reports what moved and what remains
 
-WHEN `engram scope move --apply` finishes its writes, it SHALL count the records in the old scopes again and SHALL print the number of records that it moved and the number that remain. IF any record remains, THEN the command SHALL exit 8. A later run of the same command SHALL move the records that remain. With `--output json` the command SHALL write one JSON document with the same facts and a `dry_run` value of false.
+WHEN `engram scope move --apply` finishes its writes, it SHALL count the records in the old scopes again and SHALL report the number of records that it moved and the number that remain. IF any record remains, THEN the command SHALL exit 8 and SHALL name `--merge`, and a later run of the same command with `--merge` SHALL move the records that remain. With `--output json` the command SHALL write one JSON document with the same facts and a `dry_run` value of false.
 
 #### Scenario: A clean apply
 
@@ -288,19 +304,46 @@ WHEN `engram scope move --apply` finishes its writes, it SHALL count the records
 
 - **GIVEN** the old scopes of `github.com/a/app` hold 82 records
 - **WHEN** the apply runs, and a caller stores one record in `repo:github.com/a/app` after the writes of the move and before its second count
-- **THEN** the output says that 1 record remains, and the command exits 8
+- **THEN** the output says that 82 records moved and that 1 record remains, it names `--merge`, and the command exits 8
+
+#### Scenario: More records enter than were there
+
+- **GIVEN** `repo:github.com/a/app` holds 1 record
+- **WHEN** the apply runs, and a caller stores 3 records in `repo:github.com/a/app` after the writes of the move and before its second count
+- **THEN** the output says that 1 record moved and that 3 records remain, and the command exits 8
 
 #### Scenario: A second run
 
 - **GIVEN** an apply left 1 record in `repo:github.com/a/app`
 - **WHEN** `engram scope move github.com/a/app github.com/b/app --merge --apply` runs
-- **THEN** that record is in `repo:github.com/b/app`, the output says that 0 remain, and the command exits 0
+- **THEN** that record is in `repo:github.com/b/app`, the output says that 1 record moved and that 0 remain, and the command exits 0
+
+#### Scenario: A second run without the merge flag
+
+- **GIVEN** an apply left 1 record in `repo:github.com/a/app` and moved the others to `repo:github.com/b/app`
+- **WHEN** `engram scope move github.com/a/app github.com/b/app --apply` runs
+- **THEN** the command exits 2, stderr names `--merge`, and the record is still in `repo:github.com/a/app`
 
 #### Scenario: An apply as JSON
 
 - **GIVEN** the old scopes of `github.com/a/app` hold 82 records
 - **WHEN** `engram scope move github.com/a/app github.com/b/app --apply --output json` runs
 - **THEN** stdout is one JSON document with `dry_run` false, a moved count of 82 and a remaining count of 0
+
+### Requirement: A failed apply says how to finish
+
+IF a store call of `engram scope move --apply` fails after the first write, THEN the command SHALL exit with the code of that failure, and SHALL say on stderr that some records moved and that the next run needs `--merge`.
+
+#### Scenario: The store fails after the first scope
+
+- **GIVEN** `repo:github.com/a/app` holds 4 records, and `rule:repo:github.com/a/app` holds 2 rules
+- **WHEN** the apply runs, and the store becomes unreachable after the write of the first scope
+- **THEN** the command exits 5, and stderr says that some records moved and names `--merge`
+
+#### Scenario: The store fails before any write
+
+- **WHEN** the apply runs, and the store is unreachable from the start
+- **THEN** the command exits 5, and stderr does not name `--merge`
 
 ### Requirement: The move is an operator command only
 

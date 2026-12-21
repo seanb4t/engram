@@ -53,22 +53,30 @@ The facts that shape the approach:
 the JSON tag `former_scopes,omitempty`. `payload()` writes the key only for a list that holds a
 scope, and `fromPayload()` reads it. So `Store.Upsert` keeps the list of the struct that it gets.
 
-Each path that builds a new struct for a record that exists takes the list from the stored record:
+Each store path that writes a record that exists reads the record again inside its lock, and
+takes the list from that read:
 
-- `Store.Update` reads the record again inside its lock. It takes `Scope` and `FormerScopes` from
-  that read, as it takes the supersession links and the window today. So an update that started
-  before a move and writes after it keeps the new scope.
-- A replace by id (`store_discovery` and `store_rule` with `id`) carries `FormerScopes` from the
-  current record, as `internal/server/tools.go` carries the external origin (`carriedExternal`).
-  A replace by id cannot name another scope than the scope of the record, so the scope of the
-  request and the list stay in step.
+- `Store.Update` takes `Scope` and `FormerScopes` from its read inside the lock, as it takes the
+  supersession links and the window today. So an update that started before a move and writes
+  after it keeps the new scope and the list.
+- `Store.Replace` and `Store.UpsertRule`, the two paths of a replace by id, take `FormerScopes`
+  from the record that they read inside the lock, as `Store.Replace` takes the supersession links
+  and the external origin there. The handlers in `internal/server/tools.go` carry nothing. So a
+  move that lands during the embed call of a replace does not lose its entry.
 - `Store.Reindex` copies the raw payload of each point, so it needs no change.
+
+A replace by id writes the scope of its request, as it does today. The live spec of the rule
+tools has a scenario that moves a rule into the user tier that way, so the store does not take
+the scope from the stored record there. The list stays as the moves wrote it. See Not covered
+for the case of an old clone.
 
 No request type gets the field: the MCP write tools, the Connect write messages and the CLI write
 verbs have no `former_scopes` input.
 
 Alternatives:
 
+- Carry the list in the handler, as `carriedExternal` carries the origin. Rejected: the handler
+  reads the record before the embed call, and a move in between is lost.
 - Keep the key out of the struct, and set it again after each whole write. Rejected, because it
   needs two writes for one update, and a crash between them loses the list.
 - Change `Store.Upsert` to merge into the stored payload. Rejected, because every caller of
@@ -80,14 +88,14 @@ Alternatives:
 
 `Store.MoveScope` in `internal/store/movescope.go` (new) first lists the distinct values of
 `scope` with an exact facet, as `Store.MigrateStatus` lists schema versions. The limit starts at
-1024. WHILE the answer holds as many values as the limit, the store doubles the limit and asks
-again. The result is every scope of the collection with its exact count, for every owner.
+the package variable `moveScopeFacetStart`, 1024. WHILE the answer holds as many values as the
+limit, the store doubles the limit and asks again. The result is every scope of the collection
+with its exact count, for every owner.
 
-From that list the store takes the source scopes by exact comparison: `repo:<old>`,
-`rule:repo:<old>`, `discovery:repo:<old>`, and each value that starts with `repo:<old>:ws:`. The
-last form is a prefix test in Go on a value that ends the id with `:ws:`, so `repo:<old>-ui` and
-`repo:<old>/sub` never match. The target of a source scope is the same string with `<new>` in
-place of `<old>`. The count of each target scope comes from the same facet answer.
+The store parses each value with the scope functions of D12. A value is a source scope when it
+has one of the four repository shapes and its id equals `<old>`. So `repo:<old>-ui` and
+`repo:<old>/sub` never match. The target of a source scope is the same shape with `<new>` as its
+id. The count of each target scope comes from the same facet answer.
 
 Alternatives:
 
@@ -100,29 +108,37 @@ Alternatives:
 
 ### D3: A move is a filtered write of two keys
 
-For each source scope `S` with the target `T`, the store writes in two steps.
+For each source scope `S` with the target `T`, the store first counts the records in `T` whose
+`former_scopes` holds `S`. Then it writes in two steps.
 
 1. Records with no list. One `SetPayload` with the payload `{scope: T, former_scopes: [S]}` and
    the filter `scope == S` and `former_scopes` is empty. This is the form of `Store.RemapOwner`.
    A first move of a repository needs only this step.
 2. Records with a list. The store scrolls the records that are still in `S` with only
-   `former_scopes` in the payload, groups the ids by their list, and writes each group with the
-   payload `{scope: T, former_scopes: <list> + [S]}`. A write names at most
-   `qdrantPayloadOpBatchSize` ids, and its filter also holds `scope == S`, as the guarded write
-   of `internal/store/due.go` does. So a record that left `S` or was deleted in between is not
-   written.
+   `former_scopes` in the payload, in pages of the package variable `moveScopeScrollPage`. It
+   groups the ids by their list, and writes each group with the payload
+   `{scope: T, former_scopes: <list> + [S]}`. A write names at most `qdrantPayloadOpBatchSize`
+   ids, and its filter also holds `scope == S`, as the guarded write of `internal/store/due.go`
+   does. So a record that left `S` or was deleted in between is not written.
 
 If the list already holds `S`, the move still appends `S`. So a move back gives a list that reads
 as the history of the record. The move does not stamp `schema_version`, because no partial write
-does. It does not embed again, because the embedded text holds no scope
-(`store.EmbedText`).
+does. It does not embed again, because the embedded text holds no scope (`store.EmbedText`).
 
-After the writes, the store counts each source scope again with an exact count. The result holds,
-for each scope, the count before, the count of the target before, and the count that remains.
-The preview runs D2 and returns the same result with no write.
+After the writes, the store counts each source scope again with an exact count, and it counts
+again the records in `T` whose `former_scopes` holds `S`. The moved count of the pair is the
+second target count minus the first one, and never below 0. It does not come from the source
+side, because a record that enters `S` during the run then makes the count too low. The result
+holds, for each scope, the count before, the count of the target before, the moved count and the
+count that remains. The preview runs D2 and returns the same result with no write.
+
+IF a store call fails after the first write, THEN `MoveScope` returns the result so far with the
+error, and a mark that a write ran.
 
 Alternatives:
 
+- Moved as the count before minus the count that remains. Rejected: it is wrong, and can be
+  negative, for a record that enters an old scope during the run.
 - Read each record and write it whole with `Upsert`. Rejected: it rewrites the vector, it widens
   the race with a server write to the whole record, and a bug in it can lose content.
 - Copy each record to the new scope and delete the old one. Rejected: the record gets a new id,
@@ -134,16 +150,26 @@ Alternatives:
 ### D4: Validation and the merge gate come before any write
 
 `cmd/engram/scope_move.go` (new) validates the two arguments before it opens the store: each is
-present, is not blank, holds no colon, and the two differ. A failure is a usage error
-(`usageErrorf`, exit 2) that names `<old-id>` or `<new-id>`.
+present, is not blank, holds no colon, and the two differ. The new id must also equal
+`scope.NormalizeRemote(<new-id>)`, the form that a clone derives. So a new id with a `.git`
+suffix, a slash at an end or a space at an end is refused, and the message names the normalized
+id. The old id has no such rule, because it names what the store holds. A failure is a usage
+error (`usageErrorf`, exit 2) that names `<old-id>` or `<new-id>`.
 
 With `--apply` and without `--merge`, the command runs the listing of D2 first. If a target scope
 holds a record, the command makes no write, names `--merge` and each such target scope, and exits
 2. The gate looks at all target scopes of the run and not at one pair, so a run never moves the
 spine and then stops at the rule scope.
 
+The gate does not tell the records of an earlier partial run from other records of the target.
+So a second run after a partial apply needs `--merge`, and each report of a partial apply says
+so (D5).
+
 Alternatives:
 
+- Let the gate pass a target whose records all came from the source scope. Rejected: it adds a
+  second meaning to the gate, and the operator who reads the report already has the command to
+  run.
 - Look at each pair just before its write. Rejected: it can leave a repository half moved for a
   reason that the preview can show.
 - Refuse a used target always. Rejected by C1: a merge into a used scope is one of the two events.
@@ -155,15 +181,17 @@ Alternatives:
 `engram scope` is a new command group with one verb, `move <old-id> <new-id>`, registered with
 `registerDestructive` from `cmd/engram/destructive.go`. So it previews by default and writes
 under `--apply`. It opens the store with `server.StoreFromEnv()`, as `cmd/engram/migrate.go`
-does, and takes `--timeout` and `--output` from the same helpers.
+does, through a package variable that a test can replace. It takes `--timeout` and `--output`
+from the same helpers.
 
 `internal/surfaces/toolclass.go` gets the row `CLICommand: "scope move"` with the class not
 read-only, destructive and idempotent. It is destructive because it overwrites `scope` in place.
 It is idempotent because a second run finds no record in the old scopes.
 
-Text output has one line for each source scope that holds records, then a total line, then for a
-preview the hint to run with `--apply` and, with a used target, the hint for `--merge`. JSON
-output is one document:
+The command writes its output through `renderOperator` of `cmd/engram/operator_output.go`, as
+every operator command does. So the text form is a headline and a view of the JSON document, and
+the view cleans each value for the terminal. That matters here, because a scope holds a
+workspace name that a client chose. The document:
 
 ```json
 {
@@ -172,7 +200,7 @@ output is one document:
   "new_repo": "github.com/b/app",
   "scopes": [
     {"from": "repo:github.com/a/app", "to": "repo:github.com/b/app",
-     "records": 77, "target_records": 0, "remaining": 0}
+     "records": 77, "target_records": 0, "moved": 0, "remaining": 0}
   ],
   "would_move": 82,
   "moved": 0,
@@ -180,14 +208,29 @@ output is one document:
 }
 ```
 
-An apply sets `dry_run` to false, `would_move` to 0, and `moved` and `remaining` to the counts.
-`moved` is the count before minus the count that remains. IF `remaining` is above 0, THEN the
-command prints the report and exits 8, the code for a partial result in
-`cmd/engram/client_common.go`. A store error is classified by `cmd/engram/operror.go`.
+The headline of a preview gives the total, names `--apply`, and names `--merge` for a target that
+holds records. An apply sets `dry_run` to false, `would_move` to 0, and `moved` and `remaining`
+to the sums of the counts of D3. Its headline gives both numbers.
+
+IF `remaining` is above 0, THEN the headline also gives the command for the next run, with
+`--merge --apply`, and the command exits 8. Exit 8 is `exitPartial` in
+`cmd/engram/client_common.go`, which today names `engram setup` alone. So the change widens three
+places to name `scope move` too: the comment of `exitPartial`, its meaning in
+`cmd/engram/catalog.go`, and its entry in `nonConnectProducedCodes` of
+`cmd/engram/catalog_test.go`. `task surfaces:gen` then writes
+`cmd/engram/testdata/catalog.golden`.
+
+A store error is classified by `cmd/engram/operror.go`. IF `MoveScope` returns an error with the
+mark that a write ran, THEN the error text also says that some records moved and that the next
+run needs `--merge`.
 
 Alternatives:
 
+- A text report of its own, with one line for each scope. Rejected: it is a second format beside
+  the view of the document, and it needs its own cleaning of each scope.
 - A flat name such as `migrate-move-scope`. Rejected by C10: the owner chose a `scope` group.
+- A new exit code for records that remain. Rejected: the meaning is the meaning of 8, a run that
+  did part of its work.
 - Exit 7 for records that remain. Rejected: 7 belongs to a check flag that the caller opts into.
 - An MCP tool or an RPC. Rejected by C3: the move covers the records of every owner, and no caller
   identity has that right.
@@ -237,7 +280,7 @@ Alternatives:
 ### D8: The moved read of the primer
 
 `fetchPrimeRecall` in `cmd/engram/prime.go` makes one more `ListMemories` call beside the others,
-only for a spine scope of the form `repo:<id>` with no further colon-separated part. The request
+only for a spine scope that `ParseRepoScope` of D12 reads as a spine. The request
 sets `cross_spine`, a limit of 20, no `full`, and `former_scopes` to the derived scopes: the
 spine scope, the overlay scope of a clone that has one, `rule:repo:<id>` and
 `discovery:repo:<id>`.
@@ -247,8 +290,8 @@ Prime trusts no record of the answer until it passes two checks:
 1. The `former_scopes` of the record holds one of the scopes that prime sent. An older server
    ignores the field of the request and answers with records of any scope. Those records fail
    this check, so an older server gives no moved line.
-2. The present scope of the record has one of the four repository shapes, and its repository id
-   is not `<id>`. A record that moved away and back fails this check (C16).
+2. `ParseRepoScope` reads the present scope of the record as one of the four repository shapes,
+   and its repository id is not `<id>`. A record that moved away and back fails this check (C16).
 
 Prime maps each record that passes to `repo:<its id>`, and keeps the distinct values in the order
 of the answer, which is newest first.
@@ -276,16 +319,18 @@ Alternatives:
 ### D9: The moved line and the JSON key
 
 `renderPrimeText` writes the moved line directly after the last line of the scope header and
-before `## Rules`. The text names at most three new scopes:
+before `## Rules`:
 
 ```text
 Scope moved: records of repo:github.com/a/app are now in repo:github.com/b/app. Update the origin remote of this clone.
 ```
 
-With more than three new scopes, the line names three and then `and <n> more`. The last sentence
-depends on the source of the spine scope. For the source `git origin remote` it is the sentence
-above. For every other source it is `Pass the new scope to engram.` and names no remote. Each
-scope goes through `consoleText`.
+The list of new scopes comes from one helper in `cmd/engram/prime.go` that the due line uses too.
+The change takes the code out of `writePrimeDue`: the helper names at most
+`primeDueScopesShown` scopes, cleans them with `consoleText`, and adds `, and <n> more scopes`
+for the rest. The last sentence depends on the source of the spine scope. For the source
+`git origin remote` it is the sentence above. For every other source it is
+`Pass the new scope to engram.` and names no remote.
 
 `primeDoc` gets the key `moved`, an object with `scopes` (always present, an empty list for no
 move) and `error` (the Connect code of a failed read, left out otherwise), as `primeDue` holds its
@@ -293,6 +338,7 @@ error. The session-start hook prints the primer as it is, so the hook needs no c
 
 Alternatives:
 
+- Its own code for the capped list. Rejected: the due line has the same rule in the same file.
 - One line for each new scope. Rejected: the header grows for a rare case.
 - Put the line after the digest, with the handoff and due lines. Rejected by C15: the line
   explains why the digest under it can be empty, so it stands above it.
@@ -311,7 +357,7 @@ Alternatives:
 - A migration step that adds the index. Rejected: the registry holds payload steps only, and the
   provisioning already adds a missing index.
 
-### D11: Documents and generated files
+### D11: Documents, the skill and generated files
 
 - A new guide `docs-site/src/content/docs/guides/move-repository.md` (new) describes the event,
   the preview, the apply, the merge, the report and what an old clone sees.
@@ -320,6 +366,10 @@ Alternatives:
   moved line of the primer.
 - `docs-site/src/content/docs/guides/upgrade.md` gets the order of the roll-out (Migration Plan).
 - `CLAUDE.md` gets the move, the key and the filter in its memory contract.
+- `skill/engram/skills/curating-memory/SKILL.md` gets a short part on the moved line, beside its
+  part on the due line: what the line means, that the agent tells the user to update the
+  remote, and that new records go under the new scope after that. `task skills:vendor` copies the skill
+  to `internal/skills/data`.
 - `task proto:gen` writes `gen/go`, `gen/ts` and the copy under `ui/src/lib/gen`. `task
   surfaces:gen` writes the anchored regions and the help and catalog files.
 
@@ -327,16 +377,41 @@ The user-tier rule "No tool, RPC, CLI verb or migration step SHALL move records 
 the `user-scope-tier` spec stays true: a move maps a repository shape to the same shape, and no
 argument can name a user-tier scope, because a repository id holds no colon.
 
+### D12: One definition of the repository scope shapes
+
+`internal/scope/repo.go` (new) holds the four repository shapes in one place:
+
+- `ParseRepoScope(s)` returns the family (spine, overlay, rule or discovery), the repository id
+  and the workspace name of a scope, and false for a scope of no repository shape.
+- `RepoScope.String()` builds the scope from those three parts.
+
+`Store.MoveScope` parses each scope of the facet answer, compares the id, and builds the target
+with the new id (D2). `engram prime` builds the scopes of its moved request and parses the
+present scope of each record with the same functions (D8). The two parsers that exist move to
+them too: `primeRuleScopes` in `cmd/engram/prime.go` and `sameRepoAsCWD` in
+`cmd/engram/spine_review_verify.go`. `Scopes.Spine` and `Scopes.Overlay` in
+`internal/scope/scope.go` build their text through `RepoScope`.
+
+`internal/scope` imports the standard library only, so `internal/store` can import it.
+
+Alternatives:
+
+- Write the shapes in `movescope.go` and again in `prime.go`. Rejected: that is a third and a
+  fourth copy of a parse that two files already hold, and a shape that one copy misses is a
+  record that a move leaves behind.
+- Leave `primeRuleScopes` and `sameRepoAsCWD` as they are. Rejected: the copies then differ the
+  next time a shape changes.
+
 ## Risks / Trade-offs
 
 - [A server write races the move, R2] → The filtered write of D3 changes two keys and nothing
-  else, `Store.Update` takes the scope from its read inside the lock (D1), and the second count
-  reports each record that a whole write put back. The command then exits 8, and a second run
-  moves the record.
+  else, the store paths of D1 take the list from their read inside the lock, and the second count
+  reports each record that a whole write put back. The command then exits 8 and gives the command
+  for the next run, with `--merge`.
 - [A later whole write drops the list, R1] → The list is a field of the struct (D1), and the
   model test of I1 runs every write operation against a moved record.
 - [An overlay scope is missed, R4] → The facet listing of D2 is complete, and a scenario test
-  holds an overlay among 1500 scopes.
+  holds an overlay that sorts after 1024 other scopes.
 - [A repository with only rules gives no line, R5] → The moved read names the rule scope and the
   discovery scope too (D8), with a scenario for it.
 - [A keyed retry after the move stores a second record, R3] → Accepted by the owner. The guide
@@ -345,7 +420,10 @@ argument can name a user-tier scope, because a repository id holds no colon.
   comes before shipping. A failed read keeps the primer.
 - [An older server updates a moved record and drops the list] → The Migration Plan puts the
   server first. See Not covered.
-- [The page of 20 moved records hides a second new scope] → See Not covered.
+- [The page of 20 moved records hides a new scope] → See Not covered.
+- [A typing error in the new id moves the records to a scope that no clone reads] → D4 refuses a
+  new id that is not in the derived form, and the preview shows each target scope. A second move
+  with the right id corrects the rest.
 
 ## Migration Plan
 
@@ -363,7 +441,7 @@ step removes the key.
 
 | Requirement | Decision |
 |---|---|
-| A move covers the four scope shapes of a repository | D2, D3 |
+| A move covers the four scope shapes of a repository | D2, D3, D12 |
 | A move keeps every other part of a record | D3 |
 | A moved record lists its former scopes | D1, D3 |
 | Only a move changes former scopes | D1 |
@@ -371,10 +449,11 @@ step removes the key.
 | A move previews by default | D2, D5 |
 | A target that holds records needs the merge flag | D4 |
 | Repository ids are validated before any store call | D4 |
-| The apply reports what moved and what remains | D3, D5 |
+| The apply reports what moved and what remains | D3, D4, D5 |
+| A failed apply says how to finish | D3, D5 |
 | The move is an operator command only | D5 |
 | A list read filters by former scope | D6, D10 |
-| The primer says that the scope moved | D8 |
+| The primer says that the scope moved | D8, D12 |
 | The moved line says what to do | D9 |
 | The JSON primer holds the moved scopes | D9 |
 | A failed moved read keeps the primer | D8, D9 |
@@ -386,12 +465,17 @@ Test kinds: each scenario of the `scope-move` requirements on the move itself is
 of the store or of the command against a real Qdrant, through the Qdrant fixture of
 `internal/store/storetest`. The list filter and the fetched record are scenario tests of the
 server lanes in `internal/server`. Each primer scenario is a scenario test against the fake
-Connect server of `cmd/engram/prime_test.go`. The stateful invariants I1 and I2 are model tests
-with `pgregory.net/rapid`: the model is a map from record id to its scope, its list of former
-scopes and a copy of its other keys, and each step is one named operation.
+Connect server of `cmd/engram/prime_test.go`. The stateful invariant I1 is a model test with
+`pgregory.net/rapid`: the model is a map from record id to its scope and its list of former
+scopes, and each step is one named operation. I2, I3 and I4 are property tests with the same
+library.
 
 ## Reuse
 
+- `internal/scope/repo.go` (new) follows the scope builders `Scopes.Spine` and `Scopes.Overlay`
+  in `internal/scope/scope.go`, and takes over the parse of `primeRuleScopes` in
+  `cmd/engram/prime.go` and of `sameRepoAsCWD` in `cmd/engram/spine_review_verify.go`. Its tests
+  are in `internal/scope/repo_test.go` (new).
 - `Store.MoveScope` in `internal/store/movescope.go` (new) follows `Store.RemapOwner` in
   `internal/store/store.go` for the count and the filtered write, the facet call of
   `internal/store/migrate_status.go` for the listing, and the guarded write by id of
@@ -399,13 +483,16 @@ scopes and a copy of its other keys, and each step is one named operation.
 - Its tests in `internal/store/movescope_test.go` (new) use the Qdrant fixture of
   `internal/store/storetest/storetest.go`.
 - The field `FormerScopes` follows the other server-set fields of `Memory` in
-  `internal/store/store.go`, and the carry across a replace by id follows `carriedExternal` in
-  `internal/server/tools.go`.
+  `internal/store/store.go`, and its carry follows the read inside the lock of `Store.Replace`
+  in the same file. The race tests follow `TestReplaceCategoryRace` and its `hookEmbedder` in
+  `internal/server/replacecategory_test.go`.
 - The command in `cmd/engram/scope_move.go` (new) follows the owner remap command in
-  `cmd/engram/migrate.go`: `registerDestructive` from `cmd/engram/destructive.go`, the output
-  helpers of `cmd/engram/operator_output.go`, and the error classes of `cmd/engram/operror.go`.
+  `cmd/engram/migrate.go`: `registerDestructive` from `cmd/engram/destructive.go`,
+  `renderOperator` of `cmd/engram/operator_output.go`, and the error classes of
+  `cmd/engram/operror.go`.
 - Its tests in `cmd/engram/scope_move_test.go` (new) follow `cmd/engram/migrate_test.go`.
-- The catalog row goes into `internal/surfaces/toolclass.go`.
+- The catalog row goes into `internal/surfaces/toolclass.go`, and the meaning of exit 8 into
+  `cmd/engram/catalog.go` and `cmd/engram/catalog_test.go`.
 - The request field follows `include_archived` in `proto/engram/v1/engram.proto` and its path
   through `internal/server/connectapi.go`. The descriptor test
   `internal/server/connectdescriptor_test.go` and the parity test
@@ -422,13 +509,13 @@ scopes and a copy of its other keys, and each step is one named operation.
 
 - I1: After any sequence of store, update, replace by id, supersede, set visibility, archive,
   restore, mark due and move, the `former_scopes` of each record is the list of the scopes that
-  its moves left, in order, and its scope is the target of its last move or the scope of its
-  first store. Enforced: `internal/store/store.go`. Test: `TestModelStore` in
-  `internal/store/model_store_test.go`, with a move step and a check of scope and list after
-  each step.
+  its moves left, in order. Its scope is the scope of its last move, of its last replace by id or
+  of its first store, whichever came last. Enforced: `internal/store/store.go`. Test:
+  `TestModelStore` in `internal/store/model_store_test.go`, with the steps move, update, replace
+  by id and mark due, and a check of scope and list after each step.
 - I2: A move changes no key of a record other than `scope` and `former_scopes`, creates no record
-  and deletes none, for any mix of owners, categories, derived states and scopes, including
-  scopes whose repository id only starts with the old id. Enforced:
+  and deletes none, for any mix of owners, categories, derived states, lists of former scopes and
+  scopes, including scopes whose repository id only starts with the old id. Enforced:
   `internal/store/movescope.go` (new). Test: `TestPropertyMoveScopeKeepsRecords` in
   `internal/store/movescope_test.go` (new), which compares every record before and after a drawn
   move.
@@ -436,24 +523,35 @@ scopes and a copy of its other keys, and each step is one named operation.
   server, and neither names a scope of the derived repository id. Enforced: `cmd/engram/prime.go`.
   Test: `TestPropertyPrimeMovedScopes` in `cmd/engram/prime_test.go`, which draws records with and
   without `former_scopes` and renders both forms.
+- I4: For each family, id and workspace name, the parse of a built scope gives the same three
+  parts, and a scope of no repository shape does not parse. Enforced: `internal/scope/repo.go`
+  (new). Test: `TestPropertyRepoScopeRoundTrip` in `internal/scope/repo_test.go` (new).
 
 ## Not covered
 
 - A server older than this change that updates or replaces a moved record writes the record
   without `former_scopes`. The record stays in its new scope, and it no longer counts for the
   moved line. The Migration Plan puts the server first, and the upgrade guide says so.
+- A replace by id from an old clone names the old scope, and the record goes back there with its
+  list unchanged. `store_discovery` and `store_rule` write the scope of the request, and a live
+  spec needs that. The next run of the move finds the record. The guide says it.
 - A keyed write that is tried again with its old key after the move stores a second record under
   the new scope (R3, accepted).
 - A client with no session-start hook and no `engram prime` call is not told about a move (O1,
   accepted).
 - Text inside a record that names the old repository id stays as it is: content, tags, citation
   refs and the `repo` key (C11).
-- The moved line names the new scopes of the 20 newest moved records that recall shows the
-  caller. A second new repository id that only older records hold is not named. This needs two
-  moves from one old id to two different ids, with the old id used again in between.
+- The moved line reads the 20 newest moved records that recall shows the caller. If all 20 are
+  back in the derived repository and only older ones are elsewhere, the primer holds no line. If
+  a second new repository id is held only by older records, the line does not name it. Both need
+  two or more moves of one old id, with the old id used again in between.
+- The moved count is exact only with no other write during the run. A record that another caller
+  deletes from the target scope during the run makes the count one too low.
 - Two moves that run at the same time are not ordered. Each one is a set of filtered writes, so
   no record is lost, and the second count of each run reports what it left.
 - The command gives no progress output during a long apply. The writes of step 1 are one call for
   each scope.
+- The old id is not held to the derived form, so a typing error in it finds no record and the
+  command reports 0 records.
 - An exact-scope move, a fold of an overlay into the spine and a copy for a fork are out of scope
   (C1, C5).
