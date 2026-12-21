@@ -12,7 +12,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --tsgo"
   },
   "devDependencies": {
-    "@lucide/svelte": "1.93.0",
+    "@lucide/svelte": "1.94.0",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "3.5.3",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
@@ -26,9 +26,9 @@
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
     "axe-core": "4.14.1",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "paneforge": "1.0.2",
-    "playwright": "1.66.0",
+    "playwright": "1.66.1",
     "shadcn-svelte": "1.8.2",
     "svelte": "5.61.1",
     "svelte-check": "4.8.1",
