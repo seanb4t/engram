@@ -115,7 +115,8 @@ For each source scope `S` with the target `T`, the store first counts the record
    the filter `scope == S` and `former_scopes` is empty. This is the form of `Store.RemapOwner`.
    A first move of a repository needs only this step.
 2. Records with a list. The store scrolls the records that are still in `S` with only
-   `former_scopes` in the payload, in pages of the package variable `moveScopeScrollPage`. It
+   `former_scopes` in the payload, through `Store.scrollAllPoints`, the scroll loop that the
+   other sweeps of the store share. Its page is the package variable `spineScrollBatch`. It
    groups the ids by their list, and writes each group with the payload
    `{scope: T, former_scopes: <list> + [S]}`. A write names at most `qdrantPayloadOpBatchSize`
    ids, and its filter also holds `scope == S`, as the guarded write of `internal/store/due.go`

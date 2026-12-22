@@ -570,6 +570,14 @@ var operatorMigrationEmitters = []recallEmissionClassification{
 		justification: "Emits Count (store.go:2983). D-16 operator command (`engram migrate-remap-owner`); same Phase 3 rationale.",
 	},
 	{
+		enclosingFunc: "Store.scopeCounts",
+		justification: "Emits Facet (internal/store/movescope.go). D-16 operator command (`engram scope move`): it lists every scope of every owner to find the scopes of one repository id, so the recall gate does not apply.",
+	},
+	{
+		enclosingFunc: "Store.countFiltered",
+		justification: "Emits Count (internal/store/movescope.go). D-16 operator command (`engram scope move`): it counts the records of a scope for every owner and every state, because a move takes them all.",
+	},
+	{
 		enclosingFunc: "Store.Migrate",
 		justification: "Emits Count (internal/store/migrate.go), against backlogFilter. As of Phase 5, its three former ScrollAndOffset loops (DryRun projection, Manifest-limited apply, default sweep-mode pass) all route through Store.scrollAllPoints instead (already classified below) — Migrate itself no longer emits ScrollAndOffset directly. D-16 operator command — Phase 3's migration sweep must be able to filter/count by schema_version to find its own backlog, so a blanket ban across every Qdrant query in this package would make Phase 3 unimplementable. backlogFilter is never reachable from any recallEntryPointSeeds member.",
 	},
