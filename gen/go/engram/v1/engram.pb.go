@@ -373,8 +373,12 @@ type Memory struct {
 	// stale_at and stale_reason are the stale mark of a discovery whose cited
 	// source changed, went away or stayed unverified. Server-set; absent when
 	// the record is not stale.
-	StaleAt       *timestamppb.Timestamp `protobuf:"bytes,41,opt,name=stale_at,json=staleAt,proto3" json:"stale_at,omitempty"`
-	StaleReason   string                 `protobuf:"bytes,42,opt,name=stale_reason,json=staleReason,proto3" json:"stale_reason,omitempty"` // changed | gone | unverified
+	StaleAt     *timestamppb.Timestamp `protobuf:"bytes,41,opt,name=stale_at,json=staleAt,proto3" json:"stale_at,omitempty"`
+	StaleReason string                 `protobuf:"bytes,42,opt,name=stale_reason,json=staleReason,proto3" json:"stale_reason,omitempty"` // changed | gone | unverified
+	// The server sets former_scopes: the scopes that the record was in before
+	// a move, oldest first. Only `engram scope move` changes it. Empty for a
+	// record that never moved.
+	FormerScopes  []string `protobuf:"bytes,43,rep,name=former_scopes,json=formerScopes,proto3" json:"former_scopes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -703,6 +707,13 @@ func (x *Memory) GetStaleReason() string {
 	return ""
 }
 
+func (x *Memory) GetFormerScopes() []string {
+	if x != nil {
+		return x.FormerScopes
+	}
+	return nil
+}
+
 type ScopeCount struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
@@ -882,8 +893,13 @@ type ListMemoriesRequest struct {
 	// include_expired bool was considered and rejected upstream; do not
 	// re-propose the split.
 	IncludeScheduled bool `protobuf:"varint,15,opt,name=include_scheduled,json=includeScheduled,proto3" json:"include_scheduled,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The client sets former_scopes to keep only the records that were in one
+	// of these scopes before `engram scope move` moved them: a record matches
+	// when its own former_scopes holds any of the values. At most 16 values,
+	// none of them empty. Empty (default) applies no such filter.
+	FormerScopes  []string `protobuf:"bytes,16,rep,name=former_scopes,json=formerScopes,proto3" json:"former_scopes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListMemoriesRequest) Reset() {
@@ -1019,6 +1035,13 @@ func (x *ListMemoriesRequest) GetIncludeScheduled() bool {
 		return x.IncludeScheduled
 	}
 	return false
+}
+
+func (x *ListMemoriesRequest) GetFormerScopes() []string {
+	if x != nil {
+		return x.FormerScopes
+	}
+	return nil
 }
 
 type ListMemoriesResponse struct {
@@ -5766,7 +5789,7 @@ var File_engram_v1_engram_proto protoreflect.FileDescriptor
 
 const file_engram_v1_engram_proto_rawDesc = "" +
 	"\n" +
-	"\x16engram/v1/engram.proto\x12\tengram.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\"\x99\r\n" +
+	"\x16engram/v1/engram.proto\x12\tengram.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bbuf/validate/validate.proto\"\xbe\r\n" +
 	"\x06Memory\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x14\n" +
@@ -5819,7 +5842,8 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"\x06origin\x18' \x01(\tR\x06origin\x12\x16\n" +
 	"\x06notice\x18( \x01(\tR\x06notice\x125\n" +
 	"\bstale_at\x18) \x01(\v2\x1a.google.protobuf.TimestampR\astaleAt\x12!\n" +
-	"\fstale_reason\x18* \x01(\tR\vstaleReasonB\x10\n" +
+	"\fstale_reason\x18* \x01(\tR\vstaleReason\x12#\n" +
+	"\rformer_scopes\x18+ \x03(\tR\fformerScopesB\x10\n" +
 	"\x0e_superseded_byB\x11\n" +
 	"\x0f_schema_versionB\x10\n" +
 	"\x0e_summary_modelB\f\n" +
@@ -5834,7 +5858,7 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"\x11ListScopesRequest\"e\n" +
 	"\x12ListScopesResponse\x12-\n" +
 	"\x06scopes\x18\x01 \x03(\v2\x15.engram.v1.ScopeCountR\x06scopes\x12 \n" +
-	"\vapproximate\x18\x02 \x01(\bR\vapproximate\"\xf5\x03\n" +
+	"\vapproximate\x18\x02 \x01(\bR\vapproximate\"\x9a\x04\n" +
 	"\x13ListMemoriesRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x04R\x05limit\x12\x16\n" +
@@ -5858,7 +5882,8 @@ const file_engram_v1_engram_proto_rawDesc = "" +
 	"crossSpine\x12)\n" +
 	"\x10include_archived\x18\r \x01(\bR\x0fincludeArchived\x12-\n" +
 	"\x12include_superseded\x18\x0e \x01(\bR\x11includeSuperseded\x12+\n" +
-	"\x11include_scheduled\x18\x0f \x01(\bR\x10includeScheduled\"\xef\x02\n" +
+	"\x11include_scheduled\x18\x0f \x01(\bR\x10includeScheduled\x12#\n" +
+	"\rformer_scopes\x18\x10 \x03(\tR\fformerScopes\"\xef\x02\n" +
 	"\x14ListMemoriesResponse\x12-\n" +
 	"\bmemories\x18\x01 \x03(\v2\x11.engram.v1.MemoryR\bmemories\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x04R\x05total\x12$\n" +

@@ -204,6 +204,71 @@ func TestEnsureIndexesCreatesShortIDIndex(t *testing.T) {
 	}
 }
 
+func TestEnsureIndexesFormerScopes(t *testing.T) {
+	s := newTestStore(t, dialTestClient(t), testCollection("formerscopes_index"))
+	ctx := context.Background()
+	if err := s.EnsureCollection(ctx, 3); err != nil {
+		t.Fatalf("EnsureCollection: %v", err)
+	}
+	m := Memory{
+		ID:        "5c0be111-0000-4000-8000-000000000001",
+		Content:   "a record that is there before the index",
+		Scope:     "repo:formerscopes-index",
+		Category:  "decision",
+		CreatedAt: time.Now().UTC().Truncate(time.Second),
+	}
+	if err := s.Upsert(ctx, m, []float32{0.1, 0.2, 0.3}); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	t.Cleanup(func() { cleanupErr(t, "delete", s.Delete(context.Background(), m.ID, Anonymous())) })
+	// An older collection has no index of former_scopes. A delete of an
+	// index that is not there succeeds, so the same steps run on old code.
+	if _, err := s.client.DeleteFieldIndex(ctx, &qdrant.DeleteFieldIndexCollection{
+		CollectionName: s.collection, FieldName: "former_scopes", Wait: qdrant.PtrOf(true),
+	}); err != nil {
+		t.Fatalf("DeleteFieldIndex: %v", err)
+	}
+	schemaTypes := func() map[string]qdrant.PayloadSchemaType {
+		info, err := s.client.GetCollectionInfo(ctx, s.collection)
+		if err != nil {
+			t.Fatalf("GetCollectionInfo: %v", err)
+		}
+		out := map[string]qdrant.PayloadSchemaType{}
+		for k, v := range info.GetPayloadSchema() {
+			out[k] = v.GetDataType()
+		}
+		return out
+	}
+	before := schemaTypes()
+	if _, ok := before["former_scopes"]; ok {
+		t.Fatal("former_scopes index is still there after its delete")
+	}
+	stored, err := s.Get(ctx, m.ID)
+	if err != nil {
+		t.Fatalf("Get before: %v", err)
+	}
+
+	if err := s.EnsureCollection(ctx, 3); err != nil {
+		t.Fatalf("second EnsureCollection: %v", err)
+	}
+
+	after := schemaTypes()
+	if got := after["former_scopes"]; got != qdrant.PayloadSchemaType_Keyword {
+		t.Fatalf("former_scopes index = %v, want a keyword index; have %v", got, keysOf(after))
+	}
+	delete(after, "former_scopes")
+	if !reflect.DeepEqual(after, before) {
+		t.Errorf("other indexes changed:\n before %v\n after  %v", before, after)
+	}
+	got, err := s.Get(ctx, m.ID)
+	if err != nil {
+		t.Fatalf("Get after: %v", err)
+	}
+	if !reflect.DeepEqual(got, stored) {
+		t.Errorf("record changed:\n before %+v\n after  %+v", stored, got)
+	}
+}
+
 func TestUpsertGetDeleteRoundtrip(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()

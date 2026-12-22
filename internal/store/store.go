@@ -196,16 +196,22 @@ type Memory struct {
 	// internal/shortid) minted alongside ID and usable anywhere an id is
 	// accepted. Stable: never rotated once assigned. Empty only for
 	// pre-backfill legacy records.
-	ShortID   string   `json:"short_id,omitempty"`
-	Content   string   `json:"content"`
-	Scope     string   `json:"scope"` // run:tier:repo, e.g. eval-2026-05:project:selfhosted-cluster
-	Repo      string   `json:"repo"`
-	Workspace string   `json:"workspace"`
-	Worktree  string   `json:"worktree_path"`
-	BaseDir   string   `json:"base_dir"`
-	Source    string   `json:"source"` // user-said | agent-inferred
-	Category  string   `json:"category"`
-	Tags      []string `json:"tags"`
+	ShortID string `json:"short_id,omitempty"`
+	Content string `json:"content"`
+	Scope   string `json:"scope"` // run:tier:repo, e.g. eval-2026-05:project:selfhosted-cluster
+	// FormerScopes lists the scopes that the moves of this record left,
+	// oldest first. Only Store.MoveScope appends to it. Update, Replace and
+	// UpsertRule take it from their read inside the per-record lock, so no
+	// request of a client sets or changes it. A record that never moved has
+	// none.
+	FormerScopes []string `json:"former_scopes,omitempty"`
+	Repo         string   `json:"repo"`
+	Workspace    string   `json:"workspace"`
+	Worktree     string   `json:"worktree_path"`
+	BaseDir      string   `json:"base_dir"`
+	Source       string   `json:"source"` // user-said | agent-inferred
+	Category     string   `json:"category"`
+	Tags         []string `json:"tags"`
 	// Actor is the verified caller identity (email/username/subject) taken from
 	// the validated OIDC token — never client-supplied. Empty when auth is off.
 	Actor string `json:"actor"`
@@ -427,6 +433,9 @@ const idempotencyFingerprintKey = "idempotency_fingerprint"
 // Three readers: payload() (writes the monotonic stamp), fromPayload() (the
 // absent-safe decode), and ensureIndexes() (the payload index registration).
 const schemaVersionKey = "schema_version"
+
+// formerScopesKey is the payload key of Memory.FormerScopes.
+const formerScopesKey = "former_scopes"
 
 // EmbedText builds the text sent to the embedder for a record. Tags are folded
 // into the embedded document so curated keywords contribute to vector recall
@@ -806,6 +815,8 @@ func (s *Store) ensureIndexes(ctx context.Context, name string) error {
 		// The URL lookup of search_discovery (discovery-research-notes D8)
 		// matches citations[].ref inside a nested filter.
 		{"citations[].ref", qdrant.FieldType_FieldTypeKeyword, nil},
+		// The former-scope filter of the list read matches this list.
+		{formerScopesKey, qdrant.FieldType_FieldTypeKeyword, nil},
 	}
 	// The payload schema read up front only decides the log level below:
 	// every index is still ensured on every call.
@@ -864,6 +875,13 @@ func payload(m Memory) map[string]any {
 	}
 	if m.NotAfter != nil {
 		p["not_after"] = m.NotAfter.Unix()
+	}
+	if len(m.FormerScopes) > 0 {
+		former := make([]any, len(m.FormerScopes))
+		for i, f := range m.FormerScopes {
+			former[i] = f
+		}
+		p[formerScopesKey] = former
 	}
 	if len(m.Supersedes) > 0 {
 		ids := make([]any, len(m.Supersedes))
@@ -972,6 +990,9 @@ func fromPayload(id string, p map[string]*qdrant.Value) Memory {
 	}
 	if v, ok := p["short_id"]; ok {
 		m.ShortID = v.GetStringValue()
+	}
+	if v, ok := p[formerScopesKey]; ok {
+		m.FormerScopes = stringsFromPayload(v)
 	}
 	if v, ok := p["repo"]; ok {
 		m.Repo = v.GetStringValue()
@@ -1118,7 +1139,8 @@ func CheckReplace(fresh, m Memory) error {
 
 // Replace writes m over the record with the same id, as Upsert does, but
 // keeps the stored supersession links, so a replace by id never breaks a
-// chain, and keeps an external origin, so the mark never reverts. It takes
+// chain, keeps the stored former scopes, so a move is never lost, and keeps
+// an external origin, so the mark never reverts. It takes
 // the per-record lock that Update and Supersede take, so a link or a mark
 // that lands before the write survives it. It removes the stale state of
 // the record. It fails as CheckReplace states when the stored record is not
@@ -1134,6 +1156,7 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 			return err
 		}
 		m.Supersedes, m.SupersededBy = fresh.Supersedes, fresh.SupersededBy
+		m.FormerScopes = fresh.FormerScopes
 		if fresh.Origin == OriginExternal {
 			m.Origin = OriginExternal
 		}
@@ -1150,6 +1173,7 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 // It takes the per-record lock and fails as CheckReplace states when the
 // stored record is not one that m can replace, so a record that a concurrent
 // call writes or marks external never becomes a rule.
+// It keeps the stored former scopes, as Replace does.
 func (s *Store) UpsertRule(ctx context.Context, m Memory, vec []float32) error {
 	unlock, err := s.locker.Lock(ctx, m.ID)
 	if err != nil {
@@ -1160,6 +1184,7 @@ func (s *Store) UpsertRule(ctx context.Context, m Memory, vec []float32) error {
 		if err := CheckReplace(fresh, m); err != nil {
 			return err
 		}
+		m.FormerScopes = fresh.FormerScopes
 	} else if !errors.Is(gerr, ErrNotFound) {
 		return gerr
 	}
@@ -2776,6 +2801,10 @@ func (s *Store) Update(ctx context.Context, cur Memory, content string, shared *
 		if fresh.Origin == OriginExternal {
 			cur.Origin = OriginExternal
 		}
+		// A move writes scope and former_scopes without the lock. An update
+		// writes no scope of its own, so both come from this read, and a move
+		// that landed after the snapshot survives the Upsert.
+		cur.Scope, cur.FormerScopes = fresh.Scope, fresh.FormerScopes
 	} else if !errors.Is(gerr, ErrNotFound) {
 		return gerr
 	}

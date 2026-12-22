@@ -78,6 +78,10 @@ message Memory {
   // the record is not stale.
   google.protobuf.Timestamp stale_at = 41;
   string stale_reason = 42; // changed | gone | unverified
+  // The server sets former_scopes: the scopes that the record was in before
+  // a move, oldest first. Only `engram scope move` changes it. Empty for a
+  // record that never moved.
+  repeated string former_scopes = 43;
 }
 
 message ScopeCount {
@@ -129,6 +133,11 @@ message ListMemoriesRequest {
   // include_expired bool was considered and rejected upstream; do not
   // re-propose the split.
   bool include_scheduled = 15;
+  // The client sets former_scopes to keep only the records that were in one
+  // of these scopes before `engram scope move` moved them: a record matches
+  // when its own former_scopes holds any of the values. At most 16 values,
+  // none of them empty. Empty (default) applies no such filter.
+  repeated string former_scopes = 16;
 }
 
 message ListMemoriesResponse {

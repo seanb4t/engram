@@ -133,6 +133,7 @@ func memoryToProto(m store.Memory) *engramv1.Memory {
 		Notice:          m.Notice,
 		StaleAt:         optionalTimestamp(m.StaleAt),
 		StaleReason:     m.StaleReason,
+		FormerScopes:    m.FormerScopes,
 	}
 }
 

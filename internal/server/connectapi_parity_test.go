@@ -668,6 +668,11 @@ func TestConnectMemoryFieldsPopulated(t *testing.T) {
 		}
 		compared = append(compared, "stale_at", "stale_reason")
 
+		if !slices.Equal(msg.FormerScopes, m.FormerScopes) {
+			t.Errorf("former_scopes: got %v want %v", msg.FormerScopes, m.FormerScopes)
+		}
+		compared = append(compared, "former_scopes")
+
 		assertDecodeBackCoversAllFields(t, compared)
 	})
 
