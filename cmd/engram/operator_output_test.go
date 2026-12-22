@@ -170,6 +170,7 @@ func operatorViewFixtures() map[string][]any {
 		archivePurgeViewFixtures(),
 		spineViewFixtures(),
 		setupViewFixtures(),
+		scopeMoveViewFixtures(),
 	}
 	merged := make(map[string][]any)
 	for _, group := range groups {
@@ -559,6 +560,7 @@ func TestOperatorOutputEmpty(t *testing.T) {
 		"migrate-remap-owner": migrateRemapDoc(0, "", false),
 		"migrate-set-owner":   migrateSetOwnerReportDoc{},
 		"spine-review scan":   spineScanDoc(store.SpineScanResult{}, ""),
+		"scope move":          newScopeMoveDoc("", "", store.MoveScopeResult{}, false),
 	}
 	for name, doc := range docs {
 		t.Run(name, func(t *testing.T) {
@@ -637,6 +639,7 @@ var timeoutGroups = []timeoutGroup{
 			// 04-03-PLAN.md: migrate/migrate status (Task 2) and migrate
 			// revert (Task 3) all join this group.
 			"migrate": true, "migrate status": true, "migrate revert": true,
+			"scope move": true,
 		},
 		zeroRejected: false,
 	},
@@ -754,6 +757,8 @@ func timeoutGroupCaseArgs(t *testing.T, name string) (args []string, env map[str
 		return []string{"migrate", "status", "--timeout", "0"}, env
 	case "migrate revert":
 		return []string{"migrate", "revert", "--to", "0", "--timeout", "0"}, env
+	case "scope move":
+		return []string{"scope", "move", "github.com/a/app", "github.com/b/app", "--timeout", "0"}, env
 	default:
 		t.Fatalf("timeoutGroupCaseArgs: no row defined for command %q", name)
 		return nil, nil
@@ -792,6 +797,8 @@ func operatorInvalidOutputArgs(t *testing.T, name string) []string {
 		return []string{"migrate-remap-owner", "--from-missing", "--to", "x"}
 	case "migrate-set-owner":
 		return []string{"migrate-set-owner", "--owner", "x"}
+	case "scope move":
+		return []string{"scope", "move", "github.com/a/app", "github.com/b/app"}
 	case "spine-review scan":
 		return []string{"spine-review", "scan", "--all-scopes"}
 	case "spine-review verify":

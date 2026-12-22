@@ -51,8 +51,11 @@ const primeHandoffRoom = 100
 // makes the due line say "at least".
 const primeDueLimit = 1000
 
-// primeDueScopesShown is how many scopes the due line names.
-const primeDueScopesShown = 3
+// primeScopesShown is how many scopes the due line and the moved line name.
+const primeScopesShown = 3
+
+// primeMovedLimit is the page size of the moved read.
+const primeMovedLimit = 20
 
 // The values of a scope's "source" in the JSON primer.
 const (
@@ -170,6 +173,7 @@ type primeRecall struct {
 	noUserRules bool
 	due         primeDue
 	handoffs    primeHandoffs
+	moved       primeMoved
 }
 
 // primeHandoffs counts the handoff records that recall shows the caller in
@@ -198,6 +202,15 @@ type primeDue struct {
 	Scopes  []string `json:"scopes"`
 	AtLeast bool     `json:"at_least"`
 	Error   string   `json:"error,omitempty"`
+}
+
+// primeMoved names where the records of the spine's repository are now.
+// Scopes holds repo:<id> once for each other repository id that holds a
+// record that left a scope of this repository, newest record first. Error
+// names the Connect code of a failed moved read, and Scopes is then empty.
+type primeMoved struct {
+	Scopes []string `json:"scopes"`
+	Error  string   `json:"error,omitempty"`
 }
 
 func runPrime(cmd *cobra.Command, _ []string) error {
@@ -296,10 +309,8 @@ func resolvePrimeScopes(ctx context.Context, p config.PrimeConfig, fromFlag bool
 // is set, plus rule:user, as the session-start hook builds them.
 func primeRuleScopes(memoryScope, project string) []string {
 	var scopes []string
-	if rest, ok := strings.CutPrefix(memoryScope, "repo:"); ok {
-		if id, _, _ := strings.Cut(rest, ":"); id != "" {
-			scopes = append(scopes, "rule:repo:"+id)
-		}
+	if id, lead, ok := scope.RepoID(memoryScope); ok && lead == "" {
+		scopes = append(scopes, scope.RepoScope{Family: scope.RepoRule, ID: id}.String())
 	}
 	if project = strings.TrimSpace(project); project != "" {
 		scopes = append(scopes, "rule:project:"+project)
@@ -342,10 +353,11 @@ func primeDeadlineErr(what string, err error) error {
 
 // fetchPrimeRecall makes the primer's RPCs at once under ctx: the rules
 // index, the most recent records in the spine, the overlay and the user
-// tier, and the handoffs of the spine, all compact and recall-gated, and
-// the due read. It fails if any call but the due read fails, so the caller
-// writes nothing on a failure. The one exception is an older server that
-// rejects rule:user: the primer then goes on without the user-tier rules.
+// tier, and the handoffs of the spine, all compact and recall-gated, the
+// due read and the moved read. It fails if any call but the due read and
+// the moved read fails, so the caller writes nothing on a failure. The one
+// exception is an older server that rejects rule:user: the primer then
+// goes on without the user-tier rules.
 func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) (primeRecall, error) {
 	var (
 		wg                                                                sync.WaitGroup
@@ -394,6 +406,7 @@ func fetchPrimeRecall(ctx context.Context, client engramv1connect.EngramServiceC
 	}
 	wg.Go(func() { r.handoffs, handoffErr = listHandoffs() })
 	wg.Go(func() { r.due = fetchPrimeDue(ctx, client, s) })
+	wg.Go(func() { r.moved = fetchPrimeMoved(ctx, client, s) })
 	if s.spine.Scope != scope.User {
 		wg.Go(func() { r.user, userErr = listRecent(scope.User) })
 	}
@@ -474,6 +487,89 @@ func fetchPrimeDue(ctx context.Context, client engramv1connect.EngramServiceClie
 	return d
 }
 
+// primeFormerScopes returns the repository id of the spine and the scopes
+// of that repository that a record can have left: the spine, the overlay of
+// this clone when it has one, the rule scope and the discovery scope. A
+// spine that is no repo:<id> scope gives no scope.
+func primeFormerScopes(s primeScopes) (id string, scopes []string) {
+	r, ok := scope.ParseRepoScope(s.spine.Scope)
+	if !ok || r.Family != scope.RepoSpine {
+		return "", nil
+	}
+	scopes = []string{s.spine.Scope}
+	if s.overlay != nil {
+		scopes = append(scopes, s.overlay.Scope)
+	}
+	return r.ID, append(scopes,
+		scope.RepoScope{Family: scope.RepoRule, ID: r.ID}.String(),
+		scope.RepoScope{Family: scope.RepoDiscovery, ID: r.ID}.String(),
+	)
+}
+
+// fetchPrimeMoved reads the newest records that recall shows the caller
+// and that left a scope of the spine's repository, and returns the scopes
+// of the other repositories that hold them now. A failure never fails the
+// primer, because the read spans every scope and says nothing about the
+// reads of the scope in use.
+func fetchPrimeMoved(ctx context.Context, client engramv1connect.EngramServiceClient, s primeScopes) primeMoved {
+	id, former := primeFormerScopes(s)
+	if len(former) == 0 {
+		return primeMoved{}
+	}
+	resp, err := client.ListMemories(ctx, connect.NewRequest(&engramv1.ListMemoriesRequest{
+		CrossSpine:   true,
+		Limit:        primeMovedLimit,
+		FormerScopes: former,
+	}))
+	if err != nil {
+		return primeMoved{Error: connect.CodeOf(err).String()}
+	}
+	return primeMoved{Scopes: primeMovedScopes(resp.Msg.GetMemories(), id, former)}
+}
+
+// primeMovedScopes returns repo:<id> once for each repository id other
+// than id that holds one of mems now, in the order of mems. It counts a
+// record only when its former scopes hold one of former: a server that
+// does not know the former-scope filter answers with records of any scope.
+func primeMovedScopes(mems []*engramv1.Memory, id string, former []string) []string {
+	var out []string
+	for _, m := range mems {
+		left := slices.ContainsFunc(m.GetFormerScopes(), func(sc string) bool { return slices.Contains(former, sc) })
+		now, ok := scope.ParseRepoScope(m.GetScope())
+		if !left || !ok || now.ID == id {
+			continue
+		}
+		if sc := (scope.RepoScope{Family: scope.RepoSpine, ID: now.ID}).String(); !slices.Contains(out, sc) {
+			out = append(out, sc)
+		}
+	}
+	return out
+}
+
+// primeScopeList names the first primeScopesShown of scopes and counts
+// the rest.
+func primeScopeList(scopes []string) string {
+	shown := scopes[:min(len(scopes), primeScopesShown)]
+	list := consoleText(strings.Join(shown, ", "), false)
+	if rest := len(scopes) - len(shown); rest > 0 {
+		list += fmt.Sprintf(", and %d more scopes", rest)
+	}
+	return list
+}
+
+// writePrimeMoved writes the moved line, or nothing when no record of the
+// spine's repository is in a scope of another repository.
+func writePrimeMoved(b *strings.Builder, s primeScopes, m primeMoved) {
+	if len(m.Scopes) == 0 {
+		return
+	}
+	action := "Pass the new scope to engram."
+	if s.spine.Source == primeSourceOrigin {
+		action = "Update the origin remote of this clone."
+	}
+	fmt.Fprintf(b, "Scope moved: records of %s are now in %s. %s\n", consoleText(s.spine.Scope, false), primeScopeList(m.Scopes), action)
+}
+
 // writePrimeDue writes the due line, or nothing when no record is due in
 // another scope. A full page with no record of another scope gives an
 // unknown count, because older records of other scopes can be past it.
@@ -493,12 +589,7 @@ func writePrimeDue(b *strings.Builder, d primeDue) {
 	if d.AtLeast {
 		count = "at least " + count
 	}
-	shown := d.Scopes[:min(len(d.Scopes), primeDueScopesShown)]
-	where := consoleText(strings.Join(shown, ", "), false)
-	if rest := len(d.Scopes) - len(shown); rest > 0 {
-		where += fmt.Sprintf(", and %d more scopes", rest)
-	}
-	fmt.Fprintf(b, "\nDue in other scopes: %s due records in %s. List them with: %s\n", count, where, dueCmd.CommandPath())
+	fmt.Fprintf(b, "\nDue in other scopes: %s due records in %s. List them with: %s\n", count, primeScopeList(d.Scopes), dueCmd.CommandPath())
 }
 
 // writePrimeHandoffs writes the handoff line, or nothing when recall shows
@@ -549,6 +640,7 @@ func renderPrimeText(w io.Writer, s primeScopes, r primeRecall, e primeEnforceme
 			ruleScopes = consoleText(strings.Join(s.ruleScopes, ", "), false)
 		}
 		fmt.Fprintf(&b, "Rule scopes: %s\n", ruleScopes)
+		writePrimeMoved(&b, s, r.moved)
 		if len(r.rules) > 0 {
 			b.WriteString("\n## Rules\n\n")
 			if e.line != "" {
@@ -601,6 +693,7 @@ type primeDoc struct {
 	Spine          *primeScope       `json:"spine"`
 	Overlay        *primeScope       `json:"overlay"`
 	RuleScopes     []string          `json:"rule_scopes"`
+	Moved          primeMoved        `json:"moved"`
 	Rules          []json.RawMessage `json:"rules"`
 	Memories       primeMemoriesDoc  `json:"memories"`
 	Handoffs       primeHandoffs     `json:"handoffs"`
@@ -635,12 +728,14 @@ func renderPrimeJSON(w io.Writer, s primeScopes, r primeRecall, e primeEnforceme
 		Spine:          s.spine,
 		Overlay:        s.overlay,
 		RuleScopes:     append([]string{}, s.ruleScopes...),
+		Moved:          r.moved,
 		Handoffs:       r.handoffs,
 		Due:            r.due,
 		MemoriesFull:   primeFullDoc{Spine: r.spineFull, Overlay: r.overlayFull, User: r.userFull},
 		CatalogCommand: primeCatalogCommand(),
 	}
 	doc.Due.Scopes = append([]string{}, doc.Due.Scopes...)
+	doc.Moved.Scopes = append([]string{}, doc.Moved.Scopes...)
 	if len(r.rules) > 0 {
 		doc.RuleEnforcement = &primeEnforcementDoc{Level: e.level, Line: e.line}
 	}

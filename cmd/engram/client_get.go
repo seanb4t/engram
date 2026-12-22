@@ -4,8 +4,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -31,6 +33,81 @@ func getHeadline(m *engramv1.Memory, now time.Time) string {
 		return headline
 	}
 	return headline + " (" + strings.Join(words, ", ") + ")"
+}
+
+// getTextDoc returns the document that the text lane of `engram get`
+// renders, from the JSON document b of the record. The two differ in one
+// key: former_scopes stands directly under scope, as one line that joins
+// the scopes with a comma, and a record with no former scope has no such
+// line.
+func getTextDoc(b []byte) (json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	type field struct {
+		key string
+		raw json.RawMessage
+	}
+	var fields []field
+	var former []string
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, ok := tok.(string)
+		if !ok {
+			return nil, fmt.Errorf("engram get: unexpected key token %v", tok)
+		}
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			return nil, err
+		}
+		if key == "former_scopes" {
+			if err := json.Unmarshal(raw, &former); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		fields = append(fields, field{key, raw})
+	}
+
+	var out bytes.Buffer
+	out.WriteByte('{')
+	put := func(key string, raw json.RawMessage) error {
+		name, err := json.Marshal(key)
+		if err != nil {
+			return err
+		}
+		if out.Len() > 1 {
+			out.WriteByte(',')
+		}
+		out.Write(name)
+		out.WriteByte(':')
+		out.Write(raw)
+		return nil
+	}
+	for _, f := range fields {
+		if err := put(f.key, f.raw); err != nil {
+			return nil, err
+		}
+		if f.key != "scope" || len(former) == 0 {
+			continue
+		}
+		for i, s := range former {
+			former[i] = consoleText(s, false)
+		}
+		line, err := json.Marshal(strings.Join(former, ", "))
+		if err != nil {
+			return nil, err
+		}
+		if err := put("former_scopes", line); err != nil {
+			return nil, err
+		}
+	}
+	out.WriteByte('}')
+	return out.Bytes(), nil
 }
 
 // getCmd is `engram get <id>`, the client-tier verb over the ungated
@@ -77,7 +154,11 @@ var getCmd = &cobra.Command{
 			if err := writeExternalNotices(cmd.OutOrStdout(), []*engramv1.Memory{mem}); err != nil {
 				return err
 			}
-			return renderOperatorView(cmd.OutOrStdout(), getHeadline(mem, time.Now()), json.RawMessage(b))
+			doc, err := getTextDoc(b)
+			if err != nil {
+				return err
+			}
+			return renderOperatorView(cmd.OutOrStdout(), getHeadline(mem, time.Now()), doc)
 		}
 		// The MEMORY, not the response wrapper — both lanes must serialize
 		// the same value with the same options or the text/json identity

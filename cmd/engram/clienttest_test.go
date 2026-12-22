@@ -327,6 +327,7 @@ func resetClientFlags(t *testing.T) {
 		listCategories = nil
 		listScope = ""
 		listCrossSpine = false
+		listFormerScopes = nil
 		spineArchiveIDs = nil
 		spineRestoreIDs = nil
 		spinePurgeClass = nil

@@ -137,6 +137,9 @@ var wantOperatorCommandKeys = map[string]bool{
 	// 02-01-PLAN.md Task 1: setup, a top-level command with its own RunE
 	// (via registerDestructive) and no "server" flag.
 	"setup": true,
+	// scope move is a leaf of the scope group, registered through
+	// registerDestructive.
+	"scope move": true,
 }
 
 // commandKeySet is a small helper turning a []*cobra.Command into a

@@ -30,6 +30,7 @@ Available Commands:
   rules               List the rules in one or more rule scopes, or every readable rule scope
   schedule            Store a memory with a validity window (deferred reveal and/or expiry)
   scheduled           List your windowed memories the recall gate is hiding
+  scope               Operate on whole scopes of the store
   search              Search memories on a remote engram server
   search-discovery    Search citation-backed discoveries in a discovery scope
   serve               Run the engram MCP server
@@ -250,6 +251,7 @@ Flags:
       --created-before string             RFC3339 exclusive upper bound on created_at
       --cross-spine[=true|false]          span every scope you can read; mutually exclusive with --scope
       --cursor-mode[=true|false]          opt into cursor paging on the first (tokenless) page; cursor_mode, offset, and page_token are mutually exclusive
+      --former-scope stringArray          keep only records that engram scope move took out of this scope; repeat the flag for more scopes (a record must match one of them)
       --full[=true|false]                 return full content instead of summaries
   -h, --help[=true|false]                 help for list
       --include-archived[=true|false]     include archived records, which are hidden by default
@@ -576,6 +578,48 @@ Flags:
       --state string               which windowed records: "scheduled" (default: not yet active), "expired", or "all"
       --timeout string             per-request client deadline (must be > 0, e.g. 30s, 2m; a value of 0 is rejected, never treated as unbounded — unlike this binary's operator-command --timeout, where 0 disables) (default "30s")
       --token-file string          path to a file containing the bearer credential (default: ENGRAM_TOKEN env var)
+```
+
+## engram scope
+
+```
+Operate on whole scopes of the store
+
+Usage:
+  engram scope [command]
+
+Available Commands:
+  move        Move the records of a repository to a new repository id
+
+Flags:
+  -h, --help[=true|false]   help for scope
+
+Use "engram scope [command] --help" for more information about a command.
+```
+
+## engram scope move
+
+```
+Move the records of a repository to a new repository id, after the
+repository changed its owner or its name.
+
+A repository id is the form that a clone derives from its origin remote,
+such as github.com/a/app. The command moves the records of every owner in
+repo:<old-id>, in each repo:<old-id>:ws:<workspace>, in rule:repo:<old-id>
+and in discovery:repo:<old-id> to the same scope of <new-id>. Each moved
+record keeps its id and lists the scope that it left in former_scopes.
+
+Without --apply the command shows the counts and changes no record.
+
+Usage:
+  engram scope move <old-id> <new-id> [flags]
+
+Flags:
+      --apply[=true|false]   a mutating operator command previews by default and mutates only when apply is set
+  -h, --help[=true|false]    help for move
+      --merge[=true|false]   with --apply, also move into a target scope that already holds records
+      --output string        output format: "json" or "text" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json
+      --timeout duration     max wall-clock for the move (0 disables); also cancellable via Ctrl-C (default 5m0s)
 ```
 
 ## engram search

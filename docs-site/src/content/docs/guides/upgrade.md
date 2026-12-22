@@ -49,6 +49,7 @@ one predictable, migration-safe contract.
 | branch on a Connect error code or the text of a Connect validation failure | §27 |
 | check engram's readiness with a TCP connect, or start engram before Qdrant is up | §28 |
 | call `store_rule` or `store_discovery` with an `id` to turn a record of another category into a rule or a discovery | §29 |
+| plan to run `engram scope move`, or treat exit `8` as meaning only a partial `engram setup` | §31 |
 | only run `engram` interactively | nothing — no action |
 
 ### 1. Framework flag errors now exit 2, not 1
@@ -797,6 +798,44 @@ Two outputs changed their content:
 - The JSON document of `engram prime --output json` has the new key `handoffs`, and the digest
   of `engram prime` leaves out each record with the tag `handoff`. See
   [Session primer](/guides/cli/#session-primer-engram-prime).
+
+### 31. `engram scope move`: upgrade the server before the first move, and exit code 8 has a second source
+
+The new operator command `engram scope move <old-id> <new-id>` moves the
+records of a repository to a new repository id. Each moved record lists the
+scope that it left in the new server-set key `former_scopes`. See
+[Move a repository](/guides/move-repository/).
+
+Roll the change out in this order:
+
+1. Upgrade the server. From then on, every write of the server keeps
+   `former_scopes`.
+2. Run the move with a CLI of the same release: the preview first, then
+   `--apply`.
+3. Update the `origin` remote of each clone.
+
+The order matters because a server from before this release does not know the
+key. When such a server updates or replaces a moved record, it writes the
+record without `former_scopes`. The record stays in its new scope, but
+`engram prime` no longer counts it for the line that tells an old clone about
+the move, and `engram list --former-scope` no longer finds it.
+
+A server from before this release also ignores the `--former-scope` filter of
+`engram list`, so the command then lists every record of the scopes that it
+reads. Use the flag only against an upgraded server.
+
+Exit code `8` now comes from two commands. `engram setup --apply` exits `8`
+when some runtimes succeeded and some failed, as before. `engram scope move
+--apply` exits `8` when records remain in an old scope after its writes.
+
+A rollback needs no step. An older server and CLI read a moved record under
+its new scope and ignore `former_scopes`. To put the records back, run the
+move with the two ids in the other order.
+
+**Who needs to act:** an operator who plans to move a repository, and anyone
+whose script treats exit `8` as meaning only a partial setup.
+
+---
 
 ## v0.7.10 — Recall returns summaries by default
 

@@ -191,6 +191,11 @@ func TestGetOutputIdentity(t *testing.T) {
 			}
 
 			for key := range doc {
+				// The text lane has no line for a record with no former
+				// scope.
+				if key == "former_scopes" && string(doc[key]) == "[]" {
+					continue
+				}
 				label := humanizeKey(key)
 				if !strings.Contains(textOut, "\n  "+label) {
 					t.Errorf("%s: text lane missing field line for json key %q (label %q); textOut=%q", tc.name, key, label, textOut)
@@ -224,4 +229,70 @@ func TestGetUnknownIDExitCodeNotFoundNoRetry(t *testing.T) {
 	if svc.getCalls != 1 {
 		t.Errorf("getCalls = %d, want 1 (no retry)", svc.getCalls)
 	}
+}
+
+func TestGetShowsFormerScopes(t *testing.T) {
+	get := func(t *testing.T, mem *engramv1.Memory, output string) string {
+		t.Helper()
+		resetClientFlags(t)
+		resetCommandFlagState(t, getCmd)
+		svc := &stubEngramService{
+			getFn: func(context.Context, *engramv1.GetMemoryRequest) (*engramv1.GetMemoryResponse, error) {
+				return &engramv1.GetMemoryResponse{Memory: mem}, nil
+			},
+		}
+		stdout, _, err := runClient(t, "get", mem.GetShortId(), "--server", startStubServer(t, svc), "--output", output)
+		if err != nil {
+			t.Fatalf("get --output %s: %v", output, err)
+		}
+		return stdout
+	}
+	formerLine := func(text string) string {
+		for line := range strings.SplitSeq(text, "\n") {
+			if strings.HasPrefix(line, "  Former scopes") {
+				return line
+			}
+		}
+		return ""
+	}
+
+	t.Run("Fetch on Connect and on the CLI", func(t *testing.T) {
+		mem := &engramv1.Memory{
+			ShortId: "MOVED11111", Scope: "repo:github.com/b/app", Content: "c",
+			FormerScopes: []string{"repo:github.com/a/app", "repo:github.com/c/app"},
+		}
+		text := get(t, mem, "text")
+		if got, want := strings.Join(strings.Fields(formerLine(text)), " "), "Former scopes repo:github.com/a/app, repo:github.com/c/app"; got != want {
+			t.Errorf("the line of the former scopes = %q, want %q; text = %q", got, want, text)
+		}
+		if scope, former := strings.Index(text, "\n  Scope "), strings.Index(text, "\n  Former scopes"); scope < 0 || former < scope {
+			t.Errorf("text = %q, want the former scopes under the scope", text)
+		}
+		var doc struct {
+			FormerScopes []string `json:"former_scopes"`
+		}
+		if err := json.Unmarshal([]byte(get(t, mem, "json")), &doc); err != nil {
+			t.Fatalf("the json output is no JSON document: %v", err)
+		}
+		if want := mem.GetFormerScopes(); len(doc.FormerScopes) != len(want) || doc.FormerScopes[0] != want[0] || doc.FormerScopes[1] != want[1] {
+			t.Errorf("former_scopes of the json output = %v, want %v", doc.FormerScopes, want)
+		}
+	})
+
+	t.Run("A record that never moved is fetched", func(t *testing.T) {
+		text := get(t, &engramv1.Memory{ShortId: "STAYED1111", Scope: "repo:github.com/b/app", Content: "c"}, "text")
+		if !strings.Contains(text, "\n  Scope ") || strings.Contains(strings.ToLower(text), "former") {
+			t.Errorf("text = %q, want the scope and no line about former scopes", text)
+		}
+	})
+
+	t.Run("A control rune in a former scope", func(t *testing.T) {
+		text := get(t, &engramv1.Memory{
+			ShortId: "RUNE111111", Scope: "repo:github.com/b/app", Content: "c",
+			FormerScopes: []string{"repo:github.com/a/app:ws:fea\x1b[31mture"},
+		}, "text")
+		if line := formerLine(text); !strings.Contains(line, "fea") || strings.ContainsRune(text, 0x1b) {
+			t.Errorf("text = %q, want the former scope with no escape rune", text)
+		}
+	})
 }

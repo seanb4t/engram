@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -31,14 +32,21 @@ const (
 )
 
 // primeFixture is a stub server holding rules and memories by scope. It
-// honours ListMemories' tags filter and limit and gives the total before
-// the limit, as the server does, and records every request it receives.
+// honours ListMemories' tags filter, former_scopes filter and limit and
+// gives the total before the limit, as the server does, and records every
+// request it receives. A cross_spine request reads every scope, in the
+// order of the scope names.
 type primeFixture struct {
 	rules    map[string][]*engramv1.Memory
 	memories map[string][]*engramv1.Memory
 	listErr  error
 	// handoffErr fails only a ListMemories request with the tag handoff.
 	handoffErr error
+	// movedErr fails only a ListMemories request with former_scopes.
+	movedErr error
+	// ignoreFormerScopes makes ListMemories ignore the former_scopes of a
+	// request, as a server older than that filter does.
+	ignoreFormerScopes bool
 	// due, when set, answers ListDue; a nil due answers unimplemented, as
 	// a server older than the due read does. dueErr fails ListDue.
 	due    []*engramv1.DueRecord
@@ -51,8 +59,8 @@ type primeFixture struct {
 
 	mu       sync.Mutex
 	listReqs []*engramv1.ListMemoriesRequest
-	// listAnswered counts the ListMemories requests that got an answer and
-	// no error.
+	// listAnswered counts the ListMemories requests with no former_scopes
+	// that got an answer and no error.
 	listAnswered int
 	rulesReqs    []*engramv1.ListRulesRequest
 	dueReqs      []*engramv1.ListDueRequest
@@ -72,10 +80,23 @@ func (f *primeFixture) start(t *testing.T) string {
 			if f.handoffErr != nil && slices.Contains(req.GetTags(), primeHandoffTag) {
 				return nil, f.handoffErr
 			}
+			former := req.GetFormerScopes()
+			if len(former) > 0 && f.movedErr != nil {
+				return nil, f.movedErr
+			}
+			candidates := f.memories[req.GetScope()]
+			if req.GetCrossSpine() {
+				candidates = nil
+				for _, sc := range slices.Sorted(maps.Keys(f.memories)) {
+					candidates = append(candidates, f.memories[sc]...)
+				}
+			}
 			var mems []*engramv1.Memory
-			for _, m := range f.memories[req.GetScope()] {
+			for _, m := range candidates {
 				hasAll := !slices.ContainsFunc(req.GetTags(), func(tag string) bool { return !slices.Contains(m.GetTags(), tag) })
-				if hasAll {
+				left := len(former) == 0 || f.ignoreFormerScopes ||
+					slices.ContainsFunc(m.GetFormerScopes(), func(sc string) bool { return slices.Contains(former, sc) })
+				if hasAll && left {
 					mems = append(mems, m)
 				}
 			}
@@ -83,9 +104,11 @@ func (f *primeFixture) start(t *testing.T) string {
 			if limit := int(req.GetLimit()); limit > 0 && len(mems) > limit {
 				mems = mems[:limit]
 			}
-			f.mu.Lock()
-			f.listAnswered++
-			f.mu.Unlock()
+			if len(former) == 0 {
+				f.mu.Lock()
+				f.listAnswered++
+				f.mu.Unlock()
+			}
 			return &engramv1.ListMemoriesResponse{Memories: mems, Total: total}, nil
 		},
 		listRulesFn: func(_ context.Context, req *engramv1.ListRulesRequest) (*engramv1.ListRulesResponse, error) {
@@ -128,20 +151,36 @@ func (f *primeFixture) start(t *testing.T) string {
 	return startStubServer(t, svc)
 }
 
-// listedScopes returns the memory scopes ListMemories was asked for.
+// listedScopes returns the memory scopes ListMemories was asked for in a
+// request with no former_scopes.
 func (f *primeFixture) listedScopes() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := make([]string, 0, len(f.listReqs))
 	for _, r := range f.listReqs {
-		out = append(out, r.GetScope())
+		if len(r.GetFormerScopes()) == 0 {
+			out = append(out, r.GetScope())
+		}
 	}
 	slices.Sort(out)
 	return out
 }
 
+// movedReqs returns the ListMemories requests with former_scopes.
+func (f *primeFixture) movedReqs() []*engramv1.ListMemoriesRequest {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*engramv1.ListMemoriesRequest
+	for _, r := range f.listReqs {
+		if len(r.GetFormerScopes()) > 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // handoffReqs returns the ListMemories requests with the tag handoff, and
-// digestReqs the others.
+// digestReqs the ones with no such tag and no former_scopes.
 func (f *primeFixture) handoffReqs() []*engramv1.ListMemoriesRequest {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -159,7 +198,7 @@ func (f *primeFixture) digestReqs() []*engramv1.ListMemoriesRequest {
 	defer f.mu.Unlock()
 	var out []*engramv1.ListMemoriesRequest
 	for _, r := range f.listReqs {
-		if !slices.Contains(r.GetTags(), primeHandoffTag) {
+		if !slices.Contains(r.GetTags(), primeHandoffTag) && len(r.GetFormerScopes()) == 0 {
 			out = append(out, r)
 		}
 	}
@@ -381,6 +420,12 @@ func TestPrimeScopeOverrides(t *testing.T) {
 			name:   "environment variable alone",
 			inRepo: true, env: map[string]string{"ENGRAM_SCOPE": "repo:a/b"},
 			wantScope: "repo:a/b", wantSource: "ENGRAM_SCOPE", wantRules: []string{"rule:repo:a/b", "rule:user"},
+		},
+		{
+			name:      "override names a repository scope with another tail",
+			inRepo:    true,
+			args:      []string{"--scope", primeRepoScope + ":other:tail"},
+			wantScope: primeRepoScope + ":other:tail", wantSource: "--scope", wantRules: []string{primeRuleScope, "rule:user"},
 		},
 		{
 			name:      "override names a workspace scope",
@@ -653,6 +698,55 @@ func TestPrimeOutputFormats(t *testing.T) {
 			t.Errorf("handoffs is not a count of 0 with no id:\n%s", out)
 		}
 	})
+
+	t.Run("JSON carries the moved scopes", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/a/app.git")
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo, primeOldRepo))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		if scopes, failure := primeMovedDoc(t, out); scopes != `["`+primeNewRepo+`"]` || failure != nil {
+			t.Errorf("moved = scopes %s and error %v, want the one new scope and no error", scopes, failure)
+		}
+	})
+
+	t.Run("JSON with no move", func(t *testing.T) {
+		f := defaultPrimeFixture()
+		out, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		if scopes, failure := primeMovedDoc(t, out); scopes != "[]" || failure != nil {
+			t.Errorf("moved = scopes %s and error %v, want an empty list and no error", scopes, failure)
+		}
+	})
+
+	t.Run("JSON names the failure", func(t *testing.T) {
+		_, repo := testGitRepo(t, "https://github.com/a/app.git")
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo, primeOldRepo))
+		f.movedErr = connect.NewError(connect.CodeInternal, errors.New("the scope listing failed"))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t), "--output", "json")
+		wantExit(t, err, exitOK)
+		if scopes, failure := primeMovedDoc(t, out); scopes != "[]" || failure == nil || *failure != "internal" {
+			t.Errorf("moved = scopes %s and error %v, want an empty list and the error internal:\n%s", scopes, failure, out)
+		}
+	})
+}
+
+// primeMovedDoc decodes the moved key of the JSON primer: the scopes as
+// their JSON text, and its error key, which is nil when moved holds none.
+func primeMovedDoc(t *testing.T, out string) (scopes string, failure *string) {
+	t.Helper()
+	var doc struct {
+		Moved *struct {
+			Scopes json.RawMessage `json:"scopes"`
+			Error  *string         `json:"error"`
+		} `json:"moved"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("output is not one JSON document: %v\n%s", err, out)
+	}
+	if doc.Moved == nil {
+		t.Fatalf("the document has no moved key:\n%s", out)
+	}
+	return string(doc.Moved.Scopes), doc.Moved.Error
 }
 
 // primeHandoffsDoc decodes the handoffs key of the JSON primer. A nil field
@@ -992,10 +1086,16 @@ func TestPrimeUserTierRules(t *testing.T) {
 		_, err := primeRun(t, repo, nil, "--server", f.start(t))
 		wantExit(t, err, exitOK)
 		// The primer reads rule:user only through ListRules, the owner-filtered
-		// read.
-		for _, lr := range f.listReqs {
+		// read. The moved read is the one cross_spine request, and it feeds
+		// only the moved line.
+		for _, lr := range slices.Concat(f.digestReqs(), f.handoffReqs()) {
 			if lr.GetScope() == "rule:user" || lr.GetCrossSpine() {
 				t.Errorf("ListMemories request %v reads rules around ListRules", lr)
+			}
+		}
+		for _, lr := range f.movedReqs() {
+			if lr.GetScope() != "" || slices.Contains(lr.GetFormerScopes(), "rule:user") {
+				t.Errorf("the moved read %v names rule:user", lr)
 			}
 		}
 	})
@@ -1049,9 +1149,16 @@ func TestPrimeUserTierDigest(t *testing.T) {
 		f := defaultPrimeFixture()
 		_, err := primeRun(t, repo, nil, "--server", f.start(t))
 		wantExit(t, err, exitOK)
-		for _, lr := range f.listReqs {
+		// The moved read is the one cross_spine request, and it feeds only
+		// the moved line.
+		for _, lr := range slices.Concat(f.digestReqs(), f.handoffReqs()) {
 			if lr.GetCrossSpine() || lr.GetVisibility() != "" {
 				t.Errorf("ListMemories request %v widens the owner-filtered read", lr)
+			}
+		}
+		for _, lr := range f.movedReqs() {
+			if lr.GetVisibility() != "" {
+				t.Errorf("the moved read %v sets a visibility", lr)
 			}
 		}
 	})
@@ -1654,6 +1761,357 @@ func TestPropertyPrimeDigestHasNoHandoff(t *testing.T) {
 		}
 		if *h.Count != len(wantHandoffs) || *h.Newest != wantHandoffs[0] {
 			rt.Fatalf("handoffs = {%d %s}, want {%d %s}", *h.Count, *h.Newest, len(wantHandoffs), wantHandoffs[0])
+		}
+	})
+}
+
+const (
+	primeOldRepo   = "repo:github.com/a/app"
+	primeNewRepo   = "repo:github.com/b/app"
+	primeMovedHead = "Scope moved:"
+)
+
+// primeMovedMem returns a record in the scope present that left the scopes
+// former.
+func primeMovedMem(id, present string, former ...string) *engramv1.Memory {
+	m := primeMem(id, "moved "+id, present)
+	m.FormerScopes = former
+	return m
+}
+
+// primeMovedFixture holds the records mems, each under its scope, and no
+// rule.
+func primeMovedFixture(mems ...*engramv1.Memory) *primeFixture {
+	f := &primeFixture{rules: map[string][]*engramv1.Memory{}, memories: map[string][]*engramv1.Memory{}}
+	for _, m := range mems {
+		f.memories[m.GetScope()] = append(f.memories[m.GetScope()], m)
+	}
+	return f
+}
+
+// primeMovedLine returns the moved line of the text primer out, or "" when
+// out holds none.
+func primeMovedLine(out string) string {
+	for line := range strings.SplitSeq(out, "\n") {
+		if strings.HasPrefix(line, primeMovedHead) {
+			return line
+		}
+	}
+	return ""
+}
+
+func TestPrimeMoved(t *testing.T) {
+	_, repo := testGitRepo(t, "https://github.com/a/app.git")
+	const originLine = primeMovedHead + " records of " + primeOldRepo + " are now in " + primeNewRepo + ". Update the origin remote of this clone."
+
+	// wantRecallGated asserts that prime made one moved read, and that the
+	// read asks for no record that recall hides.
+	wantRecallGated := func(t *testing.T, f *primeFixture) {
+		t.Helper()
+		reqs := f.movedReqs()
+		if len(reqs) != 1 {
+			t.Fatalf("prime made %d moved reads, want 1", len(reqs))
+		}
+		if r := reqs[0]; r.GetIncludeArchived() || r.GetIncludeSuperseded() || r.GetIncludeScheduled() {
+			t.Errorf("the moved read = %v, want no include flag", r)
+		}
+	}
+
+	line := []struct {
+		name string
+		mems []*engramv1.Memory
+	}{
+		{"A moved repository", []*engramv1.Memory{primeMovedMem("moved00001", primeNewRepo, primeOldRepo)}},
+		{"A repository that holds only rules", []*engramv1.Memory{
+			primeMovedMem("moved00001", "rule:"+primeNewRepo, "rule:"+primeOldRepo),
+		}},
+		{"The old scope holds records again", []*engramv1.Memory{
+			primeMovedMem("moved00001", primeNewRepo, primeOldRepo),
+			primeMem("hand000001", "Handoff after the move", primeOldRepo, primeHandoffTag),
+		}},
+		{"A shared rule of another caller", []*engramv1.Memory{
+			func() *engramv1.Memory {
+				m := primeMovedMem("moved00001", "rule:"+primeNewRepo, "rule:"+primeOldRepo)
+				m.Owner, m.Visibility = "owner-a", "shared"
+				return m
+			}(),
+		}},
+		{"The scope came from the origin remote", []*engramv1.Memory{primeMovedMem("moved00001", primeNewRepo, primeOldRepo)}},
+	}
+	for _, c := range line {
+		t.Run(c.name, func(t *testing.T) {
+			f := primeMovedFixture(c.mems...)
+			out, err := primeRun(t, repo, nil, "--server", f.start(t))
+			wantExit(t, err, exitOK)
+			if got := primeMovedLine(out); got != originLine || strings.Count(out, primeMovedHead) != 1 {
+				t.Fatalf("moved line = %q, want exactly one, %q:\n%s", got, originLine, out)
+			}
+		})
+	}
+
+	noLine := []struct {
+		name string
+		mems []*engramv1.Memory
+	}{
+		{"No move", []*engramv1.Memory{primeMem("mem0000001", "a decision", primeOldRepo)}},
+		{"A move back", []*engramv1.Memory{primeMovedMem("moved00001", primeOldRepo, primeOldRepo, primeNewRepo)}},
+		// The server hides the records of the next two rows from a read
+		// with no include flag, so the fixture answers with none of them.
+		{"Derived states are not counted", nil},
+		{"Only private records of another caller moved", nil},
+	}
+	for _, c := range noLine {
+		t.Run(c.name, func(t *testing.T) {
+			f := primeMovedFixture(c.mems...)
+			out, err := primeRun(t, repo, nil, "--server", f.start(t))
+			wantExit(t, err, exitOK)
+			if strings.Contains(out, primeMovedHead) {
+				t.Fatalf("primer holds a moved line:\n%s", out)
+			}
+			wantRecallGated(t, f)
+		})
+	}
+
+	t.Run("Only overlay records moved", func(t *testing.T) {
+		root, repo := testGitRepo(t, "https://github.com/a/app.git")
+		wt := testGitWorktree(t, root, repo, "feature")
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo+":ws:feature", primeOldRepo+":ws:feature"))
+		out, err := primeRun(t, wt, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if got := primeMovedLine(out); got != originLine {
+			t.Fatalf("moved line = %q, want %q:\n%s", got, originLine, out)
+		}
+	})
+
+	t.Run("Records in several repository ids", func(t *testing.T) {
+		mems := make([]*engramv1.Memory, 0, 4)
+		for _, org := range []string{"e", "c", "b", "d"} {
+			mems = append(mems, primeMovedMem("moved0000"+org, "repo:github.com/"+org+"/app", primeOldRepo))
+		}
+		f := primeMovedFixture(mems...)
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		want := primeMovedHead + " records of " + primeOldRepo +
+			" are now in repo:github.com/b/app, repo:github.com/c/app, repo:github.com/d/app, and 1 more scopes. Update the origin remote of this clone."
+		if got := primeMovedLine(out); got != want {
+			t.Fatalf("moved line = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("A server that does not know the filter", func(t *testing.T) {
+		f := primeMovedFixture(
+			primeMem("mem0000001", "a decision", "repo:github.com/x/other"),
+			primeMem("mem0000002", "a rule", "rule:repo:github.com/y/other"),
+		)
+		f.ignoreFormerScopes = true
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, primeMovedHead) {
+			t.Fatalf("primer holds a moved line:\n%s", out)
+		}
+		wantRecallGated(t, f)
+	})
+
+	t.Run("A spine scope with no repository id", func(t *testing.T) {
+		f := primeMovedFixture(primeMovedMem("moved00001", "project:other", "project:app"))
+		out, err := primeRun(t, resolvedTempDir(t), nil, "--server", f.start(t), "--scope", "project:app")
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, primeMovedHead) {
+			t.Fatalf("primer holds a moved line:\n%s", out)
+		}
+		if n := len(f.movedReqs()); n != 0 {
+			t.Fatalf("prime made %d moved reads, want none", n)
+		}
+	})
+
+	t.Run("A flag gives an overlay as the spine scope", func(t *testing.T) {
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo+":ws:feat", primeOldRepo+":ws:feat"))
+		out, err := primeRun(t, resolvedTempDir(t), nil, "--server", f.start(t), "--scope", primeOldRepo+":ws:feat")
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, primeMovedHead) {
+			t.Fatalf("primer holds a moved line:\n%s", out)
+		}
+		if n := len(f.movedReqs()); n != 0 {
+			t.Fatalf("prime made %d moved reads, want none", n)
+		}
+	})
+
+	t.Run("The scope came from a flag", func(t *testing.T) {
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo, primeOldRepo))
+		out, err := primeRun(t, resolvedTempDir(t), nil, "--server", f.start(t), "--scope", primeOldRepo)
+		wantExit(t, err, exitOK)
+		want := primeMovedHead + " records of " + primeOldRepo + " are now in " + primeNewRepo + ". Pass the new scope to engram."
+		if got := primeMovedLine(out); got != want {
+			t.Fatalf("moved line = %q, want %q:\n%s", got, want, out)
+		}
+	})
+
+	t.Run("The moved read fails", func(t *testing.T) {
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo, primeOldRepo), primeMem("mem0000001", "a decision", primeOldRepo))
+		f.rules["rule:"+primeOldRepo] = []*engramv1.Memory{primeMem("rule000001", "MUST do it", "rule:"+primeOldRepo)}
+		f.movedErr = connect.NewError(connect.CodeInternal, errors.New("the scope listing failed"))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out,
+			"Memory spine scope: "+primeOldRepo+"\n",
+			"## Rules",
+			"- rule000001 — MUST do it\n",
+			"## Repo-wide memories",
+			"- mem0000001 — a decision\n",
+			"Machine-readable command catalog: ",
+		)
+		if strings.Contains(out, primeMovedHead) {
+			t.Fatalf("primer holds a moved line:\n%s", out)
+		}
+		if n := len(f.movedReqs()); n != 1 {
+			t.Fatalf("prime made %d moved reads, want 1", n)
+		}
+	})
+
+	t.Run("The moved line comes directly after the scope header", func(t *testing.T) {
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo, primeOldRepo))
+		f.rules["rule:"+primeOldRepo] = []*engramv1.Memory{primeMem("rule000001", "MUST do it", "rule:"+primeOldRepo)}
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		wantInOrder(t, out, "Rule scopes: rule:"+primeOldRepo+", rule:user\n"+originLine+"\n", "## Rules")
+	})
+
+	t.Run("The shape of the moved request", func(t *testing.T) {
+		f := primeMovedFixture()
+		_, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		reqs := f.movedReqs()
+		if len(reqs) != 1 {
+			t.Fatalf("prime made %d moved reads, want 1", len(reqs))
+		}
+		want := &engramv1.ListMemoriesRequest{
+			CrossSpine:   true,
+			Limit:        20,
+			FormerScopes: []string{primeOldRepo, "rule:" + primeOldRepo, "discovery:" + primeOldRepo},
+		}
+		if !proto.Equal(reqs[0], want) {
+			t.Fatalf("the moved read = %v, want %v", reqs[0], want)
+		}
+	})
+
+	t.Run("The moved request of a linked worktree", func(t *testing.T) {
+		root, repo := testGitRepo(t, "https://github.com/a/app.git")
+		wt := testGitWorktree(t, root, repo, "feature")
+		f := primeMovedFixture()
+		_, err := primeRun(t, wt, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		reqs := f.movedReqs()
+		if len(reqs) != 1 {
+			t.Fatalf("prime made %d moved reads, want 1", len(reqs))
+		}
+		want := []string{primeOldRepo, primeOldRepo + ":ws:feature", "rule:" + primeOldRepo, "discovery:" + primeOldRepo}
+		if got := reqs[0].GetFormerScopes(); !slices.Equal(got, want) {
+			t.Fatalf("former_scopes of the moved read = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("A control rune in a new scope", func(t *testing.T) {
+		f := primeMovedFixture(primeMovedMem("moved00001", "repo:github.com/b/a\x1b[31mpp", primeOldRepo))
+		out, err := primeRun(t, repo, nil, "--server", f.start(t))
+		wantExit(t, err, exitOK)
+		if got := primeMovedLine(out); !strings.Contains(got, "repo:github.com/b/a") || strings.ContainsRune(out, 0x1b) {
+			t.Fatalf("moved line = %q, want the new scope with no escape rune", got)
+		}
+	})
+}
+
+// TestPropertyPrimeMovedScopes: for any 0 to 30 records, each with or
+// without former scopes and in a scope of the spine's repository, of
+// another repository or of no repository, and for a server that knows the
+// former-scope filter or ignores it, the JSON primer lists repo:<id> once
+// for each other repository id among the first 20 records of the answer
+// that left a scope of the spine's repository, in the order of the answer.
+// The text primer names the first three of them and the count of the rest.
+func TestPropertyPrimeMovedScopes(t *testing.T) {
+	dir := resolvedTempDir(t)
+	f := primeMovedFixture()
+	server := f.start(t)
+	movedLine := regexp.MustCompile(`(?m)^Scope moved: records of repo:github\.com/a/app are now in (.+)\. Pass the new scope to engram\.$`)
+
+	// place is a scope that holds a record. moved is the scope the primer
+	// names for it, and empty for a scope of the spine's repository or of
+	// no repository.
+	type place struct{ scope, moved string }
+	orgs := []string{"b", "c", "d", "e", "f", "g"}
+	places := make([]place, 0, 9+4*len(orgs))
+	places = append(places,
+		place{primeOldRepo, ""}, place{primeOldRepo + ":ws:feature", ""}, place{"rule:" + primeOldRepo, ""}, place{"discovery:" + primeOldRepo, ""},
+		place{"user", ""}, place{"project:app", ""}, place{"rule:user", ""}, place{"rule:project:app", ""}, place{"discovery:user", ""},
+	)
+	for _, org := range orgs {
+		spine := "repo:github.com/" + org + "/app"
+		places = append(places, place{spine, spine}, place{spine + ":ws:feature", spine}, place{"rule:" + spine, spine}, place{"discovery:" + spine, spine})
+	}
+	// sent holds the scopes prime asks for with this spine and no overlay.
+	sent := []string{primeOldRepo, "rule:" + primeOldRepo, "discovery:" + primeOldRepo}
+	left := append([]string{primeOldRepo + ":ws:feature", "repo:github.com/z/gone", "project:app"}, sent...)
+
+	rapid.Check(t, func(rt *rapid.T) {
+		f.ignoreFormerScopes = rapid.Bool().Draw(rt, "the server ignores the filter")
+		f.memories = map[string][]*engramv1.Memory{}
+		movedOf := map[string]string{}
+		for i := range rapid.IntRange(0, 30).Draw(rt, "records") {
+			at := rapid.SampledFrom(places).Draw(rt, "scope")
+			former := rapid.SliceOfNDistinct(rapid.SampledFrom(left), 0, 3, rapid.ID[string]).Draw(rt, "former scopes")
+			m := primeMovedMem(fmt.Sprintf("rec%07d", i), at.scope, former...)
+			f.memories[at.scope] = append(f.memories[at.scope], m)
+			movedOf[m.GetId()] = at.moved
+		}
+
+		leftSpine := func(m *engramv1.Memory) bool {
+			return slices.ContainsFunc(m.GetFormerScopes(), func(sc string) bool { return slices.Contains(sent, sc) })
+		}
+		var answer []*engramv1.Memory
+		for _, sc := range slices.Sorted(maps.Keys(f.memories)) {
+			for _, m := range f.memories[sc] {
+				if f.ignoreFormerScopes || leftSpine(m) {
+					answer = append(answer, m)
+				}
+			}
+		}
+		want := []string{}
+		for _, m := range answer[:min(len(answer), 20)] {
+			if moved := movedOf[m.GetId()]; leftSpine(m) && moved != "" && !slices.Contains(want, moved) {
+				want = append(want, moved)
+			}
+		}
+
+		text, err := primeRun(t, dir, nil, "--server", server, "--scope", primeOldRepo)
+		if err != nil {
+			rt.Fatalf("text primer: %v", err)
+		}
+		jsonOut, err := primeRun(t, dir, nil, "--server", server, "--scope", primeOldRepo, "--output", "json")
+		if err != nil {
+			rt.Fatalf("JSON primer: %v", err)
+		}
+
+		scopesJSON, failure := primeMovedDoc(t, jsonOut)
+		var got []string
+		if err := json.Unmarshal([]byte(scopesJSON), &got); err != nil || got == nil || failure != nil {
+			rt.Fatalf("moved of the JSON primer = scopes %s and error %v, want a list and no error", scopesJSON, failure)
+		}
+		if !slices.Equal(got, want) {
+			rt.Fatalf("moved scopes of the JSON primer = %v, want %v", got, want)
+		}
+
+		line := movedLine.FindStringSubmatch(text)
+		if len(want) == 0 {
+			if strings.Contains(text, primeMovedHead) {
+				rt.Fatalf("no record moved, but the text primer holds a moved line:\n%s", text)
+			}
+			return
+		}
+		wantList := strings.Join(want[:min(len(want), 3)], ", ")
+		if rest := len(want) - 3; rest > 0 {
+			wantList += fmt.Sprintf(", and %d more scopes", rest)
+		}
+		if line == nil || line[1] != wantList || strings.Count(text, primeMovedHead) != 1 {
+			rt.Fatalf("the moved line names %q, want %q:\n%s", line, wantList, text)
 		}
 	})
 }

@@ -15,19 +15,44 @@ import (
 
 	"github.com/qdrant/go-client/qdrant"
 	"pgregory.net/rapid"
+
+	"github.com/seanb4t/engram/internal/scope"
 )
 
 // modelRecord is what the memory contract says about one record. The store
 // never repairs a link to a deleted record, so a deleted record keeps its
 // entry with deleted set, and the model makes no claim about its contents.
 type modelRecord struct {
-	owner        string
+	owner    string
+	category string
+	// scope is the scope of the last move, of the last replace by id or of
+	// the first store, whichever came last. former holds the scopes that
+	// the moves left, in order, since the last replace by id into a scope
+	// of a repository that the record was never in.
+	scope        string
+	former       []string
 	shared       bool
 	supersededBy string
 	archived     bool
 	notBefore    *time.Time
 	notAfter     *time.Time
 	deleted      bool
+}
+
+// repoOf returns the repository id of a repository scope, or "".
+func repoOf(sc string) string {
+	shape, _ := scope.ParseRepoScope(sc)
+	return shape.ID
+}
+
+// repos returns the repository ids of the scopes that the record is in and
+// was in.
+func (r modelRecord) repos() []string {
+	ids := make([]string, 0, 1+len(r.former))
+	for _, sc := range append([]string{r.scope}, r.former...) {
+		ids = append(ids, repoOf(sc))
+	}
+	return ids
 }
 
 func (r modelRecord) expired(now time.Time) bool {
@@ -44,12 +69,12 @@ func (r modelRecord) recallVisible(principal string, now time.Time) bool {
 }
 
 // storeModel holds the model and the store it is compared with. Each rapid
-// check uses its own scope on one collection, so checks never see each
-// other's records.
+// check uses its own repository ids on one collection, so checks never see
+// each other's records.
 type storeModel struct {
 	ctx        context.Context
 	s          *Store
-	scope      string
+	repos      []string
 	idPrefix   uint32
 	now        time.Time
 	records    map[string]*modelRecord
@@ -76,11 +101,56 @@ func (m *storeModel) writable(id, principal string) bool {
 	return ok && !r.deleted && r.owner == principal
 }
 
+// scopes returns each scope that a record of the check can be in: the spine
+// and the rule scope of each repository id.
+func (m *storeModel) scopes() []string {
+	out := make([]string, 0, 2*len(m.repos))
+	for _, id := range m.repos {
+		out = append(out, scope.RepoScope{Family: scope.RepoSpine, ID: id}.String(), scope.RepoScope{Family: scope.RepoRule, ID: id}.String())
+	}
+	return out
+}
+
+// scopeFor draws the scope of one repository id for a record of category.
+func (m *storeModel) scopeFor(t *rapid.T, category string) string {
+	family := scope.RepoSpine
+	if category == "rule" {
+		family = scope.RepoRule
+	}
+	return scope.RepoScope{Family: family, ID: rapid.SampledFrom(m.repos).Draw(t, "repo")}.String()
+}
+
+// move runs one drawn move of a repository id and applies it to the model.
+func (m *storeModel) move(t *rapid.T) {
+	from := rapid.SampledFrom(m.repos).Draw(t, "from")
+	to := rapid.SampledFrom(slices.DeleteFunc(slices.Clone(m.repos), func(id string) bool { return id == from })).Draw(t, "to")
+	var want uint64
+	for _, id := range m.order {
+		r := m.records[id]
+		shape, ok := scope.ParseRepoScope(r.scope)
+		if r.deleted || !ok || shape.ID != from {
+			continue
+		}
+		r.former = append(r.former, r.scope)
+		r.scope = shape.WithID(to).String()
+		want++
+	}
+	res, err := m.s.MoveScope(m.ctx, from, to, true)
+	if err != nil {
+		t.Fatalf("MoveScope(%s, %s): %v", from, to, err)
+	}
+	if moved, remaining := totals(res); moved != want || remaining != 0 {
+		t.Fatalf("MoveScope(%s, %s): moved %d, remaining %d, model moved %d", from, to, moved, remaining, want)
+	}
+}
+
 func (m *storeModel) put(t *rapid.T, principal string, nb, na *time.Time) {
 	id := m.nextID()
 	shared := rapid.Bool().Draw(t, "shared")
+	category := rapid.SampledFrom([]string{"decision", "rule"}).Draw(t, "category")
+	sc := m.scopeFor(t, category)
 	mem := Memory{
-		ID: id, Content: "c " + id, Scope: m.scope, Category: "decision",
+		ID: id, Content: "c " + id, Scope: sc, Category: category,
 		Owner: principal, Actor: principal, CreatedAt: m.now, NotBefore: nb, NotAfter: na,
 	}
 	if shared {
@@ -89,7 +159,7 @@ func (m *storeModel) put(t *rapid.T, principal string, nb, na *time.Time) {
 	if err := m.s.Upsert(m.ctx, mem, []float32{0.1, 0.2, 0.3}); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
-	m.records[id] = &modelRecord{owner: principal, shared: shared, notBefore: nb, notAfter: na}
+	m.records[id] = &modelRecord{owner: principal, category: category, scope: sc, shared: shared, notBefore: nb, notAfter: na}
 	m.order = append(m.order, id)
 	m.touched = id
 }
@@ -129,7 +199,8 @@ func (m *storeModel) actions() map[string]func(*rapid.T) {
 				ok = ok && m.writable(id, principal) && m.records[id].supersededBy == ""
 			}
 			id := m.nextID()
-			mem := Memory{ID: id, Content: "c " + id, Scope: m.scope, Category: "decision",
+			sc := m.scopeFor(t, "decision")
+			mem := Memory{ID: id, Content: "c " + id, Scope: sc, Category: "decision",
 				Owner: principal, Actor: principal, CreatedAt: m.now, Supersedes: slices.Compact(slices.Sorted(slices.Values(targets)))}
 			err := m.s.Supersede(m.ctx, mem, []float32{0.1, 0.2, 0.3}, targets, Authenticated(principal))
 			if (err == nil) != ok {
@@ -140,7 +211,7 @@ func (m *storeModel) actions() map[string]func(*rapid.T) {
 				return
 			}
 			m.touched = id
-			m.records[id] = &modelRecord{owner: principal}
+			m.records[id] = &modelRecord{owner: principal, category: "decision", scope: sc}
 			m.order = append(m.order, id)
 			for _, target := range targets {
 				m.records[target].supersededBy = id
@@ -185,6 +256,69 @@ func (m *storeModel) actions() map[string]func(*rapid.T) {
 				m.records[id].shared = shared
 			}
 		},
+		"move": m.move,
+		"update": func(t *rapid.T) {
+			principal := rapid.SampledFrom(m.principals).Draw(t, "principal")
+			id := m.anyID(t, "id")
+			m.touched = id
+			cur, err := m.s.FetchForUpdate(m.ctx, id, Authenticated(principal))
+			if ok := m.writable(id, principal); (err == nil) != ok {
+				t.Fatalf("FetchForUpdate(%s) by %s: err = %v, model says ok = %v", id, principal, err, ok)
+			}
+			if err != nil {
+				return
+			}
+			if rapid.Bool().Draw(t, "move_between") {
+				m.move(t)
+			}
+			if err := m.s.Update(m.ctx, cur, "c2 "+id, nil, nil, nil, false, []float32{0.1, 0.2, 0.3}); err != nil {
+				t.Fatalf("Update(%s) by %s: %v", id, principal, err)
+			}
+		},
+		"replace": func(t *rapid.T) {
+			principal := rapid.SampledFrom(m.principals).Draw(t, "principal")
+			id := m.anyID(t, "id")
+			r, known := m.records[id]
+			if !known || r.deleted {
+				t.Skip("no stored record under the id")
+			}
+			m.touched = id
+			mem, err := m.s.Get(m.ctx, id)
+			if err != nil {
+				t.Fatalf("Get(%s): %v", id, err)
+			}
+			// A replace request names its own scope and carries no list.
+			mem.Owner, mem.Actor, mem.Content, mem.FormerScopes = principal, principal, "c3 "+id, nil
+			mem.Scope = m.scopeFor(t, r.category)
+			replace := m.s.Replace
+			if r.category == "rule" {
+				replace = m.s.UpsertRule
+			}
+			err = replace(m.ctx, mem, []float32{0.1, 0.2, 0.3})
+			if ok := r.owner == principal; (err == nil) != ok || (!ok && !errors.Is(err, ErrNotFound)) {
+				t.Fatalf("replace of %s by %s: err = %v, model says ok = %v", id, principal, err, ok)
+			}
+			if err == nil {
+				if !slices.Contains(r.repos(), repoOf(mem.Scope)) {
+					r.former = nil
+				}
+				r.scope = mem.Scope
+			}
+		},
+		"mark_due": func(t *rapid.T) {
+			principal := rapid.SampledFrom(m.principals).Draw(t, "principal")
+			id := m.anyID(t, "id")
+			m.touched = id
+			action := rapid.SampledFrom([]DueAction{DueAcknowledge, DueSnooze, DueDone}).Draw(t, "action")
+			until := m.now.Add(time.Hour)
+			out, err := m.s.MarkDue(m.ctx, id, Authenticated(principal), action, until, 24*time.Hour)
+			if ok := m.writable(id, principal); (err == nil) != ok || (!ok && out != DueOutcomeNotFound) {
+				t.Fatalf("MarkDue(%s, %s) by %s: outcome %q, err = %v, model says ok = %v", id, action, principal, out, err, ok)
+			}
+			if out == DueOutcomeSnoozed {
+				m.records[id].notBefore = &until
+			}
+		},
 		"advance_clock": func(t *rapid.T) {
 			m.now = m.now.Add(time.Duration(rapid.IntRange(1, 20).Draw(t, "seconds")) * time.Second)
 		},
@@ -211,17 +345,17 @@ func (m *storeModel) checkArchiveOutcome(t *rapid.T, verb, id, principal string,
 	}
 }
 
-// snapshot reads every record of the check's scope in one scroll, so the
+// snapshot reads every record of the check's scopes in one scroll, so the
 // invariant check costs a few calls per step instead of several per record.
 func (m *storeModel) snapshot(t *rapid.T) map[string]Memory {
 	pts, err := m.s.client.Scroll(m.ctx, &qdrant.ScrollPoints{
 		CollectionName: m.s.collection,
-		Filter:         &qdrant.Filter{Must: []*qdrant.Condition{qdrant.NewMatch("scope", m.scope)}},
+		Filter:         &qdrant.Filter{Must: []*qdrant.Condition{qdrant.NewMatchKeywords("scope", m.scopes()...)}},
 		Limit:          new(uint32(len(m.order) + 1)),
 		WithPayload:    qdrant.NewWithPayload(true),
 	})
 	if err != nil {
-		t.Fatalf("Scroll(%s): %v", m.scope, err)
+		t.Fatalf("Scroll(%v): %v", m.scopes(), err)
 	}
 	out := make(map[string]Memory, len(pts))
 	for _, p := range pts {
@@ -247,6 +381,9 @@ func (m *storeModel) checkInvariants(t *rapid.T) {
 		}
 		if !ok {
 			t.Fatalf("%s: missing from the store", id)
+		}
+		if got.Scope != r.scope || !slices.Equal(got.FormerScopes, r.former) {
+			t.Fatalf("%s: scope %q with former scopes %v, model %q with %v", id, got.Scope, got.FormerScopes, r.scope, r.former)
 		}
 		if succ := deref(got.SupersededBy); succ != r.supersededBy {
 			t.Fatalf("%s: superseded_by = %q, model %q", id, succ, r.supersededBy)
@@ -295,41 +432,56 @@ func (m *storeModel) checkTouchedReadable(t *rapid.T) {
 	}
 }
 
-// checkVisible walks every cursor page of pageSize records and compares the
-// union with the model's recall-visible set, with no duplicate and no gap.
-// After each step it runs with one page that holds every record. The walk
-// with small pages runs once, at the end of the sequence, because a walk
-// after every step costs a call per page per step.
+// checkVisible walks every cursor page of pageSize records of each scope that
+// holds a record in the model, and compares the union with the model's
+// recall-visible set of that scope, with no duplicate and no gap. After each
+// step it runs with one page that holds every record. The walk with small
+// pages runs once, at the end of the sequence, because a walk after every
+// step costs a call per page per step.
 func (m *storeModel) checkVisible(t *rapid.T, principal string, pageSize uint64) {
+	for _, sc := range m.scopes() {
+		var want []string
+		held := false
+		for _, id := range m.order {
+			r := m.records[id]
+			if r.deleted || r.scope != sc {
+				continue
+			}
+			held = true
+			if r.recallVisible(principal, m.now) {
+				want = append(want, id)
+			}
+		}
+		if held {
+			m.checkVisibleIn(t, sc, principal, pageSize, want)
+		}
+	}
+}
+
+func (m *storeModel) checkVisibleIn(t *rapid.T, sc, principal string, pageSize uint64, want []string) {
 	var got []string
 	cursor := ""
 	for page := 0; ; page++ {
-		items, _, next, err := m.s.List(m.ctx, m.scope, Authenticated(principal), ListOptions{Limit: pageSize, CursorMode: true, Cursor: cursor})
+		items, _, next, err := m.s.List(m.ctx, sc, Authenticated(principal), ListOptions{Limit: pageSize, CursorMode: true, Cursor: cursor})
 		if err != nil {
-			t.Fatalf("List page %d for %s: %v", page, principal, err)
+			t.Fatalf("List page %d of %s for %s: %v", page, sc, principal, err)
 		}
 		got = append(got, recordIDs(items)...)
 		if next == "" {
 			break
 		}
 		if page > len(m.order) {
-			t.Fatalf("List for %s did not end after %d pages", principal, page)
+			t.Fatalf("List of %s for %s did not end after %d pages", sc, principal, page)
 		}
 		cursor = next
 	}
-	var want []string
-	for _, id := range m.order {
-		if m.records[id].recallVisible(principal, m.now) {
-			want = append(want, id)
-		}
-	}
 	sorted := slices.Sorted(slices.Values(got))
 	if len(slices.Compact(slices.Clone(sorted))) != len(got) {
-		t.Fatalf("List for %s returned a duplicate: %v", principal, got)
+		t.Fatalf("List of %s for %s returned a duplicate: %v", sc, principal, got)
 	}
 	sort.Strings(want)
 	if !slices.Equal(sorted, want) {
-		t.Fatalf("List for %s at %s = %v, model %v", principal, m.now.Format(time.RFC3339), sorted, want)
+		t.Fatalf("List of %s for %s at %s = %v, model %v", sc, principal, m.now.Format(time.RFC3339), sorted, want)
 	}
 }
 
@@ -375,11 +527,18 @@ func TestModelStore(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		n := checks.Add(1)
 		m := &storeModel{
-			ctx: ctx, s: s, scope: fmt.Sprintf("model-store:%d:%d", run, n), idPrefix: uint32(run) + n<<20,
+			ctx: ctx, s: s, idPrefix: uint32(run) + n<<20,
+			repos: []string{
+				fmt.Sprintf("model-store-%d-%d-a", run, n), fmt.Sprintf("model-store-%d-%d-b", run, n), fmt.Sprintf("model-store-%d-%d-c", run, n),
+			},
 			now:     time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC),
 			records: map[string]*modelRecord{}, principals: []string{"alice", "bob"},
 		}
-		defer func() { _ = s.DeleteAllRaw(ctx, m.scope) }()
+		defer func() {
+			for _, sc := range m.scopes() {
+				_ = s.DeleteAllRaw(ctx, sc)
+			}
+		}()
 		// The store reads m.now through this pointer, so advance_clock moves
 		// both clocks at once.
 		clock.Store(&m.now)

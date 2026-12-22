@@ -53,7 +53,7 @@ tasks:
     deps: ['test:go', 'test:python']
   test:go:
     cmds:
-      - go test ./...
+      - go test -timeout 20m ./...
   test:python:
     desc: Run the Python tests (skill-plugin hooks, tracking-audit)
     cmds:

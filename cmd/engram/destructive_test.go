@@ -261,6 +261,8 @@ func TestMutatingCommandNamesMembership(t *testing.T) {
 		// update shares update_memory's Destructive:true row (it overwrites
 		// content in place), so it previews by default like delete.
 		"update": true,
+		// scope move overwrites the scope of existing records in place.
+		"scope move": true,
 	}
 	if got := mutatingCommandNames(); !reflect.DeepEqual(got, want) {
 		t.Errorf("mutatingCommandNames() = %v, want %v", got, want)
@@ -444,6 +446,9 @@ var mutatingFlagCases = []struct {
 	// plus --apply and, for update, the field flags that build the mask.
 	{deleteCmd, []string{"apply", "insecure", "output", "server", "timeout", "token-file"}},
 	{updateCmd, []string{"add-query", "apply", "content", "insecure", "output", "private", "server", "shared", "summary", "tags", "timeout", "token-file"}},
+	// --merge widens which target scopes an apply writes into. It is no
+	// way past the preview: without --apply the command writes nothing.
+	{scopeMoveCmd, []string{"apply", "merge", "output", "timeout"}},
 }
 
 // TestDestructiveCommandsExactFlagSet is the "no escape hatch exists"

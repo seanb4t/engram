@@ -2008,6 +2008,26 @@ type coreListRequest struct {
 	// it, or shaping has nothing to render (citations/content were never
 	// fetched at all). Both lanes set this from their own full flag.
 	Full bool
+	// FormerScopes keeps only records whose former_scopes holds one or more
+	// of these scopes. Only the Connect handler sets it: the MCP list_memory
+	// input has no such field.
+	FormerScopes []string
+}
+
+// maxFormerScopes is the most scopes that one list request can name in
+// former_scopes.
+const maxFormerScopes = 16
+
+// validateFormerScopes rejects a former_scopes filter that holds an empty
+// scope or more than maxFormerScopes scopes.
+func validateFormerScopes(scopes []string) error {
+	if len(scopes) > maxFormerScopes {
+		return argErrf(classMalformed, HintTooMany, "former_scopes", "too many former_scopes: %d (max %d)", len(scopes), maxFormerScopes)
+	}
+	if slices.Contains(scopes, "") {
+		return argErrf(classMalformed, HintFormat, "former_scopes", "former_scopes must hold no empty scope")
+	}
+	return nil
 }
 
 // coreListResult is the typed list result: raw []store.Memory (no []any, no
@@ -2120,6 +2140,9 @@ func (d *deps) listMemory(ctx context.Context, c caller, req coreListRequest) (c
 	if err != nil {
 		return coreListResult{}, err
 	}
+	if err := validateFormerScopes(req.FormerScopes); err != nil {
+		return coreListResult{}, err
+	}
 	opts := store.ListOptions{
 		Limit:             req.Limit,
 		Offset:            req.Offset,
@@ -2134,6 +2157,7 @@ func (d *deps) listMemory(ctx context.Context, c caller, req coreListRequest) (c
 		IncludeSuperseded: req.IncludeSuperseded,
 		IncludeScheduled:  req.IncludeScheduled,
 		Full:              req.Full,
+		FormerScopes:      req.FormerScopes,
 	}
 	ms, total, next, err := d.st.List(ctx, scope, c.Subj, opts)
 	if err != nil {

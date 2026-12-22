@@ -118,7 +118,9 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 	// queries, providers, origin and notice (fields 37-40) are additive, so
 	// the count is 40. discovery-source-revalidation: stale_at and
 	// stale_reason (fields 41-42) are additive, so the count is 42.
-	assertFields(t, fd, "Memory", 42, map[protoreflect.FieldNumber]fieldSpec{
+	// scope-move: former_scopes (field 43) is additive, so the count is 43.
+	assertFields(t, fd, "Memory", 43, map[protoreflect.FieldNumber]fieldSpec{
+		43: {name: "former_scopes", kind: protoreflect.StringKind, repeated: true},
 		1:  {name: "id", kind: protoreflect.StringKind},
 		14: {name: "created_at", kind: protoreflect.MessageKind, msgType: "google.protobuf.Timestamp"},
 		17: {name: "score", kind: protoreflect.FloatKind},
@@ -163,7 +165,10 @@ func TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs(t *testi
 	// phase 07 (D-01/D-02): include_archived/include_superseded/
 	// include_scheduled (fields 13-15) are further additive opt-in
 	// recall-gate relaxations on ListMemoriesRequest.
-	assertFields(t, fd, "ListMemoriesRequest", 15, nil)
+	// scope-move: former_scopes (field 16) is a further additive filter.
+	assertFields(t, fd, "ListMemoriesRequest", 16, map[protoreflect.FieldNumber]fieldSpec{
+		16: {name: "former_scopes", kind: protoreflect.StringKind, repeated: true},
+	})
 	// phase 06 (D-01/D-04): scopes_unknown (field 7) is a further additive
 	// field — true only when a cross-spine call's coverage enumeration
 	// (ListScopes) itself failed after hits were already produced; field

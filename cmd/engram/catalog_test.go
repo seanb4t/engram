@@ -368,7 +368,7 @@ func TestCatalogNeedsNoServer(t *testing.T) {
 // the same commit, rather than leaving the pair internally unsatisfiable).
 var nonConnectProducedCodes = map[int]string{
 	exitFindings:    "spine-review verify --fail-on, version --expect",
-	exitPartial:     "setup (partial per-runtime failure)",
+	exitPartial:     "setup (partial per-runtime failure), scope move --apply (records remain in an old scope)",
 	exitSetupFailed: "setup (all attempted runtimes failed)",
 }
 

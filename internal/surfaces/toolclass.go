@@ -249,6 +249,18 @@ var operations = []Operation{
 		Class: Class{ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false},
 	},
 	{
+		// scope is a command group: a bare `engram scope` shows its help
+		// and runs nothing, as the bare spine-review group does.
+		MCPTool: "", CLICommand: "scope",
+		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+	},
+	{
+		MCPTool: "", CLICommand: "scope move",
+		// Destructive: overwrites the scope of existing records in place.
+		// Idempotent: a second run finds no record in the old scopes.
+		Class: Class{ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false},
+	},
+	{
 		MCPTool: "", CLICommand: "prune-expired",
 		// Destructive: permanent deletion of lapsed records. Idempotent:
 		// already-pruned records are not found again; a repeat removes
