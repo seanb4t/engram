@@ -474,6 +474,12 @@
           "usage": "opt into cursor paging on the first (tokenless) page; cursor_mode, offset, and page_token are mutually exclusive"
         },
         {
+          "name": "former-scope",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "keep only records that engram scope move took out of this scope; repeat the flag for more scopes (a record must match one of them)"
+        },
+        {
           "name": "full",
           "type": "bool",
           "default": "false",

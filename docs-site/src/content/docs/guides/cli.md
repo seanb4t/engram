@@ -278,6 +278,37 @@ an explicitly-typed filter being discarded without the caller learning about
 it is exactly the kind of surprise this interface is designed to avoid, so
 the client rejects the pair outright rather than forwarding it.
 
+## Records that left a scope
+
+`engram scope move` takes the records of a repository to a new repository id,
+and each moved record lists the scope that it left in `former_scopes`. See
+[Move a repository](/guides/move-repository/). Two client verbs read that
+list.
+
+`engram list --former-scope <scope>` keeps only the records whose
+`former_scopes` holds that scope. Repeat the flag to name more scopes: a
+record must match one of them. A value is one scope, and a comma in it does
+not split it. The flag adds a filter and replaces no other one: `--scope` or
+`--cross-spine` is still required, a record of another caller shows only if
+it is `shared`, and archived, superseded and out-of-window records stay
+hidden without their `--include-*` flag. To find every record that left a
+scope, wherever it is now:
+
+```sh
+engram list --cross-spine --former-scope repo:github.com/a/app
+```
+
+The server rejects an empty value (`field=former_scopes hint=format`) and
+more than 16 values (`field=former_scopes hint=too_many`), and the CLI exits
+`2`. The flag exists on Connect (`ListMemoriesRequest.former_scopes`) and on
+the CLI. The MCP `list_memory` tool takes no such argument.
+
+`engram get <id>` shows the list of a moved record. With `--output text` the
+record has one line `Former scopes` directly under its scope, with the scopes
+oldest first and a comma between them. A record that never moved has no such
+line. With `--output json` the document always holds `former_scopes`, as an
+empty list for a record that never moved.
+
 ## Paging `engram list`
 
 `engram list` supports two independent paging styles — offset-for-UI and

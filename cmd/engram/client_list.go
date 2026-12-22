@@ -30,6 +30,7 @@ var (
 	listIncludeArchived   bool
 	listIncludeSuperseded bool
 	listIncludeScheduled  bool
+	listFormerScopes      []string
 )
 
 // listCmd is `engram list`, the second of the three D-01 subcommands.
@@ -68,6 +69,7 @@ var listCmd = &cobra.Command{
 			IncludeArchived:   listIncludeArchived,
 			IncludeSuperseded: listIncludeSuperseded,
 			IncludeScheduled:  listIncludeScheduled,
+			FormerScopes:      listFormerScopes,
 		}))
 		if err != nil {
 			// Do not retry. Return wrapRPCError(err) and let Execute() map
@@ -137,6 +139,8 @@ func init() {
 	listCmd.Flags().BoolVar(&listIncludeArchived, "include-archived", false, "include archived records, which are hidden by default")
 	listCmd.Flags().BoolVar(&listIncludeSuperseded, "include-superseded", false, "include superseded records, which are hidden by default")
 	listCmd.Flags().BoolVar(&listIncludeScheduled, "include-scheduled", false, "include records outside their validity window (not-yet-active AND already-expired), which are hidden by default")
+	listCmd.Flags().StringArrayVar(&listFormerScopes, "former-scope", nil,
+		"keep only records that engram scope move took out of this scope; repeat the flag for more scopes (a record must match one of them)")
 	// D-07/D-08: the paging trio is mutually exclusive as a declared cobra
 	// flag group, validated centrally by rootCmd.PersistentPreRunE calling
 	// cmd.ValidateFlagGroups() before RunE ever dials. cobra's flag groups

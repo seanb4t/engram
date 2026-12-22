@@ -340,7 +340,8 @@ func (a *engramAPI) ListMemories(ctx context.Context, req *connect.Request[engra
 		// 04-05: the store must fetch what shapeProtoMemories(req.Msg.Full,
 		// ...) below is about to render — req.Msg.Full alone no longer
 		// suffices once the store's own default fetch is summary-shaped.
-		Full: req.Msg.Full,
+		Full:         req.Msg.Full,
+		FormerScopes: req.Msg.FormerScopes,
 	})
 	if err != nil {
 		return nil, connectError(ctx, err)

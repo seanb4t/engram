@@ -251,6 +251,7 @@ Flags:
       --created-before string             RFC3339 exclusive upper bound on created_at
       --cross-spine[=true|false]          span every scope you can read; mutually exclusive with --scope
       --cursor-mode[=true|false]          opt into cursor paging on the first (tokenless) page; cursor_mode, offset, and page_token are mutually exclusive
+      --former-scope stringArray          keep only records that engram scope move took out of this scope; repeat the flag for more scopes (a record must match one of them)
       --full[=true|false]                 return full content instead of summaries
   -h, --help[=true|false]                 help for list
       --include-archived[=true|false]     include archived records, which are hidden by default

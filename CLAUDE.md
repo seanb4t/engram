@@ -171,6 +171,21 @@ migrate-remap-owner --from-missing --to <owner>` (the `migrate-set-owner` comman
 is a deprecated alias). To re-stamp records after an IdP `sub`/claim change, use
 `engram migrate-remap-owner --from <old> --to <new>`.
 
+Moved repositories: when a repository changes its owner or its name, the operator command
+`engram scope move <old-id> <new-id>` moves the records of every owner from `repo:<old-id>`, each
+`repo:<old-id>:ws:<workspace>`, `rule:repo:<old-id>` and `discovery:repo:<old-id>` to the same
+scope of `<new-id>`. It previews by default and writes under `--apply`, a target scope that holds
+records needs `--merge`, and an apply that leaves a record in an old scope exits 8. A moved record
+keeps its id and every other key, and lists the scope that it left in `former_scopes` (oldest
+first). That key is server-set: only the move changes it, every later write of the server keeps
+it, and no request of a client sets it. No MCP tool and no Connect RPC moves a scope. `get_memory`,
+the full recall shape, Connect and `engram get` show the list, and the compact recall shape does
+not. A list read filters by it on Connect (`ListMemoriesRequest.former_scopes`, at most 16 scopes)
+and on the CLI (`engram list --former-scope`, a flag that can repeat): a record must hold one of
+the named scopes, and the owner rules and the recall gate apply as without the filter. The MCP
+tools take no such input, and their input schemas are unchanged. Upgrade the server before the
+first move (docs-site `guides/move-repository.md`).
+
 Scheduled tools (CLI: `engram schedule`, `engram scheduled`): `schedule_memory`
 stores a memory with a temporal validity
 window — `not_before` (RFC3339; deferred reveal: hidden from recall until then)

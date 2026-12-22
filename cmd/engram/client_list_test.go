@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -627,4 +628,64 @@ func TestClientListJSONOutputByteIdenticalToPrePhaseShape(t *testing.T) {
 	if svc.migrateStatusCalls != 0 {
 		t.Errorf("migrateStatusCalls = %d, want 0 — the json lane must never look up the footer", svc.migrateStatusCalls)
 	}
+}
+
+func TestListFormerScopeFlag(t *testing.T) {
+	list := func(t *testing.T, fn func(*engramv1.ListMemoriesRequest) error, args ...string) error {
+		t.Helper()
+		resetClientFlags(t)
+		resetCommandFlagState(t, listCmd)
+		svc := &stubEngramService{
+			listFn: func(_ context.Context, req *engramv1.ListMemoriesRequest) (*engramv1.ListMemoriesResponse, error) {
+				if err := fn(req); err != nil {
+					return nil, err
+				}
+				return &engramv1.ListMemoriesResponse{}, nil
+			},
+		}
+		_, _, err := runClient(t, append([]string{"list", "--server", startStubServer(t, svc), "--cross-spine"}, args...)...)
+		return err
+	}
+
+	t.Run("The flag given twice", func(t *testing.T) {
+		var got []string
+		err := list(t, func(req *engramv1.ListMemoriesRequest) error {
+			got = req.GetFormerScopes()
+			return nil
+		}, "--former-scope", "repo:github.com/a/app", "--former-scope", "rule:repo:github.com/a/app")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := []string{"repo:github.com/a/app", "rule:repo:github.com/a/app"}; !slices.Equal(got, want) {
+			t.Errorf("former_scopes of the request = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("A value with a comma", func(t *testing.T) {
+		var got []string
+		err := list(t, func(req *engramv1.ListMemoriesRequest) error {
+			got = req.GetFormerScopes()
+			return nil
+		}, "--former-scope", "repo:github.com/a/app:ws:one,two")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := []string{"repo:github.com/a/app:ws:one,two"}; !slices.Equal(got, want) {
+			t.Errorf("former_scopes of the request = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("An empty former scope", func(t *testing.T) {
+		const envelope = "field=former_scopes hint=format: former_scopes must hold no empty scope"
+		err := list(t, func(req *engramv1.ListMemoriesRequest) error {
+			if !slices.Equal(req.GetFormerScopes(), []string{""}) {
+				t.Errorf("former_scopes of the request = %q, want one empty value", req.GetFormerScopes())
+			}
+			return connect.NewError(connect.CodeInvalidArgument, errors.New(envelope))
+		}, "--former-scope", "")
+		assertExitCode(t, err, exitUsage)
+		if err == nil || !strings.Contains(err.Error(), envelope) {
+			t.Errorf("err = %v, want it to hold %q", err, envelope)
+		}
+	})
 }

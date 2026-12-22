@@ -1954,6 +1954,10 @@ type ListOptions struct {
 	IncludeArchived   bool
 	IncludeSuperseded bool
 	IncludeScheduled  bool
+	// FormerScopes keeps only records whose former_scopes holds one or more
+	// of these scopes. Empty means no such filter. List honors it.
+	// ListScheduled ignores it.
+	FormerScopes []string
 	// Full selects the payload projection List's FETCH requests (04-CONTEXT.md
 	// D-04/Phase 4 04-05): the summary view by default (false, content and
 	// citations excluded from the fetch — what makes a large page cheap), the
@@ -2028,6 +2032,9 @@ func (s *Store) listFilter(ctx context.Context, scope string, subj Subject, opts
 		must = append(must, c)
 	}
 	must = append(must, tagMatchConditions(opts.Tags)...)
+	if len(opts.FormerScopes) > 0 {
+		must = append(must, qdrant.NewMatchKeywords(formerScopesKey, opts.FormerScopes...))
+	}
 	switch opts.Visibility {
 	case visibilityShared:
 		must = append(must, qdrant.NewMatch("visibility", visibilityShared))

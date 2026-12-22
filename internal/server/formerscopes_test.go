@@ -6,13 +6,16 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
@@ -441,4 +444,239 @@ func TestNoToolMovesScope(t *testing.T) {
 			t.Errorf("the MCP tool %s moves a scope", tool.Name)
 		}
 	}
+}
+
+// listFormer lists across every readable scope on the Connect lane, with
+// the former scopes former and the edit of the request.
+func listFormer(t *testing.T, d *deps, o originOwner, former []string, edit func(*engramv1.ListMemoriesRequest)) *engramv1.ListMemoriesResponse {
+	t.Helper()
+	req := &engramv1.ListMemoriesRequest{CrossSpine: true, Limit: 100, FormerScopes: former}
+	if edit != nil {
+		edit(req)
+	}
+	resp, err := (&engramAPI{d: d}).ListMemories(o.conn, connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("ListMemories with former_scopes %v: %v", former, err)
+	}
+	return resp.Msg
+}
+
+// wantListed asserts that the listed records are exactly the records want.
+func wantListed(t *testing.T, got []*engramv1.Memory, want ...store.Memory) {
+	t.Helper()
+	gotIDs, wantIDs := make([]string, len(got)), make([]string, len(want))
+	for i, m := range got {
+		gotIDs[i] = m.GetId()
+	}
+	for i, m := range want {
+		wantIDs[i] = m.ID
+	}
+	slices.Sort(gotIDs)
+	slices.Sort(wantIDs)
+	if !slices.Equal(gotIDs, wantIDs) {
+		t.Fatalf("listed ids = %v, want %v", gotIDs, wantIDs)
+	}
+}
+
+// wantListRejected asserts that a list with the former scopes former is
+// rejected as invalid_argument with the hint of field former_scopes.
+func wantListRejected(t *testing.T, d *deps, o originOwner, former []string, hint HintCode) {
+	t.Helper()
+	_, err := (&engramAPI{d: d}).ListMemories(o.conn, connect.NewRequest(&engramv1.ListMemoriesRequest{
+		CrossSpine: true, Limit: 100, FormerScopes: former,
+	}))
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("err = %v, want the Connect code invalid_argument", err)
+	}
+	if o := outcomeOf(ce.Message()); o.field != "former_scopes" || o.hint != string(hint) {
+		t.Fatalf("message = %q, want field=former_scopes hint=%s", ce.Message(), hint)
+	}
+}
+
+func TestListFormerScopes(t *testing.T) {
+	d, _ := newOriginDeps(t)
+	o := newOriginOwner("former-list")
+
+	t.Run("Records that left a scope", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		moved := make([]store.Memory, 0, 3)
+		for range 3 {
+			moved = append(moved, seedMoved(t, d, o.name, "decision", former, present, nil))
+		}
+		for range 2 {
+			seedReplaceTarget(t, d, o.name, "decision", func(m *store.Memory) { m.Scope = present })
+		}
+		wantListed(t, listFormer(t, d, o, []string{former}, nil).GetMemories(), moved...)
+	})
+
+	t.Run("Two former scopes", func(t *testing.T) {
+		spine, spineNow := movedPair("repo:")
+		rules, rulesNow := movedPair("rule:repo:")
+		memory := seedMoved(t, d, o.name, "decision", spine, spineNow, nil)
+		rule := seedMoved(t, d, o.name, "rule", rules, rulesNow, nil)
+		wantListed(t, listFormer(t, d, o, []string{spine, rules}, nil).GetMemories(), memory, rule)
+	})
+
+	t.Run("The filter with a scope", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		_, other := movedPair("repo:")
+		seedMoved(t, d, o.name, "decision", former, present, nil)
+		seedReplaceTarget(t, d, o.name, "decision", func(m *store.Memory) { m.Scope = other })
+		got := listFormer(t, d, o, []string{former}, func(r *engramv1.ListMemoriesRequest) {
+			r.CrossSpine, r.Scope = false, other
+		})
+		wantListed(t, got.GetMemories())
+	})
+
+	t.Run("Derived states", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		past, future, successor := d.clock().Add(-time.Hour), d.clock().Add(time.Hour), uuid.NewString()
+		archived := seedMoved(t, d, o.name, "decision", former, present, func(m *store.Memory) { m.ArchivedAt = &past })
+		superseded := seedMoved(t, d, o.name, "decision", former, present, func(m *store.Memory) { m.SupersededBy = &successor })
+		expired := seedMoved(t, d, o.name, "decision", former, present, func(m *store.Memory) { m.NotAfter = &past })
+		scheduled := seedMoved(t, d, o.name, "decision", former, present, func(m *store.Memory) { m.NotBefore = &future })
+
+		wantListed(t, listFormer(t, d, o, []string{former}, nil).GetMemories())
+		for _, tc := range []struct {
+			flag string
+			set  func(*engramv1.ListMemoriesRequest)
+			want []store.Memory
+		}{
+			{"include_archived", func(r *engramv1.ListMemoriesRequest) { r.IncludeArchived = true }, []store.Memory{archived}},
+			{"include_superseded", func(r *engramv1.ListMemoriesRequest) { r.IncludeSuperseded = true }, []store.Memory{superseded}},
+			{"include_scheduled", func(r *engramv1.ListMemoriesRequest) { r.IncludeScheduled = true }, []store.Memory{expired, scheduled}},
+		} {
+			t.Run(tc.flag, func(t *testing.T) {
+				wantListed(t, listFormer(t, d, o, []string{former}, tc.set).GetMemories(), tc.want...)
+			})
+		}
+	})
+
+	t.Run("Records of another caller", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		seedMoved(t, d, o.name, "decision", former, present, nil)
+		shared := seedMoved(t, d, o.name, "decision", former, present, func(m *store.Memory) { m.Visibility = "shared" })
+		other := newOriginOwner("former-list-other")
+		wantListed(t, listFormer(t, d, other, []string{former}, nil).GetMemories(), shared)
+	})
+
+	t.Run("An empty former scope", func(t *testing.T) {
+		wantListRejected(t, d, o, []string{"repo:github.com/a/app", ""}, HintFormat)
+	})
+
+	t.Run("Too many former scopes", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		moved := seedMoved(t, d, o.name, "decision", former, present, nil)
+		scopes := make([]string, 0, 17)
+		for range 15 {
+			unused, _ := movedPair("repo:")
+			scopes = append(scopes, unused)
+		}
+		scopes = append(scopes, former)
+		wantListed(t, listFormer(t, d, o, scopes, nil).GetMemories(), moved)
+
+		unused, _ := movedPair("repo:")
+		wantListRejected(t, d, o, append(scopes, unused), HintTooMany)
+	})
+
+	t.Run("The MCP tool has no such argument", func(t *testing.T) {
+		tools := registeredTools(t)
+		i := slices.IndexFunc(tools, func(tool *mcp.Tool) bool { return tool.Name == "list_memory" })
+		if i < 0 {
+			t.Fatal("the server registered no tool list_memory")
+		}
+		schema, err := json.Marshal(tools[i].InputSchema)
+		if err != nil {
+			t.Fatalf("marshal the input schema: %v", err)
+		}
+		if !strings.Contains(string(schema), `"scope"`) || strings.Contains(string(schema), `"former_scopes"`) {
+			t.Fatalf("the input schema of list_memory = %s, want scope and no former_scopes", schema)
+		}
+	})
+
+	t.Run("The total and the hidden counts", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		past := d.clock().Add(-time.Hour)
+		moved := make([]store.Memory, 0, 2)
+		for range 2 {
+			moved = append(moved, seedMoved(t, d, o.name, "decision", former, present, nil))
+		}
+		seedMoved(t, d, o.name, "decision", former, present, func(m *store.Memory) { m.ArchivedAt = &past })
+		for range 3 {
+			seedReplaceTarget(t, d, o.name, "decision", func(m *store.Memory) { m.Scope = present })
+		}
+		for range 2 {
+			seedReplaceTarget(t, d, o.name, "decision", func(m *store.Memory) { m.Scope, m.ArchivedAt = present, &past })
+		}
+		got := listFormer(t, d, o, []string{former}, func(r *engramv1.ListMemoriesRequest) {
+			r.CrossSpine, r.Scope = false, present
+		})
+		wantListed(t, got.GetMemories(), moved...)
+		if got.GetTotal() != 2 {
+			t.Errorf("total = %d, want the 2 records that match the filter", got.GetTotal())
+		}
+		hidden := got.GetRecallGateHidden()
+		if hidden == nil || hidden.GetTotal() != 1 || hidden.GetArchived() != 1 {
+			t.Errorf("recall_gate_hidden = %v, want a total of 1 and 1 archived", hidden)
+		}
+	})
+}
+
+// callToolJSON calls tool on the MCP lane and returns its structured result
+// as JSON.
+func callToolJSON(ctx context.Context, t *testing.T, cs *mcp.ClientSession, tool string, args map[string]any) string {
+	t.Helper()
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+	if err != nil {
+		t.Fatalf("CallTool(%s): %v", tool, err)
+	}
+	if res.IsError {
+		t.Fatalf("%s answered with an error: %v", tool, res.Content)
+	}
+	b, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatalf("marshal the result of %s: %v", tool, err)
+	}
+	return string(b)
+}
+
+func TestFetchedRecordShowsFormerScopes(t *testing.T) {
+	d, _ := newOriginDeps(t)
+	o := newOriginOwner("former-fetch")
+	ctx, cs := newLongMCPSession(t, d, o.name)
+	holdsFormer := func(former string) string { return `"former_scopes":["` + former + `"]` }
+
+	t.Run("Fetch by id on MCP", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		m := seedMoved(t, d, o.name, "decision", former, present, nil)
+		got := callToolJSON(ctx, t, cs, "get_memory", map[string]any{"id": m.ID})
+		if !strings.Contains(got, `"id":"`+m.ID+`"`) || !strings.Contains(got, holdsFormer(former)) {
+			t.Fatalf("get_memory = %s, want the record with %s", got, holdsFormer(former))
+		}
+	})
+
+	t.Run("The compact recall shape", func(t *testing.T) {
+		former, present := movedPair("repo:")
+		m := seedMoved(t, d, o.name, "decision", former, present, nil)
+		compact := callToolJSON(ctx, t, cs, "list_memory", map[string]any{"scope": present})
+		if !strings.Contains(compact, `"id":"`+m.ID+`"`) || strings.Contains(compact, "former_scopes") {
+			t.Fatalf("list_memory = %s, want the record and no former_scopes", compact)
+		}
+		full := callToolJSON(ctx, t, cs, "list_memory", map[string]any{"scope": present, "full": true})
+		if !strings.Contains(full, holdsFormer(former)) {
+			t.Fatalf("list_memory with full = %s, want %s", full, holdsFormer(former))
+		}
+	})
+
+	t.Run("A shared record read by another caller", func(t *testing.T) {
+		former, present := movedPair("rule:repo:")
+		m := seedMoved(t, d, o.name, "rule", former, present, nil)
+		other := newOriginOwner("former-fetch-other")
+		otherCtx, otherCS := newLongMCPSession(t, d, other.name)
+		got := callToolJSON(otherCtx, t, otherCS, "get_memory", map[string]any{"id": m.ID})
+		if !strings.Contains(got, `"id":"`+m.ID+`"`) || !strings.Contains(got, holdsFormer(former)) {
+			t.Fatalf("get_memory as another caller = %s, want the rule with %s", got, holdsFormer(former))
+		}
+	})
 }
