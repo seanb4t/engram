@@ -56,6 +56,9 @@ func TestScopeMoveValidation(t *testing.T) {
 		{"A new id with a suffix that no clone derives", []string{"github.com/a/app", "github.com/b/app.git", "--apply"}, []string{"<new-id>", `"github.com/b/app"`}},
 		{"A new id with a slash at its end", []string{"github.com/a/app", "github.com/b/app/"}, []string{"<new-id>", `"github.com/b/app"`}},
 		{"One argument", []string{"github.com/a/app"}, []string{"<new-id>"}},
+		{"Three arguments", []string{"github.com/a/app", "github.com/b/app", "github.com/c/app"}, []string{"got 3 arguments"}},
+		{"A blank id", []string{"github.com/a/app", "  "}, []string{"<new-id>", "is empty"}},
+		{"A new id with a space at its end", []string{"github.com/a/app", "github.com/b/app "}, []string{"<new-id>", `"github.com/b/app"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			useScopeMoveStore(t, func() (scopeMoveStore, error) {
@@ -162,8 +165,8 @@ func scopeMoveViewFixtures() map[string][]any {
 	return map[string][]any{
 		"scope move": {
 			newScopeMoveDoc(a, b, store.MoveScopeResult{Scopes: []store.ScopeMove{spine, rules}}, true),
-			newScopeMoveDoc(a, b, store.MoveScopeResult{Wrote: true, Scopes: moved[1:]}, false),
-			newScopeMoveDoc(a, b, store.MoveScopeResult{Wrote: true, Scopes: moved}, false),
+			newScopeMoveDoc(a, b, store.MoveScopeResult{WriteSent: true, Scopes: moved[1:]}, false),
+			newScopeMoveDoc(a, b, store.MoveScopeResult{WriteSent: true, Scopes: moved}, false),
 		},
 	}
 }
@@ -345,6 +348,12 @@ func TestScopeMoveRun(t *testing.T) {
 		}
 		wantHolds(t, "stdout", stdout, "moved 0 record(s)")
 		wantAllIn(t, st, kept, "repo:"+b)
+
+		stdout, stderr, code = runScopeMove(t, a, b, "--output", "text")
+		if code != exitOK {
+			t.Fatalf("preview: exit code = %d, want 0; stderr = %q", code, stderr)
+		}
+		wantHolds(t, "the preview", stdout, "no scope of", "moves 0 records")
 	})
 
 	t.Run("An old id in a form that no clone derives", func(t *testing.T) {
@@ -361,7 +370,7 @@ func TestScopeMoveRun(t *testing.T) {
 		useScopeMoveStore(t, func() (scopeMoveStore, error) {
 			return fakeScopeMoveStore{
 				listed:  store.MoveScopeResult{Scopes: []store.ScopeMove{{From: "repo:" + a, To: "repo:" + b, Records: 82}}},
-				applied: store.MoveScopeResult{Wrote: true, Scopes: []store.ScopeMove{{From: "repo:" + a, To: "repo:" + b, Records: 82, Moved: 82, Remaining: 1}}},
+				applied: store.MoveScopeResult{WriteSent: true, Scopes: []store.ScopeMove{{From: "repo:" + a, To: "repo:" + b, Records: 82, Moved: 82, Remaining: 1}}},
 			}, nil
 		})
 		stdout, stderr, code := runScopeMove(t, a, b, "--apply", "--output", "text")
@@ -371,6 +380,18 @@ func TestScopeMoveRun(t *testing.T) {
 		headline, _, _ := strings.Cut(stdout, "\n")
 		wantHolds(t, "the headline", headline, "moved 82 record(s)", "1 remain", "--merge --apply")
 		wantHolds(t, "stderr", stderr, "--merge")
+
+		stdout, stderr, code = runScopeMove(t, a, b, "--apply", "--output", "json")
+		if code != exitPartial {
+			t.Fatalf("json: exit code = %d, want %d; stderr = %q", code, exitPartial, stderr)
+		}
+		var doc scopeMoveDoc
+		if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+			t.Fatalf("stdout is no JSON document: %v\n%s", err, stdout)
+		}
+		if doc.Moved != 82 || doc.Remaining != 1 {
+			t.Fatalf("document: moved %d, remaining %d, want 82 and 1", doc.Moved, doc.Remaining)
+		}
 	})
 
 	t.Run("A workspace name with a control rune", func(t *testing.T) {
@@ -403,14 +424,14 @@ func TestScopeMoveFailedApply(t *testing.T) {
 
 	t.Run("The store fails after the first scope", func(t *testing.T) {
 		useScopeMoveStore(t, func() (scopeMoveStore, error) {
-			applied := store.MoveScopeResult{Wrote: true, Scopes: listed.Scopes}
+			applied := store.MoveScopeResult{WriteSent: true, Scopes: listed.Scopes}
 			return fakeScopeMoveStore{listed: listed, applied: applied, appliedErr: down}, nil
 		})
 		_, stderr, code := runScopeMove(t, a, b, "--apply")
 		if code != exitUnavailable {
 			t.Fatalf("exit code = %d, want %d; stderr = %q", code, exitUnavailable, stderr)
 		}
-		wantHolds(t, "stderr", stderr, "some records moved", "--merge")
+		wantHolds(t, "stderr", stderr, "some records may have moved", "--merge")
 	})
 
 	t.Run("The store fails before any write", func(t *testing.T) {

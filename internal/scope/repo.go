@@ -3,9 +3,13 @@
 
 package scope
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
-// RepoFamily names one of the four scope shapes of a repository.
+// RepoFamily names one of the four scope shapes of a repository. The order
+// of the values is the order of the scopes in a move report.
 type RepoFamily int
 
 const (
@@ -20,6 +24,7 @@ const (
 )
 
 const (
+	repoSegment         = "repo"
 	repoPrefix          = "repo:"
 	repoRulePrefix      = "rule:repo:"
 	repoDiscoveryPrefix = "discovery:repo:"
@@ -82,6 +87,19 @@ func ParseRepoScope(s string) (RepoScope, bool) {
 		return RepoScope{}, false
 	}
 	return RepoScope{Family: RepoOverlay, ID: id, Workspace: ws}, true
+}
+
+// RepoID returns the repository id that s names: the segment after the first
+// segment that is exactly "repo". lead is the text before that segment, ""
+// for a spine or an overlay scope. It ignores a tail after the id, so it also
+// reads a scope that ParseRepoScope refuses, such as "repo:<id>:other".
+func RepoID(s string) (id, lead string, ok bool) {
+	segments := strings.Split(s, ":")
+	i := slices.Index(segments, repoSegment)
+	if i < 0 || i+1 >= len(segments) || segments[i+1] == "" {
+		return "", "", false
+	}
+	return segments[i+1], strings.Join(segments[:i], ":"), true
 }
 
 func wholeID(family RepoFamily, id string) (RepoScope, bool) {

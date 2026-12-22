@@ -146,7 +146,7 @@ func buildCatalog(root *cobra.Command) catalogDoc {
 		// recording this, so advertising the code here does not break that
 		// gate's set-equality derivation.
 		{Code: exitFindings, Meaning: "findings reported under an explicit opt-in flag (e.g. spine-review verify --fail-on); the command itself succeeded"},
-		// exitPartial/exitSetupFailed (D-06) also have NO connect-error
+		// exitPartial/exitSetupFailed also have NO connect-error
 		// producer -- engram setup's own classification of its per-runtime
 		// results raises them directly, and engram scope move raises
 		// exitPartial when records remain. catalog_test.go's

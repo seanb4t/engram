@@ -51,8 +51,8 @@ const primeHandoffRoom = 100
 // makes the due line say "at least".
 const primeDueLimit = 1000
 
-// primeDueScopesShown is how many scopes the due line names.
-const primeDueScopesShown = 3
+// primeScopesShown is how many scopes the due line and the moved line name.
+const primeScopesShown = 3
 
 // primeMovedLimit is the page size of the moved read.
 const primeMovedLimit = 20
@@ -304,14 +304,13 @@ func resolvePrimeScopes(ctx context.Context, p config.PrimeConfig, fromFlag bool
 	return out, nil
 }
 
-// primeRuleScopes returns rule:repo:<repo-id> when the memory scope is a
-// spine or an overlay of a repository, plus rule:project:<project> when
-// ENGRAM_PROJECT is set, plus rule:user, as the session-start hook builds
-// them.
+// primeRuleScopes returns rule:repo:<repo-id> when the memory scope has the
+// form repo:<repo-id>[...], plus rule:project:<project> when ENGRAM_PROJECT
+// is set, plus rule:user, as the session-start hook builds them.
 func primeRuleScopes(memoryScope, project string) []string {
 	var scopes []string
-	if r, ok := scope.ParseRepoScope(memoryScope); ok && (r.Family == scope.RepoSpine || r.Family == scope.RepoOverlay) {
-		scopes = append(scopes, scope.RepoScope{Family: scope.RepoRule, ID: r.ID}.String())
+	if id, lead, ok := scope.RepoID(memoryScope); ok && lead == "" {
+		scopes = append(scopes, scope.RepoScope{Family: scope.RepoRule, ID: id}.String())
 	}
 	if project = strings.TrimSpace(project); project != "" {
 		scopes = append(scopes, "rule:project:"+project)
@@ -547,10 +546,10 @@ func primeMovedScopes(mems []*engramv1.Memory, id string, former []string) []str
 	return out
 }
 
-// primeScopeList names the first primeDueScopesShown of scopes and counts
+// primeScopeList names the first primeScopesShown of scopes and counts
 // the rest.
 func primeScopeList(scopes []string) string {
-	shown := scopes[:min(len(scopes), primeDueScopesShown)]
+	shown := scopes[:min(len(scopes), primeScopesShown)]
 	list := consoleText(strings.Join(shown, ", "), false)
 	if rest := len(scopes) - len(shown); rest > 0 {
 		list += fmt.Sprintf(", and %d more scopes", rest)

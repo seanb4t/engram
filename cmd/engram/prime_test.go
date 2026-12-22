@@ -422,6 +422,12 @@ func TestPrimeScopeOverrides(t *testing.T) {
 			wantScope: "repo:a/b", wantSource: "ENGRAM_SCOPE", wantRules: []string{"rule:repo:a/b", "rule:user"},
 		},
 		{
+			name:      "override names a repository scope with another tail",
+			inRepo:    true,
+			args:      []string{"--scope", primeRepoScope + ":other:tail"},
+			wantScope: primeRepoScope + ":other:tail", wantSource: "--scope", wantRules: []string{primeRuleScope, "rule:user"},
+		},
+		{
 			name:      "override names a workspace scope",
 			inRepo:    true,
 			args:      []string{"--scope", primeRepoScope + ":ws:feat"},
@@ -725,8 +731,7 @@ func TestPrimeOutputFormats(t *testing.T) {
 }
 
 // primeMovedDoc decodes the moved key of the JSON primer: the scopes as
-// their JSON text, and the error, which is nil when the document does not
-// hold that key.
+// their JSON text, and its error key, which is nil when moved holds none.
 func primeMovedDoc(t *testing.T, out string) (scopes string, failure *string) {
 	t.Helper()
 	var doc struct {
@@ -1844,14 +1849,14 @@ func TestPrimeMoved(t *testing.T) {
 		})
 	}
 
-	// The server hides these records from the read, so the fixture answers
-	// with none of them.
 	noLine := []struct {
 		name string
 		mems []*engramv1.Memory
 	}{
 		{"No move", []*engramv1.Memory{primeMem("mem0000001", "a decision", primeOldRepo)}},
 		{"A move back", []*engramv1.Memory{primeMovedMem("moved00001", primeOldRepo, primeOldRepo, primeNewRepo)}},
+		// The server hides the records of the next two rows from a read
+		// with no include flag, so the fixture answers with none of them.
 		{"Derived states are not counted", nil},
 		{"Only private records of another caller moved", nil},
 	}
@@ -1910,6 +1915,18 @@ func TestPrimeMoved(t *testing.T) {
 	t.Run("A spine scope with no repository id", func(t *testing.T) {
 		f := primeMovedFixture(primeMovedMem("moved00001", "project:other", "project:app"))
 		out, err := primeRun(t, resolvedTempDir(t), nil, "--server", f.start(t), "--scope", "project:app")
+		wantExit(t, err, exitOK)
+		if strings.Contains(out, primeMovedHead) {
+			t.Fatalf("primer holds a moved line:\n%s", out)
+		}
+		if n := len(f.movedReqs()); n != 0 {
+			t.Fatalf("prime made %d moved reads, want none", n)
+		}
+	})
+
+	t.Run("A flag gives an overlay as the spine scope", func(t *testing.T) {
+		f := primeMovedFixture(primeMovedMem("moved00001", primeNewRepo+":ws:feat", primeOldRepo+":ws:feat"))
+		out, err := primeRun(t, resolvedTempDir(t), nil, "--server", f.start(t), "--scope", primeOldRepo+":ws:feat")
 		wantExit(t, err, exitOK)
 		if strings.Contains(out, primeMovedHead) {
 			t.Fatalf("primer holds a moved line:\n%s", out)

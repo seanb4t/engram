@@ -170,8 +170,8 @@ func TestMoveScope(t *testing.T) {
 			{From: "rule:repo:" + a, To: "rule:repo:" + b, Records: 1, Moved: 1},
 			{From: "discovery:repo:" + a, To: "discovery:repo:" + b, Records: 1, Moved: 1},
 		}
-		if !slices.Equal(res.Scopes, want) || !res.Wrote {
-			t.Fatalf("result = %+v, wrote %v, want %+v and a write", res.Scopes, res.Wrote, want)
+		if !slices.Equal(res.Scopes, want) || !res.WriteSent {
+			t.Fatalf("result = %+v, write sent %v, want %+v and a sent write", res.Scopes, res.WriteSent, want)
 		}
 	})
 
@@ -237,7 +237,7 @@ func TestMoveScope(t *testing.T) {
 	t.Run("An overlay among many scopes", func(t *testing.T) {
 		// A facet answer lists the scopes with the most records first. Each
 		// other scope holds two records and the overlay holds one, so the
-		// overlay is not among the first 1024 values.
+		// overlay is not among the first moveScopeFacetStart values.
 		many := moveStore(t)
 		a, b := moveIDs()
 		others := make([]Memory, 0, 3000)
@@ -255,8 +255,8 @@ func TestMoveScope(t *testing.T) {
 		a, b := moveIDs()
 		kept := seedIn(t, s, "repo:"+b, 1)[0]
 		res := mustMove(t, s, a, b)
-		if len(res.Scopes) != 0 || res.Wrote {
-			t.Fatalf("result = %+v, wrote %v, want no scope and no write", res.Scopes, res.Wrote)
+		if len(res.Scopes) != 0 || res.WriteSent {
+			t.Fatalf("result = %+v, write sent %v, want no scope and no sent write", res.Scopes, res.WriteSent)
 		}
 		wantIn(t, s, kept.ID, "repo:"+b)
 	})
@@ -351,8 +351,8 @@ func TestMoveScope(t *testing.T) {
 			{From: "repo:" + a, To: "repo:" + b, Records: 3, TargetRecords: 5},
 			{From: "rule:repo:" + a, To: "rule:repo:" + b, Records: 2},
 		}
-		if !slices.Equal(res.Scopes, want) || res.Wrote {
-			t.Fatalf("result = %+v, wrote %v, want %+v and no write", res.Scopes, res.Wrote, want)
+		if !slices.Equal(res.Scopes, want) || res.WriteSent {
+			t.Fatalf("result = %+v, write sent %v, want %+v and no sent write", res.Scopes, res.WriteSent, want)
 		}
 		for _, m := range ms {
 			wantIn(t, s, m.ID, m.Scope)
@@ -477,6 +477,45 @@ func TestMoveScopeRecount(t *testing.T) {
 		}
 	})
 
+	t.Run("A record that leaves the scope before its write keeps its new scope", func(t *testing.T) {
+		a, b := moveIDs()
+		c, other := b+"-c", "repo:"+b+"-other"
+		ms := seedMove(t, s,
+			Memory{Scope: "repo:" + b, Category: "decision", FormerScopes: []string{"repo:" + a}},
+			Memory{Scope: "repo:" + b, Category: "decision", FormerScopes: []string{"repo:" + a}},
+		)
+		atStage(t, moveScopeStageScrolled, func() {
+			left := ms[0]
+			left.Scope = other
+			seedMove(t, s, left)
+		})
+		res := mustMove(t, s, b, c)
+		wantIn(t, s, ms[0].ID, other, "repo:"+a)
+		wantIn(t, s, ms[1].ID, "repo:"+c, "repo:"+a, "repo:"+b)
+		if moved, remaining := totals(res); moved != 1 || remaining != 0 {
+			t.Fatalf("moved %d, remaining %d, want 1 and 0", moved, remaining)
+		}
+	})
+
+	t.Run("Records that arrived earlier leave the target during the run", func(t *testing.T) {
+		a, b := moveIDs()
+		earlier := seedMove(t, s,
+			Memory{Scope: "repo:" + b, Category: "decision", FormerScopes: []string{"repo:" + a}},
+			Memory{Scope: "repo:" + b, Category: "decision", FormerScopes: []string{"repo:" + a}},
+		)
+		seedIn(t, s, "repo:"+a, 1)
+		atStage(t, moveScopeStageWritten, func() {
+			for _, m := range earlier {
+				if err := s.Delete(ctx, m.ID, Anonymous()); err != nil {
+					t.Fatalf("Delete: %v", err)
+				}
+			}
+		})
+		if moved, remaining := totals(mustMove(t, s, a, b)); moved != 0 || remaining != 0 {
+			t.Fatalf("moved %d, remaining %d, want 0 and 0", moved, remaining)
+		}
+	})
+
 	t.Run("A failure after the first write", func(t *testing.T) {
 		inj := &setPayloadFaultInjector{}
 		faulty := moveStore(t, grpc.WithUnaryInterceptor(setPayloadFaultInterceptor(inj)))
@@ -488,8 +527,8 @@ func TestMoveScopeRecount(t *testing.T) {
 		if err == nil {
 			t.Fatal("MoveScope returned no error")
 		}
-		if !res.Wrote || len(res.Scopes) != 2 {
-			t.Fatalf("result = %+v, wrote %v, want both scopes and a write", res.Scopes, res.Wrote)
+		if !res.WriteSent || len(res.Scopes) != 2 {
+			t.Fatalf("result = %+v, write sent %v, want both scopes and a sent write", res.Scopes, res.WriteSent)
 		}
 		for _, m := range spine {
 			wantIn(t, faulty, m.ID, "repo:"+b, "repo:"+a)
@@ -499,18 +538,32 @@ func TestMoveScopeRecount(t *testing.T) {
 		}
 	})
 
-	t.Run("A failure before any write", func(t *testing.T) {
+	t.Run("The first write lands and its answer is lost", func(t *testing.T) {
 		inj := &setPayloadFaultInjector{}
 		faulty := moveStore(t, grpc.WithUnaryInterceptor(setPayloadFaultInterceptor(inj)))
 		a, b := moveIDs()
 		ms := seedIn(t, faulty, "repo:"+a, 4)
-		inj.arm(1, 0, faultBeforeInvoke)
+		inj.arm(1, 0, faultAfterInvoke)
 		res, err := faulty.MoveScope(ctx, a, b, true)
-		if err == nil || res.Wrote {
-			t.Fatalf("err = %v, wrote %v, want an error and no write", err, res.Wrote)
+		if err == nil || !res.WriteSent {
+			t.Fatalf("err = %v, write sent %v, want an error and a sent write", err, res.WriteSent)
 		}
 		for _, m := range ms {
-			wantIn(t, faulty, m.ID, "repo:"+a)
+			wantIn(t, faulty, m.ID, "repo:"+b, "repo:"+a)
+		}
+	})
+
+	t.Run("A failure before any write", func(t *testing.T) {
+		a, b := moveIDs()
+		ms := seedIn(t, s, "repo:"+a, 4)
+		cancelled, cancel := context.WithCancel(ctx)
+		cancel()
+		res, err := s.MoveScope(cancelled, a, b, true)
+		if err == nil || res.WriteSent {
+			t.Fatalf("err = %v, write sent %v, want an error and no sent write", err, res.WriteSent)
+		}
+		for _, m := range ms {
+			wantIn(t, s, m.ID, "repo:"+a)
 		}
 	})
 }
@@ -538,7 +591,7 @@ func rawPayloads(t *rapid.T, s *Store, ids []string) map[string]map[string]*qdra
 	return out
 }
 
-func TestPropertyMoveScopeKeepsRecords(t *testing.T) {
+func TestModelMoveScopeKeepsRecords(t *testing.T) {
 	s := moveStore(t)
 	ctx := context.Background()
 	total := func(t *rapid.T) uint64 {

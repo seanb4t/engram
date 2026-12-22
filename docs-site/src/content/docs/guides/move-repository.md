@@ -29,6 +29,12 @@ It moves a record in every state: archived, superseded, scheduled and expired
 records move too. A scope of another repository whose id only starts with the
 same text does not move.
 
+A scope with another tail after the id stays where it is, and the preview
+does not list it. Examples are `repo:<old-id>:<tail>` with a tail other than
+`ws:<workspace>`, and `discovery:repo:<old-id>:<topic>`. To find such scopes,
+run `engram list --cross-spine --output json` and read the `searched_scopes`
+of the answer.
+
 Both arguments are repository ids, not scopes. An id holds no colon, so
 `repo:github.com/a/app` is a usage error (exit `2`). The new id must be in
 the form that a clone derives. `github.com/b/app.git` and `github.com/b/app/`
@@ -49,6 +55,12 @@ move is not lost, but it can leave a record in an old scope (see
 [exit code 8](#exit-code-8-records-remain)), and a write that a client tries
 again across the move can store a second record (see
 [Effects to expect](#effects-to-expect)).
+
+Finish an interrupted `engram reindex` before the move. `engram reindex
+--resume` skips each record whose content, tags and embedder identity match,
+so a record that moved after the first run keeps its old scope in the new
+collection. If a move ran in between, run the move again with `--merge
+--apply` against the new collection after the cutover.
 
 ## 1. Preview
 
@@ -107,17 +119,19 @@ engram scope move github.com/a/app github.com/b/app --merge --apply
 
 Run it until it exits `0`.
 
-If a store call fails after the first write, the command exits with the code
-of that failure, for example `5` for an unreachable Qdrant. The error says
-that some records moved. Run the same command again with `--merge --apply`
-after the fault clears. A second run is safe: it moves only the records that
-are still in the old scopes.
+If a store call fails after the command sent its first write, the command
+exits with the code of that failure, for example `5` for an unreachable
+Qdrant. The error says that some records may have moved, because a write
+whose answer was lost can still be applied. Run the preview to see what
+remains, then run the command again with `--merge --apply` after the fault
+clears. A second run is safe: it moves only the records that are still in
+the old scopes.
 
 | Exit code | Meaning |
 |---|---|
 | `0` | The preview ran, or the apply moved every record |
 | `2` | A usage error, or a target scope holds records and `--merge` is absent. No record changed |
-| `5` | Qdrant is unreachable. The error says whether some records moved |
+| `5` | Qdrant is unreachable. The error says whether a write was sent, so that some records may have moved |
 | `8` | The apply ran, and records remain in an old scope. Run it again with `--merge --apply` |
 
 ## 3. Update each clone

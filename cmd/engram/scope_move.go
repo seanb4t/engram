@@ -155,14 +155,14 @@ func scopeMoveApplyHeadline(doc scopeMoveDoc) string {
 // scopeMoveErr classifies a store error of the apply. After a write ran, the
 // text also says how to finish, and the exit code stays the code of the
 // failure.
-func scopeMoveErr(err error, wrote bool) error {
+func scopeMoveErr(err error, writeSent bool) error {
 	err = classifyOperatorErr(err)
-	if !wrote {
+	if !writeSent {
 		return err
 	}
 	return &cliError{
 		code: exitCodeFromError(err),
-		err:  fmt.Errorf("%w; some records moved before this failure, so run the command again with --merge --apply to move the rest", err),
+		err:  fmt.Errorf("%w; a write was sent before this failure, so some records may have moved: run the preview to see what remains, then run again with --merge --apply", err),
 	}
 }
 
@@ -202,7 +202,7 @@ func scopeMoveRun(ctx context.Context, cmd *cobra.Command, apply bool) error {
 
 	res, err := st.MoveScope(ctx, oldID, newID, true)
 	if err != nil {
-		return scopeMoveErr(err, res.Wrote)
+		return scopeMoveErr(err, res.WriteSent)
 	}
 	doc := newScopeMoveDoc(oldID, newID, res, false)
 	if err := renderOperator(cmd, format, scopeMoveApplyHeadline(doc), doc); err != nil {

@@ -194,17 +194,17 @@ func verifyRepoIdentity(ctx context.Context) (string, error) {
 }
 
 // sameRepoAsCWD reports whether memoryScope names the same repository as
-// derivedIdentity (verifyRepoIdentity's return value). It reads the scope
-// with scope.ParseRepoScope, so the four repository shapes match (spine,
-// overlay, rule and discovery) and the comparison is the whole id, never a
-// substring. A scope of no repository shape (project:<name>, myrepo:<x>)
-// reports false, and so does an empty derivedIdentity.
+// derivedIdentity (verifyRepoIdentity's return value). It reads the id with
+// scope.RepoID, so the comparison is the whole segment after "repo", never a
+// substring, and a lead before "repo" or a tail after the id does not count.
+// A scope with no "repo" segment (project:<name>, myrepo:<x>) reports false,
+// and so does an empty derivedIdentity.
 func sameRepoAsCWD(memoryScope, derivedIdentity string) bool {
 	if derivedIdentity == "" {
 		return false
 	}
-	r, ok := scope.ParseRepoScope(memoryScope)
-	return ok && r.ID == derivedIdentity
+	id, _, ok := scope.RepoID(memoryScope)
+	return ok && id == derivedIdentity
 }
 
 // verifyWorkingRoot resolves the process's working directory through

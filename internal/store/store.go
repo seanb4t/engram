@@ -141,9 +141,9 @@ func (e *MultiTargetError) Unwrap() error {
 // no-cap-otherwise-defaults) — Store.reconcileSupersedeFailure, which
 // re-reads the FULL requested target set rather than one chunk, is the
 // single mechanism covering both the within-chunk and the cross-chunk
-// partial-application classes. This constant exists to make the number
-// visible, not to impose a limit; a Qdrant image bump must re-verify it
-// against the new version's source.
+// partial-application classes. MoveScope writes its id sets in chunks of
+// this size, so one write of it is one chunk of the server. A Qdrant image
+// bump must re-verify the number against the new version's source.
 const qdrantPayloadOpBatchSize = 32
 
 // maxMintAttempts bounds MintShortID's real (Qdrant Count-checked) collision
@@ -198,12 +198,11 @@ type Memory struct {
 	// pre-backfill legacy records.
 	ShortID string `json:"short_id,omitempty"`
 	Content string `json:"content"`
-	Scope   string `json:"scope"` // run:tier:repo, e.g. eval-2026-05:project:selfhosted-cluster
+	Scope   string `json:"scope"` // e.g. repo:github.com/a/app, project:app or user
 	// FormerScopes lists the scopes that the moves of this record left,
 	// oldest first. Only Store.MoveScope appends to it. Update, Replace and
-	// UpsertRule take it from their read inside the per-record lock, so no
-	// request of a client sets or changes it. A record that never moved has
-	// none.
+	// UpsertRule take it from their read inside the per-record lock, and no
+	// request of a client carries it. A record that never moved has none.
 	FormerScopes []string `json:"former_scopes,omitempty"`
 	Repo         string   `json:"repo"`
 	Workspace    string   `json:"workspace"`
@@ -1139,8 +1138,9 @@ func CheckReplace(fresh, m Memory) error {
 
 // Replace writes m over the record with the same id, as Upsert does, but
 // keeps the stored supersession links, so a replace by id never breaks a
-// chain, keeps the stored former scopes, so a move is never lost, and keeps
-// an external origin, so the mark never reverts. It takes
+// chain, keeps the stored former scopes, so the list survives the write,
+// and keeps an external origin, so the mark never reverts. The scope is the
+// one that m names. It takes
 // the per-record lock that Update and Supersede take, so a link or a mark
 // that lands before the write survives it. It removes the stale state of
 // the record. It fails as CheckReplace states when the stored record is not
@@ -2810,7 +2810,9 @@ func (s *Store) Update(ctx context.Context, cur Memory, content string, shared *
 		}
 		// A move writes scope and former_scopes without the lock. An update
 		// writes no scope of its own, so both come from this read, and a move
-		// that landed after the snapshot survives the Upsert.
+		// that landed after the caller's snapshot survives the Upsert. A move
+		// that lands after this read is lost, and its second count reports
+		// the record as remaining.
 		cur.Scope, cur.FormerScopes = fresh.Scope, fresh.FormerScopes
 	} else if !errors.Is(gerr, ErrNotFound) {
 		return gerr

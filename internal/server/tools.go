@@ -2009,8 +2009,8 @@ type coreListRequest struct {
 	// fetched at all). Both lanes set this from their own full flag.
 	Full bool
 	// FormerScopes keeps only records whose former_scopes holds one or more
-	// of these scopes. Connect and the CLI set it. The MCP list_memory
-	// closure never does.
+	// of these scopes. Only the Connect handler sets it: the MCP list_memory
+	// input has no such field.
 	FormerScopes []string
 }
 

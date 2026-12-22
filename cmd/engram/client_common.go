@@ -406,7 +406,7 @@ const (
 	// command itself succeeded; the data just didn't pass a check the
 	// caller opted into.
 	exitFindings = 7
-	// exitPartial is produced by `engram setup --apply` (D-06) when at
+	// exitPartial is produced by `engram setup --apply` when at
 	// least one selected runtime failed alongside at least one that
 	// succeeded or was already correct, and by `engram scope move --apply`
 	// when a record remains in an old scope after the writes. Like

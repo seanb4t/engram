@@ -332,13 +332,19 @@ WHEN `engram scope move --apply` finishes its writes, it SHALL count the records
 
 ### Requirement: A failed apply says how to finish
 
-IF a store call of `engram scope move --apply` fails after the first write, THEN the command SHALL exit with the code of that failure, and SHALL say on stderr that some records moved and that the next run needs `--merge`.
+IF a store call of `engram scope move --apply` fails after the command sent its first write, THEN the command SHALL exit with the code of that failure, and SHALL say on stderr that some records may have moved and that the next run needs `--merge`. A write whose answer is lost counts as sent.
 
 #### Scenario: The store fails after the first scope
 
 - **GIVEN** `repo:github.com/a/app` holds 4 records, and `rule:repo:github.com/a/app` holds 2 rules
 - **WHEN** the apply runs, and the store becomes unreachable after the write of the first scope
-- **THEN** the command exits 5, and stderr says that some records moved and names `--merge`
+- **THEN** the command exits 5, and stderr says that some records may have moved and names `--merge`
+
+#### Scenario: The first write lands and its answer is lost
+
+- **GIVEN** `repo:github.com/a/app` holds 4 records
+- **WHEN** the apply runs, the store applies the first write, and the answer of that write does not arrive
+- **THEN** the store call returns an error and the mark that a write was sent, and the 4 records are in `repo:github.com/b/app`
 
 #### Scenario: The store fails before any write
 

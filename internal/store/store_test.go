@@ -221,8 +221,8 @@ func TestEnsureIndexesFormerScopes(t *testing.T) {
 		t.Fatalf("Upsert: %v", err)
 	}
 	t.Cleanup(func() { cleanupErr(t, "delete", s.Delete(context.Background(), m.ID, Anonymous())) })
-	// An older collection has no index of former_scopes. A delete of an
-	// index that is not there succeeds, so the same steps run on old code.
+	// Make the collection look like one that predates the index of
+	// former_scopes.
 	if _, err := s.client.DeleteFieldIndex(ctx, &qdrant.DeleteFieldIndexCollection{
 		CollectionName: s.collection, FieldName: "former_scopes", Wait: qdrant.PtrOf(true),
 	}); err != nil {

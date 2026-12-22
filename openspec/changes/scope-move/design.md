@@ -226,8 +226,9 @@ places to name `scope move` too: the comment of `exitPartial`, its meaning in
 `cmd/engram/testdata/catalog.golden`.
 
 A store error is classified by `cmd/engram/operror.go`. IF `MoveScope` returns an error with the
-mark that a write ran, THEN the error text also says that some records moved and that the next
-run needs `--merge`.
+mark that a write was sent, THEN the error text also says that some records may have moved and
+that the next run needs `--merge`. The store sets the mark before the first write goes out, because
+a write whose answer is lost can still be applied.
 
 Alternatives:
 
@@ -332,7 +333,7 @@ Scope moved: records of repo:github.com/a/app are now in repo:github.com/b/app. 
 
 The list of new scopes comes from one helper in `cmd/engram/prime.go` that the due line uses too.
 The change takes the code out of `writePrimeDue`: the helper names at most
-`primeDueScopesShown` scopes, cleans them with `consoleText`, and adds `, and <n> more scopes`
+`primeScopesShown` scopes, cleans them with `consoleText`, and adds `, and <n> more scopes`
 for the rest. The last sentence depends on the source of the spine scope. For the source
 `git origin remote` it is the sentence above. For every other source it is
 `Pass the new scope to engram.` and names no remote.
@@ -389,12 +390,15 @@ argument can name a user-tier scope, because a repository id holds no colon.
 - `ParseRepoScope(s)` returns the family (spine, overlay, rule or discovery), the repository id
   and the workspace name of a scope, and false for a scope of no repository shape.
 - `RepoScope.String()` builds the scope from those three parts.
+- `RepoID(s)` returns the segment after the first `repo` segment of a scope and the text before
+  that segment. It ignores a tail after the id.
 
 `Store.MoveScope` parses each scope of the facet answer, compares the id, and builds the target
 with the new id (D2). `engram prime` builds the scopes of its moved request and parses the
 present scope of each record with the same functions (D8). The two parsers that exist move to
-them too: `primeRuleScopes` in `cmd/engram/prime.go` and `sameRepoAsCWD` in
-`cmd/engram/spine_review_verify.go`. `Scopes.Spine` and `Scopes.Overlay` in
+`RepoID`: `primeRuleScopes` in `cmd/engram/prime.go` and `sameRepoAsCWD` in
+`cmd/engram/spine_review_verify.go`. They do not use `ParseRepoScope`, because both read scopes
+that a move does not cover, such as `repo:<id>:<tail>`, and their behaviour stays as it is. `Scopes.Spine` and `Scopes.Overlay` in
 `internal/scope/scope.go` build their text through `RepoScope`.
 
 `internal/scope` imports the standard library only, so `internal/store` can import it.
@@ -521,7 +525,7 @@ library.
 - I2: A move changes no key of a record other than `scope` and `former_scopes`, creates no record
   and deletes none, for any mix of owners, categories, derived states, lists of former scopes and
   scopes, including scopes whose repository id only starts with the old id. Enforced:
-  `internal/store/movescope.go` (new). Test: `TestPropertyMoveScopeKeepsRecords` in
+  `internal/store/movescope.go` (new). Test: `TestModelMoveScopeKeepsRecords` in
   `internal/store/movescope_test.go` (new), which compares every record before and after a drawn
   move.
 - I3: The text primer and the JSON primer name the same moved scopes for the same answers of the

@@ -71,8 +71,10 @@ type ScopeMove struct {
 // then the overlays, the rule scope and the discovery scope.
 type MoveScopeResult struct {
 	Scopes []ScopeMove
-	// Wrote is true after the first write of the run succeeded.
-	Wrote bool
+	// WriteSent is true once the run sent a write to the store. A write
+	// that failed can still be applied, and a write that succeeded can
+	// match no record, so true means that records may have moved.
+	WriteSent bool
 }
 
 // MoveScope moves the records of the repository oldID to the repository
@@ -87,8 +89,8 @@ type MoveScopeResult struct {
 // per-record locks. Each write is filtered on the old scope, so a record
 // that left the scope in between is not written, and the second count gives
 // each record that another write put there during the run. IF a call fails
-// after a write, THEN the result so far comes back with the error and with
-// Wrote set.
+// after a write was sent, THEN the result comes back with the error and with
+// WriteSent set. Its Moved and Remaining counts are not valid then.
 func (s *Store) MoveScope(ctx context.Context, oldID, newID string, apply bool) (res MoveScopeResult, err error) {
 	ctx, span := tracer.Start(ctx, "store.MoveScope")
 	defer span.End()
@@ -142,7 +144,7 @@ func (s *Store) MoveScope(ctx context.Context, oldID, newID string, apply bool) 
 		if arrivedBefore[i], err = s.countArrived(ctx, m); err != nil {
 			return res, err
 		}
-		if err = s.moveScopeRecords(ctx, m, &res.Wrote); err != nil {
+		if err = s.moveScopeRecords(ctx, m, &res.WriteSent); err != nil {
 			return res, err
 		}
 	}
@@ -204,13 +206,14 @@ func (s *Store) countArrived(ctx context.Context, m ScopeMove) (uint64, error) {
 }
 
 // moveScopeRecords writes the records of one scope into its target. It sets
-// *wrote after the first write that succeeded.
-func (s *Store) moveScopeRecords(ctx context.Context, m ScopeMove, wrote *bool) error {
+// *sent before the first write goes to the store.
+func (s *Store) moveScopeRecords(ctx context.Context, m ScopeMove, sent *bool) error {
 	write := func(former []string, selector ...*qdrant.Condition) error {
 		list := make([]any, 0, len(former)+1)
 		for _, f := range former {
 			list = append(list, f)
 		}
+		*sent = true
 		_, err := s.client.SetPayload(ctx, &qdrant.SetPayloadPoints{
 			CollectionName: s.collection, Wait: qdrant.PtrOf(true),
 			Payload: qdrant.NewValueMap(map[string]any{"scope": m.To, formerScopesKey: append(list, m.From)}),
@@ -218,9 +221,6 @@ func (s *Store) moveScopeRecords(ctx context.Context, m ScopeMove, wrote *bool) 
 				Must: append([]*qdrant.Condition{inScope(m.From)}, selector...),
 			}),
 		})
-		if err == nil {
-			*wrote = true
-		}
 		return err
 	}
 
@@ -243,7 +243,7 @@ func (s *Store) moveScopeRecords(ctx context.Context, m ScopeMove, wrote *bool) 
 			if v, ok := p.GetPayload()[formerScopesKey]; ok {
 				former = stringsFromPayload(v)
 			}
-			key := strings.Join(former, "\x00")
+			key := fmt.Sprintf("%q", former)
 			g, ok := groups[key]
 			if !ok {
 				g = &group{former: former}

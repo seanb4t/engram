@@ -820,6 +820,10 @@ record without `former_scopes`. The record stays in its new scope, but
 `engram prime` no longer counts it for the line that tells an old clone about
 the move, and `engram list --former-scope` no longer finds it.
 
+A server from before this release also ignores the `--former-scope` filter of
+`engram list`, so the command then lists every record of the scopes that it
+reads. Use the flag only against an upgraded server.
+
 Exit code `8` now comes from two commands. `engram setup --apply` exits `8`
 when some runtimes succeeded and some failed, as before. `engram scope move
 --apply` exits `8` when records remain in an old scope after its writes.

@@ -754,9 +754,9 @@ signature; it is not shipped here.
 ## Exit codes
 
 The CLI uses the following exit-code meanings. Code `9` belongs to setup,
-and code `8` comes from setup and from `scope move`. Setup is available from
-v0.16.0. See [Agent Setup](/guides/agent-setup/) for availability and result
-handling, and [Move a repository](/guides/move-repository/) for the move.
+and code `8` comes from setup and from `scope move`. See
+[Agent Setup](/guides/agent-setup/) for availability and result handling,
+and [Move a repository](/guides/move-repository/) for the move.
 Code `10` comes from a client verb whose server response overflowed what one
 response can carry — in practice `list` and `search` — or from an operator
 command whose own Qdrant read overflows (Phase 5 of this milestone bounds

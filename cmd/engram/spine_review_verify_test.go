@@ -239,6 +239,10 @@ func TestSameRepoAsCWD(t *testing.T) {
 		"discovery:repo:github.com/seanb4t/engram",
 		"rule:repo:github.com/seanb4t/engram",
 		"repo:github.com/seanb4t/engram:ws:worktree-engram-mbnw",
+		"repo:github.com/seanb4t/engram:other:tail",
+		"discovery:repo:github.com/seanb4t/engram:topic",
+		"rule:repo:github.com/seanb4t/engram:ws:x",
+		"eval-2026-05:repo:github.com/seanb4t/engram",
 	}
 	for _, scope := range sameRepo {
 		t.Run("same_repo/"+scope, func(t *testing.T) {

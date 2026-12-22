@@ -49,3 +49,26 @@ func TestParseRepoScope(t *testing.T) {
 		}
 	}
 }
+
+func TestRepoID(t *testing.T) {
+	reads := map[string][2]string{
+		"repo:github.com/a/app":             {"github.com/a/app", ""},
+		"repo:github.com/a/app:ws:feature":  {"github.com/a/app", ""},
+		"repo:github.com/a/app:other:tail":  {"github.com/a/app", ""},
+		"rule:repo:github.com/a/app":        {"github.com/a/app", "rule"},
+		"discovery:repo:github.com/a/app:x": {"github.com/a/app", "discovery"},
+		"eval-1:tier:repo:github.com/a/app": {"github.com/a/app", "eval-1:tier"},
+		"repo:github.com/a/app:repo:b":      {"github.com/a/app", ""},
+	}
+	for s, want := range reads {
+		id, lead, ok := RepoID(s)
+		if !ok || id != want[0] || lead != want[1] {
+			t.Errorf("RepoID(%q) = %q, %q, %v, want %q, %q, true", s, id, lead, ok, want[0], want[1])
+		}
+	}
+	for _, s := range []string{"", "repo", "repo:", "repo::ws:a", "rule:repo:", "myrepo:a", "project:app", "user"} {
+		if id, lead, ok := RepoID(s); ok {
+			t.Errorf("RepoID(%q) = %q, %q, true, want false", s, id, lead)
+		}
+	}
+}
