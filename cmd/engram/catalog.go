@@ -148,12 +148,13 @@ func buildCatalog(root *cobra.Command) catalogDoc {
 		{Code: exitFindings, Meaning: "findings reported under an explicit opt-in flag (e.g. spine-review verify --fail-on); the command itself succeeded"},
 		// exitPartial/exitSetupFailed (D-06) also have NO connect-error
 		// producer -- engram setup's own classification of its per-runtime
-		// results raises them directly. catalog_test.go's
+		// results raises them directly, and engram scope move raises
+		// exitPartial when records remain. catalog_test.go's
 		// nonConnectProducedCodes carries a named allowlist entry for each,
-		// naming "engram setup" as their producer, so
+		// naming their producers, so
 		// TestCatalogExitCodesMatchMapper's set-equality derivation stays a
 		// real gate in both directions.
-		{Code: exitPartial, Meaning: "at least one runtime was registered successfully and at least one failed in the same engram setup invocation"},
+		{Code: exitPartial, Meaning: "the command did part of its work: at least one runtime was registered successfully and at least one failed in the same engram setup invocation, or engram scope move --apply left records in an old scope (run it again with --merge --apply)"},
 		{Code: exitSetupFailed, Meaning: "every runtime engram setup attempted failed; a runtime that is not installed does not count as an attempt"},
 		// D-07: the connect mapper produces exitTooLarge directly (a
 		// dedicated case in exitCodeForConnectErr), so it needs no

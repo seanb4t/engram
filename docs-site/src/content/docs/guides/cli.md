@@ -363,9 +363,9 @@ never carries relevance.
 Every operator command — `reindex`, `prune-expired`, `summarize-missing`,
 `backfill-short-ids`, `migrate` (plus its `status` and `revert` subcommands;
 see the [Migrate guide](/guides/migrate/)), `migrate-remap-owner`, its
-deprecated alias `migrate-set-owner`, `setup`, and every `engram spine-review`
-leaf (currently `scan`, `verify`, `consolidate`, `archive`, `restore`, and
-`purge`) — also accepts `--output`:
+deprecated alias `migrate-set-owner`, `setup`, `scope move`, and every
+`engram spine-review` leaf (currently `scan`, `verify`, `consolidate`,
+`archive`, `restore`, and `purge`) — also accepts `--output`:
 
 | Value | Behavior |
 |-------|----------|
@@ -387,6 +387,28 @@ value. The `json` lane is the contract; the `text` lane may change shape in
 any release. A preview is always distinguished from an applied mutation by an
 explicit boolean field plus separate count fields, never by prose alone.
 
+### `scope move`
+
+`engram scope move <old-id> <new-id>` moves the records of a repository to a
+new repository id, after the repository changed its owner or its name. It
+moves the records of every owner in `repo:<old-id>`, in each
+`repo:<old-id>:ws:<workspace>`, in `rule:repo:<old-id>` and in
+`discovery:repo:<old-id>`, and each moved record lists the scope that it left
+in `former_scopes`. The [Move a repository](/guides/move-repository/) guide
+has the steps in order.
+
+| Flag | Meaning |
+|---|---|
+| `--apply` | Move the records. Without it, the command shows the counts for each scope and changes no record. |
+| `--merge` | With `--apply`, also move into a target scope that already holds records. Without it, such a target is a usage error (exit `2`), and no record changes. |
+| `--output` | `json` or `text`, as for every operator command. |
+| `--timeout` | The time budget for the whole move. `0` disables it. |
+
+Both arguments are repository ids, not scopes: an id holds no colon, and the
+new id must be in the form that a clone derives from its `origin` remote. An
+apply that leaves a record in an old scope exits `8` and prints the command
+for the next run, which needs `--merge`.
+
 ### Destructive commands
 
 <!-- engram:rule:start destructive-requires-apply -->a mutating operator command previews by default and mutates only when apply is set<!-- engram:rule:end destructive-requires-apply -->.
@@ -394,8 +416,9 @@ This applies to every command routed through the `registerDestructive` choke
 point — a wider set than the [blast-radius](#blast-radius) table's
 `destructive` column alone. Today that is every command the table classifies
 `destructive` (`prune-expired`, `migrate-remap-owner`, `spine-review purge`,
-`migrate revert`, and the two client verbs `update` and `delete`, which share
-`update_memory`'s and `delete_memory`'s rows), **plus `migrate`**, which is classified
+`migrate revert`, `scope move`, and the two client verbs `update` and
+`delete`, which share `update_memory`'s and `delete_memory`'s rows),
+**plus `migrate`**, which is classified
 **non-destructive** (its sweep is additive-only) yet still previews by
 default and mutates only under `--apply` — the same contract, extended to a
 mutating-but-not-destructive command. `migrate status` is read-only and
@@ -699,9 +722,10 @@ signature; it is not shipped here.
 
 ## Exit codes
 
-The CLI uses the following exit-code meanings. Codes `8` and `9` belong to
-setup, available from v0.16.0. See
-[Agent Setup](/guides/agent-setup/) for availability and result handling.
+The CLI uses the following exit-code meanings. Code `9` belongs to setup,
+and code `8` comes from setup and from `scope move`. Setup is available from
+v0.16.0. See [Agent Setup](/guides/agent-setup/) for availability and result
+handling, and [Move a repository](/guides/move-repository/) for the move.
 Code `10` comes from a client verb whose server response overflowed what one
 response can carry — in practice `list` and `search` — or from an operator
 command whose own Qdrant read overflows (Phase 5 of this milestone bounds
@@ -717,7 +741,7 @@ those sweeps).
 | 5 | Transport or server unavailable |
 | 6 | Request deadline exceeded — the server accepted the request but did not answer within `--timeout` |
 | 7 | Findings reported under an explicit opt-in flag (e.g. `spine-review verify --fail-on`) — the command itself succeeded; the data just didn't pass the check |
-| 8 | Setup partially failed: some attempted runtimes succeeded and some failed |
+| 8 | The command did part of its work. Setup: some attempted runtimes succeeded and some failed. `scope move --apply`: records remain in an old scope, so run it again with `--merge --apply` |
 | 9 | All attempted setup runtimes failed |
 | 10 | Response too large — the server's result exceeded what one response can carry (Connect `resource_exhausted`, hint `response_too_large`); retry with a smaller `--limit` or `--k`, or without `--full`; retrying the same request fails the same way. |
 
@@ -763,7 +787,7 @@ zero-semantics, and it is not uniform across commands:**
 |---|---|---|
 | `search`, `list`, `store`, `get`, `migration-status`, `tui`, and every curation verb (`related`, `tags`, `rules`, `scheduled`, `search-discovery`, `archive`, `restore`, `update`, `set-visibility`, `schedule`, `supersede`, `store-discovery`, `store-rule`, `delete`, `fetch`) | Per-RPC-call deadline | **Rejected** (usage error) |
 | `prime` | One deadline for the whole command: the git probes, the credential and every RPC call together | **Rejected** (usage error) |
-| `reindex`, `prune-expired`, `summarize-missing`, `backfill-short-ids`, `spine-review scan`, `spine-review verify`, `spine-review consolidate`, `spine-review archive`, `spine-review restore`, `spine-review purge`, `migrate`, `migrate status`, `migrate revert` | Whole-sweep wall-clock budget | Disables the deadline (unbounded), unchanged |
+| `reindex`, `prune-expired`, `summarize-missing`, `backfill-short-ids`, `spine-review scan`, `spine-review verify`, `spine-review consolidate`, `spine-review archive`, `spine-review restore`, `spine-review purge`, `migrate`, `migrate status`, `migrate revert`, `scope move` | Whole-sweep wall-clock budget | Disables the deadline (unbounded), unchanged |
 | `migrate-remap-owner`, `migrate-set-owner` | Whole-sweep wall-clock budget | **Rejected** (usage error) — changed this release, see the [upgrade guide](/guides/upgrade/#6-migrate-remap-owner---timeout-0--migrate-set-owner---timeout-0-no-longer-means-unbounded) |
 
 A reader comparing `engram search --help` against `engram reindex --help`

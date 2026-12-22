@@ -428,3 +428,17 @@ func TestFormerScopesSurviveReplaceRace(t *testing.T) {
 		})
 	}
 }
+
+// TestNoToolMovesScope reads the tools that the server registers: the move
+// of a scope is an operator command, so no tool name holds both words.
+func TestNoToolMovesScope(t *testing.T) {
+	tools := registeredTools(t)
+	if len(tools) == 0 {
+		t.Fatal("the server registered no tool")
+	}
+	for _, tool := range tools {
+		if name := strings.ToLower(tool.Name); strings.Contains(name, "scope") && strings.Contains(name, "move") {
+			t.Errorf("the MCP tool %s moves a scope", tool.Name)
+		}
+	}
+}

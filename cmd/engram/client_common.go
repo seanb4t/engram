@@ -408,7 +408,9 @@ const (
 	exitFindings = 7
 	// exitPartial is produced by `engram setup --apply` (D-06) when at
 	// least one selected runtime failed alongside at least one that
-	// succeeded or was already correct. Like exitFindings, it has no
+	// succeeded or was already correct, and by `engram scope move --apply`
+	// when a record remains in an old scope after the writes. Like
+	// exitFindings, it has no
 	// exitCodeForConnectErr producer -- catalog_test.go's
 	// nonConnectProducedCodes carries a named allowlist entry for it. A
 	// runtime that is simply not installed contributes to neither this

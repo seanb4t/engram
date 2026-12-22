@@ -1334,6 +1334,53 @@
       }
     },
     {
+      "name": "scope",
+      "summary": "Operate on whole scopes of the store",
+      "flags": [],
+      "blast_radius": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      }
+    },
+    {
+      "name": "scope move",
+      "summary": "Move the records of a repository to a new repository id",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "a mutating operator command previews by default and mutates only when apply is set"
+        },
+        {
+          "name": "merge",
+          "type": "bool",
+          "default": "false",
+          "usage": "with --apply, also move into a target scope that already holds records"
+        },
+        {
+          "name": "output",
+          "type": "string",
+          "default": "",
+          "usage": "output format: \"json\" or \"text\" (default: detect from stdout); text is a human-readable view, not a stable interface — script against json"
+        },
+        {
+          "name": "timeout",
+          "type": "duration",
+          "default": "5m0s",
+          "usage": "max wall-clock for the move (0 disables); also cancellable via Ctrl-C"
+        }
+      ],
+      "blast_radius": {
+        "read_only": false,
+        "destructive": true,
+        "idempotent": true,
+        "open_world": false
+      }
+    },
+    {
       "name": "search",
       "summary": "Search memories on a remote engram server",
       "flags": [
@@ -2730,7 +2777,7 @@
     },
     {
       "code": 8,
-      "meaning": "at least one runtime was registered successfully and at least one failed in the same engram setup invocation"
+      "meaning": "the command did part of its work: at least one runtime was registered successfully and at least one failed in the same engram setup invocation, or engram scope move --apply left records in an old scope (run it again with --merge --apply)"
     },
     {
       "code": 9,
