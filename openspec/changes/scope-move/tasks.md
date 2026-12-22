@@ -47,8 +47,8 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run the whole gate. Verify with `task`. Covers: none
-- [ ] 7.2 Run the deep model and property tests for the four new invariants. Verify with `RAPID_CHECKS=1000 RAPID_STEPS=100 go test -count=1 -run 'TestModelStore|TestModelMoveScopeKeepsRecords|TestPropertyPrimeMovedScopes|TestPropertyRepoScopeRoundTrip' ./internal/store/... ./cmd/engram/... ./internal/scope/...`. Covers: none
+- [x] 7.1 Run the whole gate. Verify with `task`. Covers: none
+- [x] 7.2 Run the deep model and property tests for the four new invariants. Verify with `RAPID_CHECKS=1000 RAPID_STEPS=100 go test -count=1 -timeout 30m -run 'TestModelStore|TestModelMoveScopeKeepsRecords|TestPropertyPrimeMovedScopes|TestPropertyRepoScopeRoundTrip' ./internal/store/... ./cmd/engram/... ./internal/scope/...`. Covers: none
 
 ## Workflow follow-up
 
