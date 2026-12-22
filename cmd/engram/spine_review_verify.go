@@ -193,44 +193,18 @@ func verifyRepoIdentity(ctx context.Context) (string, error) {
 	return s.RepoID, nil
 }
 
-// sameRepoAsCWD reports whether scope names the SAME repo as
-// derivedIdentity (verifyRepoIdentity's return value), by an EXACT SEGMENT
-// match on scope's colon-delimited token sequence -- never a substring
-// match, which would false-positive on an unrelated scope like
-// "myrepo:x". The rule, spelled out:
-//
-//  1. Split scope on ":" -- engram scopes are colon-delimited token
-//     sequences, and the repo identity value itself (host/path) contains
-//     no colon.
-//  2. Find the first segment EXACTLY equal to "repo" (full-segment
-//     equality, so "myrepo" never matches). No such segment, or it is the
-//     last segment (nothing follows it): not the same repo.
-//  3. Compare the NEXT segment to derivedIdentity by exact string
-//     equality. Everything after that (a ":ws:<workspace>" overlay suffix)
-//     is IGNORED -- an overlay citation is in the same repo as its spine.
-//
-// This covers every scope shape live in this repo today: repo:<host>/<path>
-// (spine), repo:<host>/<path>:ws:<workspace> (overlay), and
-// discovery:repo:<host>/<path> / rule:repo:<host>/<path> (the two
-// citation-bearing categories with a leading category prefix). A scope with
-// no "repo" segment at all (project:<name>, discovery:<name>) has no repo
-// identity to compare and correctly reports false -- the same fail-safe
-// disposition as a genuine mismatch. An empty derivedIdentity (outside a
-// repository) matches nothing, not even a malformed "repo:" scope.
-func sameRepoAsCWD(scope, derivedIdentity string) bool {
+// sameRepoAsCWD reports whether memoryScope names the same repository as
+// derivedIdentity (verifyRepoIdentity's return value). It reads the scope
+// with scope.ParseRepoScope, so the four repository shapes match (spine,
+// overlay, rule and discovery) and the comparison is the whole id, never a
+// substring. A scope of no repository shape (project:<name>, myrepo:<x>)
+// reports false, and so does an empty derivedIdentity.
+func sameRepoAsCWD(memoryScope, derivedIdentity string) bool {
 	if derivedIdentity == "" {
 		return false
 	}
-	segments := strings.Split(scope, ":")
-	for i, seg := range segments {
-		if seg == "repo" {
-			if i+1 >= len(segments) {
-				return false
-			}
-			return segments[i+1] == derivedIdentity
-		}
-	}
-	return false
+	r, ok := scope.ParseRepoScope(memoryScope)
+	return ok && r.ID == derivedIdentity
 }
 
 // verifyWorkingRoot resolves the process's working directory through

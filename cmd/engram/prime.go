@@ -291,15 +291,14 @@ func resolvePrimeScopes(ctx context.Context, p config.PrimeConfig, fromFlag bool
 	return out, nil
 }
 
-// primeRuleScopes returns rule:repo:<repo-id> when the memory scope has the
-// form repo:<repo-id>[...], plus rule:project:<project> when ENGRAM_PROJECT
-// is set, plus rule:user, as the session-start hook builds them.
+// primeRuleScopes returns rule:repo:<repo-id> when the memory scope is a
+// spine or an overlay of a repository, plus rule:project:<project> when
+// ENGRAM_PROJECT is set, plus rule:user, as the session-start hook builds
+// them.
 func primeRuleScopes(memoryScope, project string) []string {
 	var scopes []string
-	if rest, ok := strings.CutPrefix(memoryScope, "repo:"); ok {
-		if id, _, _ := strings.Cut(rest, ":"); id != "" {
-			scopes = append(scopes, "rule:repo:"+id)
-		}
+	if r, ok := scope.ParseRepoScope(memoryScope); ok && (r.Family == scope.RepoSpine || r.Family == scope.RepoOverlay) {
+		scopes = append(scopes, scope.RepoScope{Family: scope.RepoRule, ID: r.ID}.String())
 	}
 	if project = strings.TrimSpace(project); project != "" {
 		scopes = append(scopes, "rule:project:"+project)

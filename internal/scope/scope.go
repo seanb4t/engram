@@ -37,7 +37,7 @@ func (s Scopes) Spine() string {
 	if s.RepoID == "" {
 		return ""
 	}
-	return "repo:" + s.RepoID
+	return RepoScope{Family: RepoSpine, ID: s.RepoID}.String()
 }
 
 // Overlay returns "<spine>:ws:<Workspace>" in a linked worktree, and ""
@@ -46,7 +46,7 @@ func (s Scopes) Overlay() string {
 	if s.RepoID == "" || s.Workspace == "" {
 		return ""
 	}
-	return s.Spine() + ":ws:" + s.Workspace
+	return RepoScope{Family: RepoOverlay, ID: s.RepoID, Workspace: s.Workspace}.String()
 }
 
 // remoteSchemes are the URL schemes NormalizeRemote strips, as scope.py does.
