@@ -202,7 +202,9 @@ type Memory struct {
 	// FormerScopes lists the scopes that the moves of this record left,
 	// oldest first. Only Store.MoveScope appends to it. Update, Replace and
 	// UpsertRule take it from their read inside the per-record lock, and no
-	// request of a client carries it. A record that never moved has none.
+	// request of a client carries it. Replace and UpsertRule drop it when
+	// the request names a scope outside the repositories of the record (see
+	// keptFormerScopes). A record that never moved has none.
 	FormerScopes []string `json:"former_scopes,omitempty"`
 	Repo         string   `json:"repo"`
 	Workspace    string   `json:"workspace"`
@@ -1138,9 +1140,9 @@ func CheckReplace(fresh, m Memory) error {
 
 // Replace writes m over the record with the same id, as Upsert does, but
 // keeps the stored supersession links, so a replace by id never breaks a
-// chain, keeps the stored former scopes, so the list survives the write,
-// and keeps an external origin, so the mark never reverts. The scope is the
-// one that m names. It takes
+// chain, keeps the stored former scopes that keptFormerScopes allows for the
+// scope of m, and keeps an external origin, so the mark never reverts. The
+// scope is the one that m names. It takes
 // the per-record lock that Update and Supersede take, so a link or a mark
 // that lands before the write survives it. It removes the stale state of
 // the record. It fails as CheckReplace states when the stored record is not
@@ -1156,7 +1158,7 @@ func (s *Store) Replace(ctx context.Context, m Memory, vec []float32) error {
 			return err
 		}
 		m.Supersedes, m.SupersededBy = fresh.Supersedes, fresh.SupersededBy
-		m.FormerScopes = fresh.FormerScopes
+		m.FormerScopes = keptFormerScopes(fresh, m.Scope)
 		if fresh.Origin == OriginExternal {
 			m.Origin = OriginExternal
 		}
@@ -1184,7 +1186,7 @@ func (s *Store) UpsertRule(ctx context.Context, m Memory, vec []float32) error {
 		if err := CheckReplace(fresh, m); err != nil {
 			return err
 		}
-		m.FormerScopes = fresh.FormerScopes
+		m.FormerScopes = keptFormerScopes(fresh, m.Scope)
 	} else if !errors.Is(gerr, ErrNotFound) {
 		return gerr
 	}

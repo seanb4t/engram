@@ -172,6 +172,10 @@ repository until the remote changes.
   and `store_rule` with an `id` write the scope of the request, and an old
   clone sends the old scope. The record keeps its `former_scopes` list. The
   next run of the move, with `--merge`, moves it again.
+- A replace by `id` into a scope of a third repository, or into a scope of
+  no repository such as `rule:user`, removes the `former_scopes` list of the
+  record. The record then no longer counts for the moved line. So no client
+  request puts a moved record into a repository that no move gave it.
 - A client that does not run `engram prime` at session start gets no moved
   line. Tell the users of such a client to update the remote.
 

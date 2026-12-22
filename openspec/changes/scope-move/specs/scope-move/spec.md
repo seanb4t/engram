@@ -129,7 +129,7 @@ WHEN a move changes the scope of a record, engram SHALL add the scope that the r
 
 ### Requirement: Only a move changes former scopes
 
-After any sequence of the operations store, schedule, update, replace by id, supersede, set visibility, archive, restore, mark due and reindex, the `former_scopes` of a record SHALL be the list that the moves of that record wrote. No request of a client SHALL set or change it.
+After any sequence of the operations store, schedule, update, replace by id, supersede, set visibility, archive, restore, mark due and reindex, the `former_scopes` of a record SHALL be the list that the moves of that record wrote, with one exception. IF a replace by id names a scope that is not a scope of the repository that the record is in, and not a scope of a repository of one of its `former_scopes`, THEN the server SHALL write the record with no `former_scopes`. No request of a client SHALL carry the list, add a scope to it or change a scope in it.
 
 #### Scenario: An update of a moved record
 
@@ -148,6 +148,30 @@ After any sequence of the operations store, schedule, update, replace by id, sup
 - **GIVEN** a rule with the `former_scopes` `["rule:repo:github.com/a/app"]`
 - **WHEN** its owner replaces it with `store_rule` and its id
 - **THEN** the rule still has the `former_scopes` `["rule:repo:github.com/a/app"]`
+
+#### Scenario: A rule replaced by id with its old scope
+
+- **GIVEN** a rule in `rule:repo:github.com/b/app` with the `former_scopes` `["rule:repo:github.com/a/app"]`
+- **WHEN** its owner replaces it with `store_rule`, its id and the scope `rule:repo:github.com/a/app`
+- **THEN** the rule is in `rule:repo:github.com/a/app` and still has the `former_scopes` `["rule:repo:github.com/a/app"]`
+
+#### Scenario: A rule replaced by id into a scope of another repository
+
+- **GIVEN** a rule in `rule:repo:github.com/b/app` with the `former_scopes` `["rule:repo:github.com/a/app"]`
+- **WHEN** its owner replaces it with `store_rule`, its id and the scope `rule:repo:github.com/c/other`
+- **THEN** the rule is in `rule:repo:github.com/c/other` and has no `former_scopes`
+
+#### Scenario: A discovery replaced by id into a scope of another repository
+
+- **GIVEN** a discovery in `discovery:repo:github.com/b/app` with the `former_scopes` `["discovery:repo:github.com/a/app"]`
+- **WHEN** its owner replaces it with `store_discovery`, its id and the scope `discovery:repo:github.com/c/other`
+- **THEN** the discovery is in `discovery:repo:github.com/c/other` and has no `former_scopes`
+
+#### Scenario: A rule replaced by id into the user tier
+
+- **GIVEN** a rule in `rule:repo:github.com/b/app` with the `former_scopes` `["rule:repo:github.com/a/app"]`
+- **WHEN** its owner replaces it with `store_rule`, its id and the scope `rule:user`
+- **THEN** the rule is in `rule:user` and has no `former_scopes`
 
 #### Scenario: A reindex
 

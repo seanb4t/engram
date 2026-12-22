@@ -67,8 +67,17 @@ takes the list from that read:
 
 A replace by id writes the scope of its request, as it does today. The live spec of the rule
 tools has a scenario that moves a rule into the user tier that way, so the store does not take
-the scope from the stored record there. The list stays as the moves wrote it. See Not covered
-for the case of an old clone.
+the scope from the stored record there. The list stays as the moves wrote it when the scope of the
+request is a scope of the repository that the record is in, or of a repository of one of its
+former scopes. See Not covered for the case of an old clone. For every other scope the store
+writes the record with no list (`keptFormerScopes` in `internal/store/movescope.go`).
+
+The drop closes a forged moved line. A rule or a discovery of a repository is `shared`, and the
+moved read of `engram prime` counts the shared records of every owner. Without the drop, an owner
+of one moved rule replaces it into `rule:repo:<a text of the owner's choice>`, the record keeps
+the list, and the primer of every old clone then names that text as the new scope and tells the
+user to update the remote. With the drop, a client request never puts a record with a list into a
+repository that no move gave it.
 
 No request type gets the field: the MCP write tools, the Connect write messages and the CLI write
 verbs have no `former_scopes` input.
@@ -518,7 +527,8 @@ library.
 
 - I1: After any sequence of store, update, replace by id, supersede, set visibility, archive,
   restore, mark due and move, the `former_scopes` of each record is the list of the scopes that
-  its moves left, in order. Its scope is the scope of its last move, of its last replace by id or
+  its moves left, in order, since its last replace by id into a scope of a repository that the
+  record was never in. Its scope is the scope of its last move, of its last replace by id or
   of its first store, whichever came last. Enforced: `internal/store/store.go`. Test:
   `TestModelStore` in `internal/store/model_store_test.go`, with the steps move, update, replace
   by id and mark due, and a check of scope and list after each step.

@@ -15,7 +15,7 @@ documents every field, its serialized JSON name, allowed values, and who sets it
 | Short ID | `short_id` | string (Crockford base32) | server | Short, case-insensitive handle; accepted anywhere an id is accepted; minted on creation |
 | Content | `content` | string | client | The memory text; also the text that is embedded |
 | Scope | `scope` | string | client | `run:tier:repo` identifier, e.g. `eval-2026-05:project:selfhosted-cluster`, or one of the three user-tier scopes. See [The user tier](#the-user-tier) |
-| Former scopes | `former_scopes` | array of strings | **server** | The scopes that this record was in before a move, oldest first. Only `engram scope move` changes it: a move adds the scope that the record leaves to the end of the list. No request of a client sets it, and every later write of the record keeps it. A record with no such key never moved |
+| Former scopes | `former_scopes` | array of strings | **server** | The scopes that this record was in before a move, oldest first. Only `engram scope move` adds to it: a move adds the scope that the record leaves to the end of the list. No request of a client carries it, and a later write of the record keeps it. The one exception is a replace by `id` (`store_discovery` or `store_rule`) into a scope of a repository that the record was never in, which removes the list. A record with no such key never moved, or lost its list that way |
 | Repo | `repo` | string | client | Repository name or URL (optional context) |
 | Workspace | `workspace` | string | client | Workspace identifier (optional context) |
 | Worktree path | `worktree_path` | string | client | Path to the git worktree (optional context) |

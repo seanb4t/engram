@@ -27,7 +27,8 @@ type modelRecord struct {
 	category string
 	// scope is the scope of the last move, of the last replace by id or of
 	// the first store, whichever came last. former holds the scopes that
-	// the moves left, in order.
+	// the moves left, in order, since the last replace by id into a scope
+	// of a repository that the record was never in.
 	scope        string
 	former       []string
 	shared       bool
@@ -36,6 +37,22 @@ type modelRecord struct {
 	notBefore    *time.Time
 	notAfter     *time.Time
 	deleted      bool
+}
+
+// repoOf returns the repository id of a repository scope, or "".
+func repoOf(sc string) string {
+	shape, _ := scope.ParseRepoScope(sc)
+	return shape.ID
+}
+
+// repos returns the repository ids of the scopes that the record is in and
+// was in.
+func (r modelRecord) repos() []string {
+	ids := make([]string, 0, 1+len(r.former))
+	for _, sc := range append([]string{r.scope}, r.former...) {
+		ids = append(ids, repoOf(sc))
+	}
+	return ids
 }
 
 func (r modelRecord) expired(now time.Time) bool {
@@ -282,6 +299,9 @@ func (m *storeModel) actions() map[string]func(*rapid.T) {
 				t.Fatalf("replace of %s by %s: err = %v, model says ok = %v", id, principal, err, ok)
 			}
 			if err == nil {
+				if !slices.Contains(r.repos(), repoOf(mem.Scope)) {
+					r.former = nil
+				}
 				r.scope = mem.Scope
 			}
 		},

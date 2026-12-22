@@ -205,6 +205,23 @@ func (s *Store) countArrived(ctx context.Context, m ScopeMove) (uint64, error) {
 	return s.countFiltered(ctx, inScope(m.To), qdrant.NewMatch(formerScopesKey, m.From))
 }
 
+// keptFormerScopes returns the former scopes that a replace by id of fresh
+// keeps. It is the stored list when to is a scope of a repository that the
+// record is in or was in, and no list for every other scope. So a client
+// cannot carry the list of a move into a scope of its choice.
+func keptFormerScopes(fresh Memory, to string) []string {
+	target, ok := scope.ParseRepoScope(to)
+	if !ok {
+		return nil
+	}
+	for _, s := range append([]string{fresh.Scope}, fresh.FormerScopes...) {
+		if r, ok := scope.ParseRepoScope(s); ok && r.ID == target.ID {
+			return fresh.FormerScopes
+		}
+	}
+	return nil
+}
+
 // moveScopeRecords writes the records of one scope into its target. It sets
 // *sent before the first write goes to the store.
 func (s *Store) moveScopeRecords(ctx context.Context, m ScopeMove, sent *bool) error {

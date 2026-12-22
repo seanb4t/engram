@@ -177,8 +177,9 @@ Moved repositories: when a repository changes its owner or its name, the operato
 scope of `<new-id>`. It previews by default and writes under `--apply`, a target scope that holds
 records needs `--merge`, and an apply that leaves a record in an old scope exits 8. A moved record
 keeps its id and every other key, and lists the scope that it left in `former_scopes` (oldest
-first). That key is server-set: only the move changes it, every later write of the server keeps
-it, and no request of a client sets it. No MCP tool and no Connect RPC moves a scope. `get_memory`,
+first). That key is server-set: only the move adds to it, no request of a client carries it, and
+every later write of the server keeps it, except that a replace by id into a scope of a
+repository that the record was never in writes the record with no list. No MCP tool and no Connect RPC moves a scope. `get_memory`,
 the full recall shape, Connect and `engram get` show the list, and the compact recall shape does
 not. A list read filters by it on Connect (`ListMemoriesRequest.former_scopes`, at most 16 scopes)
 and on the CLI (`engram list --former-scope`, a flag that can repeat): a record must hold one of

@@ -105,6 +105,37 @@ func TestFormerScopesSurviveWrites(t *testing.T) {
 		wantScopeAndFormer(t, mustGetRecord(t, d, m.ID), former, former)
 	})
 
+	t.Run("A rule replaced by id into a scope of another repository", func(t *testing.T) {
+		former, present := movedPair("rule:repo:")
+		_, other := movedPair("rule:repo:")
+		m := seedMoved(t, d, o.name, "rule", former, present, nil)
+		if _, _, err := d.storeRule(ctx, o.c, storeRuleArgs{ID: m.ID, Content: "MUST replace", Scope: other, Summary: "MUST replace"}); err != nil {
+			t.Fatalf("storeRule: %v", err)
+		}
+		wantScopeAndFormer(t, mustGetRecord(t, d, m.ID), other)
+	})
+
+	t.Run("A discovery replaced by id into a scope of another repository", func(t *testing.T) {
+		former, present := movedPair("discovery:repo:")
+		_, other := movedPair("discovery:repo:")
+		m := seedMoved(t, d, o.name, "discovery", former, present, nil)
+		if _, _, err := d.storeDiscovery(ctx, o.c, storeDiscoveryArgs{
+			ID: m.ID, Content: "the replaced map", Kind: "map", Scope: other, Citations: []citationArg{originFileCite},
+		}); err != nil {
+			t.Fatalf("storeDiscovery: %v", err)
+		}
+		wantScopeAndFormer(t, mustGetRecord(t, d, m.ID), other)
+	})
+
+	t.Run("A rule replaced by id into the user tier", func(t *testing.T) {
+		former, present := movedPair("rule:repo:")
+		m := seedMoved(t, d, o.name, "rule", former, present, nil)
+		if _, _, err := d.storeRule(ctx, o.c, storeRuleArgs{ID: m.ID, Content: "MUST replace", Scope: "rule:user", Summary: "MUST replace"}); err != nil {
+			t.Fatalf("storeRule: %v", err)
+		}
+		wantScopeAndFormer(t, mustGetRecord(t, d, m.ID), "rule:user")
+	})
+
 	t.Run("A reindex", func(t *testing.T) {
 		former, present := movedPair("repo:")
 		m := seedMoved(t, d, o.name, "decision", former, present, nil)
