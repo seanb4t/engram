@@ -67,8 +67,9 @@ type ScopeMove struct {
 }
 
 // MoveScopeResult is the answer of MoveScope. Scopes holds one entry for
-// each scope of the old repository id that held a record, the spine first,
-// then the overlays, the rule scope and the discovery scope.
+// each scope of the old repository id that held a record before the writes
+// or holds one after them, the spine first, then the overlays, the rule
+// scope and the discovery scope.
 type MoveScopeResult struct {
 	Scopes []ScopeMove
 	// WriteSent is true once the run sent a write to the store. A write
@@ -118,22 +119,9 @@ func (s *Store) MoveScope(ctx context.Context, oldID, newID string, apply bool) 
 	if err != nil {
 		return res, err
 	}
-	type source struct {
-		shape scope.RepoScope
-		text  string
-	}
-	var sources []source
-	for text := range counts {
-		if shape, ok := scope.ParseRepoScope(text); ok && shape.ID == oldID {
-			sources = append(sources, source{shape, text})
-		}
-	}
-	slices.SortFunc(sources, func(a, b source) int {
-		return cmp.Or(cmp.Compare(a.shape.Family, b.shape.Family), cmp.Compare(a.text, b.text))
-	})
-	for _, src := range sources {
-		to := src.shape.WithID(newID).String()
-		res.Scopes = append(res.Scopes, ScopeMove{From: src.text, To: to, Records: counts[src.text], TargetRecords: counts[to]})
+	for _, src := range repoScopesOf(counts, oldID) {
+		to := src.WithID(newID).String()
+		res.Scopes = append(res.Scopes, ScopeMove{From: src.String(), To: to, Records: counts[src.String()], TargetRecords: counts[to]})
 	}
 	if !apply {
 		return res, nil
@@ -151,11 +139,13 @@ func (s *Store) MoveScope(ctx context.Context, oldID, newID string, apply bool) 
 	if moveScopeHook != nil {
 		moveScopeHook(moveScopeStageWritten)
 	}
+	after, err := s.scopeCounts(ctx)
+	if err != nil {
+		return res, err
+	}
 	for i := range res.Scopes {
 		m := &res.Scopes[i]
-		if m.Remaining, err = s.countFiltered(ctx, inScope(m.From)); err != nil {
-			return res, err
-		}
+		m.Remaining = after[m.From]
 		arrived, cerr := s.countArrived(ctx, *m)
 		if cerr != nil {
 			return res, cerr
@@ -164,7 +154,36 @@ func (s *Store) MoveScope(ctx context.Context, oldID, newID string, apply bool) 
 			m.Moved = arrived - arrivedBefore[i]
 		}
 	}
+	// A scope of the old id that held no record at the first listing can
+	// hold one now. It gets a row of its own, so its records count as
+	// remaining.
+	for _, src := range repoScopesOf(after, oldID) {
+		from := src.String()
+		if _, listed := counts[from]; !listed {
+			res.Scopes = append(res.Scopes, ScopeMove{From: from, To: src.WithID(newID).String(), TargetRecords: counts[src.WithID(newID).String()], Remaining: after[from]})
+		}
+	}
+	slices.SortFunc(res.Scopes, func(a, b ScopeMove) int {
+		fa, _ := scope.ParseRepoScope(a.From)
+		fb, _ := scope.ParseRepoScope(b.From)
+		return cmp.Or(cmp.Compare(fa.Family, fb.Family), cmp.Compare(a.From, b.From))
+	})
 	return res, nil
+}
+
+// repoScopesOf returns the scopes of counts that are a scope of the
+// repository id, by family and then by text.
+func repoScopesOf(counts map[string]uint64, id string) []scope.RepoScope {
+	var out []scope.RepoScope
+	for text := range counts {
+		if shape, ok := scope.ParseRepoScope(text); ok && shape.ID == id {
+			out = append(out, shape)
+		}
+	}
+	slices.SortFunc(out, func(a, b scope.RepoScope) int {
+		return cmp.Or(cmp.Compare(a.Family, b.Family), cmp.Compare(a.String(), b.String()))
+	})
+	return out
 }
 
 // scopeCounts returns every scope of the collection with its exact count,
@@ -206,16 +225,16 @@ func (s *Store) countArrived(ctx context.Context, m ScopeMove) (uint64, error) {
 }
 
 // keptFormerScopes returns the former scopes that a replace by id of fresh
-// keeps. It is the stored list when to is a scope of a repository that the
-// record is in or was in, and no list for every other scope. So a client
-// cannot carry the list of a move into a scope of its choice.
+// keeps. It is the stored list when to names a repository that the record
+// is in or was in, and no list for every other scope. So a client cannot
+// carry the list of a move into a scope of its choice.
 func keptFormerScopes(fresh Memory, to string) []string {
-	target, ok := scope.ParseRepoScope(to)
+	target, _, ok := scope.RepoID(to)
 	if !ok {
 		return nil
 	}
 	for _, s := range append([]string{fresh.Scope}, fresh.FormerScopes...) {
-		if r, ok := scope.ParseRepoScope(s); ok && r.ID == target.ID {
+		if id, _, ok := scope.RepoID(s); ok && id == target {
 			return fresh.FormerScopes
 		}
 	}

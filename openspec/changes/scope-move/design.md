@@ -70,7 +70,9 @@ tools has a scenario that moves a rule into the user tier that way, so the store
 the scope from the stored record there. The list stays as the moves wrote it when the scope of the
 request is a scope of the repository that the record is in, or of a repository of one of its
 former scopes. See Not covered for the case of an old clone. For every other scope the store
-writes the record with no list (`keptFormerScopes` in `internal/store/movescope.go`).
+writes the record with no list (`keptFormerScopes` in `internal/store/movescope.go`). The check
+reads the repository id with `scope.RepoID`, so a scope of the same repository with another tail
+keeps the list.
 
 The drop closes a forged moved line. A rule or a discovery of a repository is `shared`, and the
 moved read of `engram prime` counts the shared records of every owner. Without the drop, an owner
@@ -135,8 +137,10 @@ If the list already holds `S`, the move still appends `S`. So a move back gives 
 as the history of the record. The move does not stamp `schema_version`, because no partial write
 does. It does not embed again, because the embedded text holds no scope (`store.EmbedText`).
 
-After the writes, the store counts each source scope again with an exact count, and it counts
-again the records in `T` whose `former_scopes` holds `S`. The moved count of the pair is the
+After the writes, the store runs the listing of D2 again and takes the count that remains of each
+source scope from it, and it counts again the records in `T` whose `former_scopes` holds `S`. A
+scope of the old id that the first listing did not hold, such as a new overlay, gets an entry of
+its own in the result, with a count before of 0 and its count that remains. The moved count of the pair is the
 second target count minus the first one, and never below 0. It does not come from the source
 side, because a record that enters `S` during the run then makes the count too low. The result
 holds, for each scope, the count before, the count of the target before, the moved count and the

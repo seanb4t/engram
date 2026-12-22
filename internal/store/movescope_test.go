@@ -431,6 +431,41 @@ func TestMoveScopeRecount(t *testing.T) {
 		}
 	})
 
+	t.Run("A record enters an old scope that held no record", func(t *testing.T) {
+		a, b := moveIDs()
+		seedIn(t, s, "repo:"+a, 2)
+		var late []Memory
+		atStage(t, moveScopeStageWritten, func() {
+			late = append(seedIn(t, s, "repo:"+a+":ws:feature", 1), seedIn(t, s, "rule:repo:"+a, 1)...)
+		})
+		res := mustMove(t, s, a, b)
+		if moved, remaining := totals(res); moved != 2 || remaining != 2 {
+			t.Fatalf("moved %d, remaining %d, want 2 and 2", moved, remaining)
+		}
+		from := make([]string, 0, len(res.Scopes))
+		for _, m := range res.Scopes {
+			from = append(from, m.From)
+		}
+		if want := []string{"repo:" + a, "repo:" + a + ":ws:feature", "rule:repo:" + a}; !slices.Equal(from, want) {
+			t.Fatalf("scopes of the result = %v, want %v", from, want)
+		}
+
+		if moved, remaining := totals(mustMove(t, s, a, b)); moved != 2 || remaining != 0 {
+			t.Fatalf("second run: moved %d, remaining %d, want 2 and 0", moved, remaining)
+		}
+		wantIn(t, s, late[0].ID, "repo:"+b+":ws:feature", "repo:"+a+":ws:feature")
+		wantIn(t, s, late[1].ID, "rule:repo:"+b, "rule:repo:"+a)
+	})
+
+	t.Run("A record enters a repository that held no record", func(t *testing.T) {
+		a, b := moveIDs()
+		atStage(t, moveScopeStageWritten, func() { seedIn(t, s, "repo:"+a, 1) })
+		res := mustMove(t, s, a, b)
+		if moved, remaining := totals(res); moved != 0 || remaining != 1 || res.WriteSent {
+			t.Fatalf("moved %d, remaining %d, write sent %v, want 0, 1 and no sent write", moved, remaining, res.WriteSent)
+		}
+	})
+
 	t.Run("More records enter than were there", func(t *testing.T) {
 		a, b := moveIDs()
 		seedIn(t, s, "repo:"+a, 1)
@@ -676,4 +711,29 @@ func TestModelMoveScopeKeepsRecords(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestKeptFormerScopes(t *testing.T) {
+	moved := Memory{Scope: "rule:repo:github.com/b/app", FormerScopes: []string{"rule:repo:github.com/a/app"}}
+	for _, tc := range []struct {
+		name string
+		to   string
+		kept bool
+	}{
+		{"The scope that the record is in", "rule:repo:github.com/b/app", true},
+		{"The scope that the record left", "rule:repo:github.com/a/app", true},
+		{"Another family of its repository", "discovery:repo:github.com/b/app", true},
+		{"A scope of its repository with a tail", "discovery:repo:github.com/b/app:topic", true},
+		{"A scope of another repository", "rule:repo:github.com/c/other", false},
+		{"A repository id that only starts the same", "rule:repo:github.com/b/app2", false},
+		{"The user tier", "rule:user", false},
+		{"A project scope", "project:app", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := keptFormerScopes(moved, tc.to)
+			if tc.kept != slices.Equal(got, moved.FormerScopes) || (!tc.kept && got != nil) {
+				t.Fatalf("keptFormerScopes(%q) = %v, want kept = %v", tc.to, got, tc.kept)
+			}
+		})
+	}
 }
