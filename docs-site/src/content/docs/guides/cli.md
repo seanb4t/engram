@@ -1031,11 +1031,28 @@ The primer has these parts, in this order:
    where the scope came from. In a linked git worktree it adds
    `Memory workspace scope: <scope>` and its source. A last line names the
    rule scopes that prime read.
-2. **The rules index.** A first line says whether the client enforces the
+2. **The moved line.** It says that the records of this repository are now
+   in the scope of another repository id, because an operator ran
+   [`engram scope move`](/guides/move-repository/). The line stands directly
+   under the scope header: `Scope moved: records of repo:<old-id> are now in
+   repo:<new-id>.` Then it says what to do. When the spine scope came from
+   the git `origin` remote, it tells you to update the `origin` remote of
+   this clone. For each other source, it tells you to pass the new scope to
+   engram. The digest under the line can be empty, because the records are in
+   the new scope. prime shows the line while you can recall a record that
+   left the spine scope, the workspace scope, or the rule scope or the
+   discovery scope of the repository, and that is now in a scope of another
+   repository id. It reads your newest 20 such records. When they are in
+   more than one repository id, the line names up to three of the new scopes
+   and the number of the rest. A record that moved away and back does not
+   count. prime makes this read only for a spine scope of the form
+   `repo:<id>`. If the read fails, or the server is older than the read, this
+   part is not shown, and prime still succeeds.
+3. **The rules index.** A first line says whether the client enforces the
    rules at tool time (see [Name the client](#name-the-client)). Then there is
    one line per rule: its full `short_id`, its summary and its tags. There is no rule content. Fetch a rule's full text with
    `engram get <short_id>`. When there are no rules, this part is not shown.
-3. **The recall digest.** It lists up to 10 recent records in each scope that
+4. **The recall digest.** It lists up to 10 recent records in each scope that
    you can recall. Each record has one line: its full `short_id` and its
    summary. The
    groups are "Repo-wide memories", "This workspace's memories" and "User-wide
@@ -1049,13 +1066,13 @@ The primer has these parts, in this order:
    one session leaves for the next one, so it takes no place of a group.
    prime reads 110 records for a group. If more than 100 of them are
    handoffs, the group shows fewer than 10 records and the same note.
-4. **The handoff line.** It counts the records with the tag `handoff` that
+5. **The handoff line.** It counts the records with the tag `handoff` that
    you can recall in the spine scope, and gives the full `short_id` of the
    newest one. Fetch it with `engram get <short_id>`. The count is exact.
    When the spine scope holds no such record, this part is not shown.
    A handoff in another scope does not count. With the default spine, that
    is a handoff in the workspace scope or the `user` scope.
-5. **The due line.** It counts your due records in scopes other than the
+6. **The due line.** It counts your due records in scopes other than the
    spine and the workspace scope, names up to three of those scopes and the
    number of the rest, and names `engram due`. Acknowledged records do not
    count. prime reads only your newest 1000 due records. When it reads a full
@@ -1064,7 +1081,7 @@ The primer has these parts, in this order:
    no such record is due, or the server is older than the due read, this part
    is not shown. If the due read fails in another way, the line says that the
    count is unknown and names the failure, and prime still succeeds.
-6. **The catalog line.** It names `engram catalog`, the command that prints
+7. **The catalog line.** It names `engram catalog`, the command that prints
    [the machine-readable catalog](#the-self-describe-catalog).
 
 prime only reads. It never writes to the store, starts a login, prompts, or
@@ -1159,6 +1176,7 @@ engram prime --output json | jq '.spine, .rule_scopes'
 |---|---|
 | `spine`, `overlay` | `{"scope": ..., "source": ...}`, or `null`. `source` is one of `flag`, `env`, `git_origin_remote`, `repo_directory_name` and `linked_worktree`. |
 | `rule_scopes` | The rule scopes that prime read |
+| `moved` | `{"scopes": [...], "error": ...}`: the new scopes that the moved line names, each as `repo:<new-id>`, the newest record first. The list holds every new scope, also when the line names only three. `scopes` is an empty list when the moved line is not shown. `error` names the failure of the moved read, and is absent when the read succeeded. |
 | `client` | The client id, or an empty string when you name no client |
 | `rule_enforcement` | `{"level": ..., "line": ...}`, or `null` when the primer lists no rule |
 | `rules` | The rules, in the record shape that `engram list` writes |
@@ -1173,7 +1191,9 @@ engram prime --output json | jq '.spine, .rule_scopes'
 prime finds the server and the credential in the same way as the other client
 commands (see [Shared flags](#shared-flags)). Its `--timeout` is one deadline
 for the whole command. When a call fails, prime writes nothing to stdout and
-exits with the client exit code:
+exits with the client exit code. The due read and the moved read are the two
+exceptions: when one of them fails, prime still writes the primer and exits
+`0`.
 
 | Code | Cause |
 |------|-------|

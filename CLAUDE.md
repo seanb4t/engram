@@ -184,7 +184,12 @@ not. A list read filters by it on Connect (`ListMemoriesRequest.former_scopes`, 
 and on the CLI (`engram list --former-scope`, a flag that can repeat): a record must hold one of
 the named scopes, and the owner rules and the recall gate apply as without the filter. The MCP
 tools take no such input, and their input schemas are unchanged. Upgrade the server before the
-first move (docs-site `guides/move-repository.md`).
+first move (docs-site `guides/move-repository.md`). `engram prime` tells an old clone about a
+move: while the caller can recall a record that left a scope of the spine's repository and is now
+in a scope of another repository id, the primer holds one moved line directly under the scope
+header (`Scope moved: records of repo:<old-id> are now in repo:<new-id>.`), with the advice to
+update the `origin` remote of the clone or to pass the new scope, and `--output json` holds the
+new scopes in `moved`. A failed moved read never fails the primer.
 
 Scheduled tools (CLI: `engram schedule`, `engram scheduled`): `schedule_memory`
 stores a memory with a temporal validity

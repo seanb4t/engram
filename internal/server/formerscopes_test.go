@@ -461,20 +461,28 @@ func listFormer(t *testing.T, d *deps, o originOwner, former []string, edit func
 	return resp.Msg
 }
 
-// wantListed asserts that the listed records are exactly the records want.
+// wantListed asserts that the listed records are exactly the records want,
+// and that each one carries its former scopes.
 func wantListed(t *testing.T, got []*engramv1.Memory, want ...store.Memory) {
 	t.Helper()
 	gotIDs, wantIDs := make([]string, len(got)), make([]string, len(want))
 	for i, m := range got {
 		gotIDs[i] = m.GetId()
 	}
+	former := make(map[string][]string, len(want))
 	for i, m := range want {
 		wantIDs[i] = m.ID
+		former[m.ID] = m.FormerScopes
 	}
 	slices.Sort(gotIDs)
 	slices.Sort(wantIDs)
 	if !slices.Equal(gotIDs, wantIDs) {
 		t.Fatalf("listed ids = %v, want %v", gotIDs, wantIDs)
+	}
+	for _, m := range got {
+		if !slices.Equal(m.GetFormerScopes(), former[m.GetId()]) {
+			t.Errorf("listed record %s has the former scopes %v, want %v", m.GetId(), m.GetFormerScopes(), former[m.GetId()])
+		}
 	}
 }
 

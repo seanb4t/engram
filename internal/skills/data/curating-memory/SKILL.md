@@ -533,6 +533,31 @@ changes content, tags, scope or visibility. From the shell, `engram due`
 lists the due records, and `engram due ack`, `engram due snooze --for 2h` and
 `engram due done` take ids.
 
+## A moved repository (the moved line)
+
+`engram prime` prints one moved line directly under the scope header when
+the records of this repository are now in the scope of another repository
+id: `Scope moved: records of repo:<old-id> are now in repo:<new-id>.` An
+operator moved them with `engram scope move`, usually because the repository
+changed its owner or its name. This clone still gives the old scope, so the
+digest under the line can be empty.
+
+- Tell the user what the line says and what to do. When the line names the
+  `origin` remote, the user updates the `origin` remote of this clone to the
+  new address of the repository. When the line says to pass the new scope,
+  the scope came from `--scope` or `ENGRAM_SCOPE`, and the user changes that
+  value. Change neither one yourself unless the user asks.
+- Until the user did so, recall from the new scope: pass `repo:<new-id>` as
+  the scope of `search_memory` and `list_memory`.
+- Store new records under the new scope after the user did so. The session
+  then gives the new scope by itself. Do not store a record under the old
+  scope, because it stays behind there. If the user asks you to remember
+  something before the change, store it under `repo:<new-id>` and say which
+  scope you used. If the line names more than one new scope, ask the user
+  which one is right.
+- No tool moves a scope. Never try to move a record with an update, a
+  supersede or a delete and a new store.
+
 ## Supersession (correcting without losing history)
 
 `supersede_memory` is the correction verb. It takes the full `store_memory` field
