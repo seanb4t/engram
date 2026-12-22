@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-22T02:43:17+00:00
-head: 020e99d4337d682a210b1a378a66b29a2bc8f1c5
-round: 4
+reviewed_at: 2026-12-22T04:04:51+00:00
+head: ffc1fb87534fbb2405b920ae94e30975d23fc1d0
+round: 5
 next_id: 18
 lenses:
   spec-lint: not-applicable
@@ -19,8 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-16 | verify | blocker | in-change | The second count reads only the old scopes that held a record at the start of the run. A record that enters an old scope that was empty then is not counted, so the apply says that 0 remain and exits 0 while a record is left behind. Example: only repo:<old> holds records, and during the run a linked worktree stores one in repo:<old>:ws:feature, or a caller stores the first rule in rule:repo:<old>. | internal/store/movescope.go:154 — "for i := range res.Scopes {" | After the writes, run scopeCounts again and take Remaining from every scope that parses to the old id. Append a ScopeMove entry with Records 0 for an old scope that the first listing did not hold, also when the first listing found none. Add a TestMoveScopeRecount subtest that stores a record in a new overlay at moveScopeStageWritten and wants remaining 1. |  |  | wrong-behaviour |
-| R-17 | verify | blocker | in-change | the requirement 'The apply reports what moved and what remains' is PARTIAL: Each scenario holds and has a test, but the code breaks the sentence "IF any record remains, THEN the command SHALL exit 8 and SHALL name `--merge`". Input: only repo:<old> holds records, and during the run a caller stores one record in repo:<old>:ws:feature, which was empty at the listing. The second count loops over the scopes of the first listing only, so the command reports 0 remaining and exits 0. See ver-1. | review > requirement — "The apply reports what moved and what remains" | change the code or the test so that the requirement is met, or change the delta spec |  |  | unmet-requirement |
 
 ## Repeats
 
@@ -38,10 +36,11 @@ None.
 | 2 | plan | check | 246ecade645eaaf62ab280c843b5d2a0f8b6e66e | 21e6bfbd87fa3758cfa2d57b7b4ab3592e7a895cf163204151e844767994b36c | 0ccf5775df16 | approve | 0 | 0 | 0 | 0 |  |
 | 3 | plan | check | 97c24a6780caf3a8caee50f6c7368edcfae57521 | 0a4c2f3f59d35c8309d2ddc9152db81d6f930c930cb1de77621b24afb62c63f8 | 0ccf5775df16 | approve | 0 | 0 | 0 | 0 |  |
 | 4 | implementation | pass | 020e99d4337d682a210b1a378a66b29a2bc8f1c5 | ed3ce0d133bc96fc9e290e5dabfb36d39f6d9bff399a366a09b4fe927fb5861e | a4175b3795b8 | changes-requested | 2 | 0 | 0 | 15 |  |
+| 5 | implementation | retry | ffc1fb87534fbb2405b920ae94e30975d23fc1d0 | bccfa1c90288eee50d519fdb67683a3056467eca7bb1c593fe4b0b311f072db3 | a4175b3795b8 | approve | 0 | 0 | 0 | 2 |  |
 
 ## Judge
 
-judge: 2 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -56,7 +55,7 @@ judge: 2 questions, 0.000 USD
 | A move previews by default | MET | cmd/engram/scope_move.go:195 — "return renderOperator(cmd, format, scopeMovePreviewHeadline(doc), doc)"; internal/store/movescope.go:138 — "if !apply {"; cmd/engram/scope_move_test.go:199 — "wantHolds(t, "stdout", stdout, "82 record(s)", "--apply", "repo:"+a, "rule:repo:"+a, "repo:"+b, "rule:repo:"+b)"; cmd/engram/scope_move_test.go:220 — "wantHolds(t, "stdout", stdout, "target_records=9", "--merge")" |  | 4 |
 | A target that holds records needs the merge flag | MET | cmd/engram/scope_move.go:197 — "if used := usedTargets(listed.Scopes); len(used) > 0 {"; cmd/engram/scope_move_test.go:248 — "wantHolds(t, "stderr", stderr, "--merge", "repo:"+b)"; cmd/engram/scope_move_test.go:261 — "wantHolds(t, "stderr", stderr, "--merge", "rule:repo:"+b)"; internal/store/movescope_test.go:318 — "if n := countIn(t, s, "repo:"+b); n != 13 {" |  | 4 |
 | Repository ids are validated before any store call | MET | cmd/engram/scope_move.go:79 — "case strings.Contains(args[i], ":"):"; cmd/engram/scope_move.go:88 — "if derived := scope.NormalizeRemote(newID); derived != newID {"; cmd/engram/scope_move_test.go:69 — "if code != exitUsage {"; cmd/engram/scope_move_test.go:365 — "wantAllIn(t, st, ids, "repo:"+b, "repo:"+b+".git")" |  | 4 |
-| The apply reports what moved and what remains | PARTIAL | internal/store/movescope.go:154 — "for i := range res.Scopes {"; cmd/engram/scope_move.go:211 — "if doc.Remaining > 0 {"; internal/store/movescope_test.go:429 — "if moved, remaining := totals(mustMove(t, s, a, b)); moved != 82 \|\| remaining != 1 {"; cmd/engram/scope_move_test.go:381 — "wantHolds(t, "the headline", headline, "moved 82 record(s)", "1 remain", "--merge --apply")" | Each scenario holds and has a test, but the code breaks the sentence "IF any record remains, THEN the command SHALL exit 8 and SHALL name `--merge`". Input: only repo:<old> holds records, and during the run a caller stores one record in repo:<old>:ws:feature, which was empty at the listing. The second count loops over the scopes of the first listing only, so the command reports 0 remaining and exits 0. See ver-1. | 4 |
+| The apply reports what moved and what remains | MET | internal/store/movescope.go:142 — "after, err := s.scopeCounts(ctx)"; internal/store/movescope.go:162 — "if _, listed := counts[from]; !listed {"; cmd/engram/scope_move.go:212 — "return &cliError{code: exitPartial, err: fmt.Errorf("; internal/store/movescope_test.go:429 — "if moved, remaining := totals(mustMove(t, s, a, b)); moved != 82 \|\| remaining != 1 {"; internal/store/movescope_test.go:442 — "if moved, remaining := totals(res); moved != 2 \|\| remaining != 2 {"; internal/store/movescope_test.go:464 — "if moved, remaining := totals(res); moved != 0 \|\| remaining != 1 \|\| res.WriteSent {"; cmd/engram/scope_move_test.go:381 — "wantHolds(t, "the headline", headline, "moved 82 record(s)", "1 remain", "--merge --apply")"; cmd/engram/scope_move_test.go:306 — "if got := decodeScopeMoveDoc(t, stdout); got.DryRun \|\| got.Moved != 82 \|\| got.Remaining != 0 \|\| got.WouldMove != 0 {" |  | 5 |
 | A failed apply says how to finish | MET | internal/store/movescope.go:233 — "*sent = true"; cmd/engram/scope_move.go:164 — "code: exitCodeFromError(err),"; cmd/engram/scope_move_test.go:434 — "wantHolds(t, "stderr", stderr, "some records may have moved", "--merge")"; internal/store/movescope_test.go:548 — "if err == nil \|\| !res.WriteSent {"; cmd/engram/scope_move_test.go:446 — "if strings.Contains(stderr, "--merge") {" |  | 4 |
 | The move is an operator command only | MET | internal/surfaces/toolclass.go:258 — "MCPTool: "", CLICommand: "scope move","; cmd/engram/scope_move_test.go:467 — "if got, want := doc.Commands[i].BlastRadius, (catalogBlastRadius{Destructive: true, Idempotent: true}); got != want {"; cmd/engram/scope_move_test.go:495 — "if name := ms.Get(j).Name(); movesScope(string(name)) {"; internal/server/formerscopes_test.go:474 — "if name := strings.ToLower(tool.Name); strings.Contains(name, "scope") && strings.Contains(name, "move") {" |  | 4 |
 | A list read filters by former scope | MET | internal/store/store.go:2038 — "must = append(must, qdrant.NewMatchKeywords(formerScopesKey, opts.FormerScopes...))"; internal/server/tools.go:2024 — "if len(scopes) > maxFormerScopes {"; cmd/engram/client_list.go:72 — "FormerScopes:      listFormerScopes,"; internal/server/formerscopes_test.go:549 — "wantListed(t, listFormer(t, d, o, []string{former}, nil).GetMemories(), moved...)"; cmd/engram/client_list_test.go:686 — "assertExitCode(t, err, exitUsage)" |  | 4 |
@@ -120,12 +119,6 @@ judge: 2 questions, 0.000 USD
 | A new id with a slash at its end | cmd/engram/scope_move_test.go: TestScopeMoveValidation/A new id with a slash at its end | covered | pass | 4 |
 | An old id in a form that no clone derives | cmd/engram/scope_move_test.go: TestScopeMoveRun/An old id in a form that no clone derives | covered | pass | 4 |
 | One argument | cmd/engram/scope_move_test.go: TestScopeMoveValidation/One argument | covered | pass | 4 |
-| A clean apply | cmd/engram/scope_move_test.go: TestScopeMoveRun/A clean apply | covered | pass | 4 |
-| A record enters an old scope during the move | internal/store/movescope_test.go: TestMoveScopeRecount/A record enters an old scope during the move | covered | pass | 4 |
-| More records enter than were there | internal/store/movescope_test.go: TestMoveScopeRecount/More records enter than were there | covered | pass | 4 |
-| A second run | cmd/engram/scope_move_test.go: TestScopeMoveRun/A second run | covered | pass | 4 |
-| A second run without the merge flag | cmd/engram/scope_move_test.go: TestScopeMoveRun/A second run without the merge flag | covered | pass | 4 |
-| An apply as JSON | cmd/engram/scope_move_test.go: TestScopeMoveRun/An apply as JSON | covered | pass | 4 |
 | The store fails after the first scope | cmd/engram/scope_move_test.go: TestScopeMoveFailedApply/The store fails after the first scope | covered | pass | 4 |
 | The first write lands and its answer is lost | internal/store/movescope_test.go: TestMoveScopeRecount/The first write lands and its answer is lost | covered | pass | 4 |
 | The store fails before any write | cmd/engram/scope_move_test.go: TestScopeMoveFailedApply/The store fails before any write | covered | pass | 4 |
@@ -167,6 +160,12 @@ judge: 2 questions, 0.000 USD
 | Deadline exceeded | cmd/engram/prime_test.go: TestPrimeFailures/deadline | covered | pass | 4 |
 | No server configured | cmd/engram/prime_test.go: TestPrimeFailures/no server configured | covered | pass | 4 |
 | An older server without the due read | cmd/engram/prime_test.go: TestPrimeDue/An older server without the due read | covered | pass | 4 |
+| A clean apply | cmd/engram/scope_move_test.go: TestScopeMoveRun/A clean apply | covered | pass | 5 |
+| A record enters an old scope during the move | internal/store/movescope_test.go: TestMoveScopeRecount/A record enters an old scope during the move | covered | pass | 5 |
+| More records enter than were there | internal/store/movescope_test.go: TestMoveScopeRecount/More records enter than were there | covered | pass | 5 |
+| A second run | cmd/engram/scope_move_test.go: TestScopeMoveRun/A second run | covered | pass | 5 |
+| A second run without the merge flag | cmd/engram/scope_move_test.go: TestScopeMoveRun/A second run without the merge flag | covered | pass | 5 |
+| An apply as JSON | cmd/engram/scope_move_test.go: TestScopeMoveRun/An apply as JSON | covered | pass | 5 |
 
 ### Not run
 
@@ -174,127 +173,127 @@ None.
 
 ## Verification runs
 
-- exit 0: `go test -v ./internal/scope -run 'TestPropertyRepoScopeRoundTrip|TestParseRepoScope|TestDeriveLayouts'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run 'TestSameRepoAsCWD|TestPrimeRulesIndex|TestPrimeLinkedWorktree$|TestPrimeScopeOverrides'` (round 4)
-- exit 0: `go test -v ./internal/store -run 'TestEnsureIndexesFormerScopes|TestEnsureCollectionCreatesIndexes'` (round 4)
-- exit 0: `go test -v ./internal/server -run TestFormerScopesSurviveWrites` (round 4)
-- exit 0: `go test -v ./internal/store -run 'TestMoveScope$'` (round 4)
-- exit 0: `go test -v ./internal/store -run TestMoveScopeRecount` (round 4)
-- exit 0: `go test -v ./internal/store -run TestModelMoveScopeKeepsRecords` (round 4)
-- exit 0: `go test -v ./internal/store -run TestModelStore` (round 4)
-- exit 0: `go test -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope|TestFormerScopesSurviveReplaceRace'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestScopeMoveValidation` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestScopeMoveRun` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestScopeMoveFailedApply` (round 4)
-- exit 0: `go test -v ./cmd/engram -run 'TestScopeMoveIsOperatorOnly|TestCatalogBlastRadiusMatchesToolClasses|TestCatalogEnumeratesEveryCommand|TestCatalogExitCodesMatchMapper'` (round 4)
-- exit 0: `task proto:lint && go test -v ./internal/server -run TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs` (round 4)
-- exit 0: `go test -v ./internal/server -run TestListFormerScopes` (round 4)
-- exit 0: `go test -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes|TestConnectMemoryParityDetector'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run 'TestGetShowsFormerScopes|TestListFormerScopeFlag'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run 'TestPrimeMoved|TestPrimeFailures|TestPrimeOrderAndOriginSource|TestPrimeDue'` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats` (round 4)
-- exit 0: `go test -v ./cmd/engram -run TestPropertyPrimeMovedScopes` (round 4)
-- exit 0: `go build -o /tmp/engram-change ./cmd/engram` (round 4)
-- exit 0: `go test -v ./internal/skills -run TestSkillsEmbedMatchesVendored` (round 4)
-- exit 0: `task` (round 4)
-- exit 0: `RAPID_CHECKS=1000 RAPID_STEPS=100 go test -count=1 -timeout 30m -run 'TestModelStore|TestModelMoveScopeKeepsRecords|TestPropertyPrimeMovedScopes|TestPropertyRepoScopeRoundTrip' ./internal/store/... ./cmd/engram/... ./internal/scope/...` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestEnsureIndexesFormerScopes'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestEnsureCollectionCreatesIndexes'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Each record family moves'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Records of two owners'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A repository id that only starts the same'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Scopes with no repository id'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A short-name repository id'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/An overlay among many scopes'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/Nothing to move'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/A rule keeps its handle'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/Supersession links stay'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/Each derived state stays'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/A caller who does not own the record'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/A search finds a moved record'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/Text that names the old id stays'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/The first move'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A second move'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A move back'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Records with and without former scopes in one run'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A record that never moved'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/An update of a moved record'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A discovery replaced by id'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id with its old scope'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id into a scope of another repository'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A discovery replaced by id into a scope of another repository'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id into the user tier'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A reindex'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/No write request carries the field'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes/Fetch by id on MCP'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestGetShowsFormerScopes/Fetch on Connect and on the CLI'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes/The compact recall shape'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes/A shared record read by another caller'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestGetShowsFormerScopes/A record that never moved is fetched'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A preview'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A preview with a target that holds records'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A preview as JSON'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A used target without the flag'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/Only the rule scope of the target holds records'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A merge'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/The flag with an empty target'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A scope in place of an id'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A colon in the new id'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/An empty id'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/The same id twice'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A new id with a suffix that no clone derives'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A new id with a slash at its end'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/An old id in a form that no clone derives'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/One argument'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A clean apply'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScopeRecount/A record enters an old scope during the move'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScopeRecount/More records enter than were there'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A second run'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A second run without the merge flag'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/An apply as JSON'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveFailedApply/The store fails after the first scope'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScopeRecount/The first write lands and its answer is lost'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveFailedApply/The store fails before any write'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveIsOperatorOnly/The catalog entry'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveIsOperatorOnly/No tool and no RPC'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Records that left a scope'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Two former scopes'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/The filter with a scope'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Derived states'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Records of another caller'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/An empty former scope'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Too many former scopes'` (round 4)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/The MCP tool has no such argument'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A moved repository'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/No move'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A repository that holds only rules'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Only overlay records moved'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The old scope holds records again'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A move back'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Derived states are not counted'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A shared rule of another caller'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Only private records of another caller moved'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Records in several repository ids'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A server that does not know the filter'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A spine scope with no repository id'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeScopeOverrides'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The scope came from the origin remote'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The scope came from a flag'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOutputFormats/JSON carries the moved scopes'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOutputFormats/JSON with no move'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The moved read fails'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOutputFormats/JSON names the failure'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOrderAndOriginSource'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeStdinNeverRead'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeDue/The due line comes before the catalog line'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeHandoffs/The handoff line comes before the due line'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The moved line comes directly after the scope header'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/authentication'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/unavailable'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/deadline'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/no server configured'` (round 4)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeDue/An older server without the due read'` (round 4)
+- exit 0: `task` (round 5)
+- exit 0: `go test -v ./internal/scope -run 'TestPropertyRepoScopeRoundTrip|TestParseRepoScope|TestDeriveLayouts'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run 'TestSameRepoAsCWD|TestPrimeRulesIndex|TestPrimeLinkedWorktree$|TestPrimeScopeOverrides'` (round 5)
+- exit 0: `go test -v ./internal/store -run 'TestEnsureIndexesFormerScopes|TestEnsureCollectionCreatesIndexes'` (round 5)
+- exit 0: `go test -v ./internal/server -run TestFormerScopesSurviveWrites` (round 5)
+- exit 0: `go test -v ./internal/store -run 'TestMoveScope$'` (round 5)
+- exit 0: `go test -v ./internal/store -run TestMoveScopeRecount` (round 5)
+- exit 0: `go test -v ./internal/store -run TestModelMoveScopeKeepsRecords` (round 5)
+- exit 0: `go test -v ./internal/store -run TestModelStore` (round 5)
+- exit 0: `go test -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope|TestFormerScopesSurviveReplaceRace'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestScopeMoveValidation` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestScopeMoveRun` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestScopeMoveFailedApply` (round 5)
+- exit 0: `go test -v ./cmd/engram -run 'TestScopeMoveIsOperatorOnly|TestCatalogBlastRadiusMatchesToolClasses|TestCatalogEnumeratesEveryCommand|TestCatalogExitCodesMatchMapper'` (round 5)
+- exit 0: `task proto:lint && go test -v ./internal/server -run TestEngramServiceDescriptor_ReadLaneUnaffectedAndNoSideEffectsRPCs` (round 5)
+- exit 0: `go test -v ./internal/server -run TestListFormerScopes` (round 5)
+- exit 0: `go test -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes|TestConnectMemoryParityDetector'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run 'TestGetShowsFormerScopes|TestListFormerScopeFlag'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run 'TestPrimeMoved|TestPrimeFailures|TestPrimeOrderAndOriginSource|TestPrimeDue'` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPrimeOutputFormats` (round 5)
+- exit 0: `go test -v ./cmd/engram -run TestPropertyPrimeMovedScopes` (round 5)
+- exit 0: `go build -o /tmp/engram-change ./cmd/engram` (round 5)
+- exit 0: `go test -v ./internal/skills -run TestSkillsEmbedMatchesVendored` (round 5)
+- exit 0: `RAPID_CHECKS=1000 RAPID_STEPS=100 go test -count=1 -timeout 30m -run 'TestModelStore|TestModelMoveScopeKeepsRecords|TestPropertyPrimeMovedScopes|TestPropertyRepoScopeRoundTrip' ./internal/store/... ./cmd/engram/... ./internal/scope/...` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestEnsureIndexesFormerScopes'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestEnsureCollectionCreatesIndexes'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Each record family moves'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Records of two owners'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A repository id that only starts the same'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Scopes with no repository id'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A short-name repository id'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/An overlay among many scopes'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/Nothing to move'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/A rule keeps its handle'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/Supersession links stay'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/Each derived state stays'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/A caller who does not own the record'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/A search finds a moved record'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestMovedRecordsReadUnderNewScope/Text that names the old id stays'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/The first move'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A second move'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A move back'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/Records with and without former scopes in one run'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScope/A record that never moved'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/An update of a moved record'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A discovery replaced by id'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id with its old scope'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id into a scope of another repository'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A discovery replaced by id into a scope of another repository'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A rule replaced by id into the user tier'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/A reindex'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFormerScopesSurviveWrites/No write request carries the field'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes/Fetch by id on MCP'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestGetShowsFormerScopes/Fetch on Connect and on the CLI'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes/The compact recall shape'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchedRecordShowsFormerScopes/A shared record read by another caller'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestGetShowsFormerScopes/A record that never moved is fetched'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A preview'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A preview with a target that holds records'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A preview as JSON'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A used target without the flag'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/Only the rule scope of the target holds records'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A merge'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/The flag with an empty target'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A scope in place of an id'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A colon in the new id'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/An empty id'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/The same id twice'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A new id with a suffix that no clone derives'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/A new id with a slash at its end'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/An old id in a form that no clone derives'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveValidation/One argument'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A clean apply'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScopeRecount/A record enters an old scope during the move'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScopeRecount/More records enter than were there'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A second run'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/A second run without the merge flag'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveRun/An apply as JSON'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveFailedApply/The store fails after the first scope'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/store -run 'TestMoveScopeRecount/The first write lands and its answer is lost'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveFailedApply/The store fails before any write'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveIsOperatorOnly/The catalog entry'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestScopeMoveIsOperatorOnly/No tool and no RPC'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Records that left a scope'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Two former scopes'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/The filter with a scope'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Derived states'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Records of another caller'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/An empty former scope'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/Too many former scopes'` (round 5)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFormerScopes/The MCP tool has no such argument'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A moved repository'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/No move'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A repository that holds only rules'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Only overlay records moved'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The old scope holds records again'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A move back'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Derived states are not counted'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A shared rule of another caller'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Only private records of another caller moved'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/Records in several repository ids'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A server that does not know the filter'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/A spine scope with no repository id'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeScopeOverrides'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The scope came from the origin remote'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The scope came from a flag'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOutputFormats/JSON carries the moved scopes'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOutputFormats/JSON with no move'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The moved read fails'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOutputFormats/JSON names the failure'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeOrderAndOriginSource'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeStdinNeverRead'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeDue/The due line comes before the catalog line'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeHandoffs/The handoff line comes before the due line'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeMoved/The moved line comes directly after the scope header'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/authentication'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/unavailable'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/deadline'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeFailures/no server configured'` (round 5)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestPrimeDue/An older server without the due read'` (round 5)
 
 ## Dropped
 
@@ -302,18 +301,8 @@ None.
 
 ## Lens notes
 
-- verify: Read checks: the documents of tasks 2.3, 4.5, 4.6, 5.5, 6.5 and 6.6 each make their statement at head.
-- verify: Batch 1 read the enforcing code and the named test of I1 to I4. The other batches grade the scenario tests of the scope-move and session-primer requirements.
-- verify: Task 6.4 puts two times into the pull request body, which is not in the repository, so this review did not see them.
-- verify: unlisted-edge: a replace by id into a tailed scope of the same repository, such as discovery:repo:<id>:<topic>, drops former_scopes, because keptFormerScopes accepts only the four parsed shapes.
-- verify: unlisted-edge: a replace by id into a tailed scope of the same repository, such as rule:repo:<id>:<tail>, drops former_scopes, because the scope is none of the four repository shapes. store_rule accepts such a scope.
-- verify: This batch read the tests of its own requirements and the two store gate tables and destructive-command tests that the diff touches. The primer, list filter and provisioning tests belong to the other batches.
-- verify: The test "A colon in the new id" uses rule:user, which the derived-form check also refuses. The colon check runs in one loop for both ids, and "A scope in place of an id" fails without it, so this is no masked check. A new id such as github.com/b/app:ws:x passes NormalizeRemote unchanged and would test the colon check for the new id alone.
-- verify: unlisted-edge: the new id github.com/b/app.git/ is refused, and the message names github.com/b/app.git, which the next run refuses too, because NormalizeRemote removes the suffix before the slashes.
-- verify: The JSON key moved.scopes holds every new scope, also when the text line names three and counts the rest. The delta spec says that the list holds the scopes that the moved line names. Task 6.3, TestPropertyPrimeMovedScopes and the CLI guide all state the full list, and the first requirement says that the line stands for each such id, so this is a wording point of the spec and not a defect.
-- verify: The subtest 'A spine scope with no repository id' counts only requests that hold former_scopes. An unfiltered cross-spine read for such a spine passes it. TestPrimeScopeOverrides and TestPrimeUserTierDigest assert the exact list of the other ListMemories requests, so they catch that read.
-- verify: TestPrimeFailures checks the returned error and the exit code. The print of that error to stderr is one line in Execute of cmd/engram/root.go, shared by every command and not changed here.
-- verify: No task of apply.json is open. The read checks of tasks.md belong to batch 1.
+- verify: The defect of R-16 is gone at head: after the writes MoveScope lists every scope again and adds a row for each scope of the old id that the first listing did not hold. The two new subtests of TestMoveScopeRecount for a late overlay, a late rule scope and an empty repository fail without that second listing.
+- verify: The JSON tests of scope move decode into the production type scopeMoveDoc, so they check the values and not the key names such as dry_run.
 
 ## Ledger
 
@@ -334,14 +323,15 @@ None.
 | R-13 | 1 | 4 | should-fix | in-change | wrong-behaviour | ["artifact",["design.md","D5: The command, its output and its exit codes"],"command prints the report and exits 8, the code for a partial result in"] | resolved | resolved in round 4 from fixed 03808cfcb304b5facd018e49b12695421cf3a83d | 1 |  |  | D5 reuses exit code 8 without the wiring each non-mapper exit code has. The catalog and its allowlist say 8 comes from `engram setup` only, so `engram catalog` would misstate what 8 from `scope move` means. No decision or task changes either. |
 | R-14 | 1 | 4 | suggestion | in-change |  | ["artifact",["design.md","D8: The moved read of the primer"],"sets `cross_spine`, a limit of 20, no `full`, and `former_scopes` to the derived scopes: the"] | resolved | resolved in round 4 from fixed 03808cfcb304b5facd018e49b12695421cf3a83d | 1 |  | severity? should-fix 0.70 | If the 20 newest moved records are all back in the derived repository, prime shows no moved line although older records are in another repository. Not covered names a missing second id, not a missing line. |
 | R-15 | 1 | 4 | suggestion | in-change |  | ["artifact",["specs/scope-move/spec.md","Requirement: Repository ids are validated before any store call"],"is missing, empty or blank, holds a colon, or both are the same"] | resolved | resolved in round 4 from fixed 03808cfcb304b5facd018e49b12695421cf3a83d | 1 |  |  | An id that no clone can derive passes the validation: `github.com/b/app.git`, `github.com/b/app/` or an id with a space at an end. The apply then moves every record to a scope that no session reads. |
-| R-16 | 4 | 4 | blocker | in-change | wrong-behaviour | ["path","internal/store/movescope.go",154] | fixed | 18d08466e3cb45b8167574e23c717c4108ec919e | 4 |  |  | The second count reads only the old scopes that held a record at the start of the run. A record that enters an old scope that was empty then is not counted, so the apply says that 0 remain and exits 0 while a record is left behind. Example: only repo:<old> holds records, and during the run a linked worktree stores one in repo:<old>:ws:feature, or a caller stores the first rule in rule:repo:<old>. |
-| R-17 | 4 | 4 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The apply reports what moved and what remains"] | fixed | 18d08466e3cb45b8167574e23c717c4108ec919e | 4 |  |  | the requirement 'The apply reports what moved and what remains' is PARTIAL: Each scenario holds and has a test, but the code breaks the sentence "IF any record remains, THEN the command SHALL exit 8 and SHALL name `--merge`". Input: only repo:<old> holds records, and during the run a caller stores one record in repo:<old>:ws:feature, which was empty at the listing. The second count loops over the scopes of the first listing only, so the command reports 0 remaining and exits 0. See ver-1. |
+| R-16 | 4 | 5 | blocker | in-change | wrong-behaviour | ["path","internal/store/movescope.go",154] | resolved | resolved in round 5 from fixed 18d08466e3cb45b8167574e23c717c4108ec919e | 4 |  |  | The second count reads only the old scopes that held a record at the start of the run. A record that enters an old scope that was empty then is not counted, so the apply says that 0 remain and exits 0 while a record is left behind. Example: only repo:<old> holds records, and during the run a linked worktree stores one in repo:<old>:ws:feature, or a caller stores the first rule in rule:repo:<old>. |
+| R-17 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"The apply reports what moved and what remains"] | resolved | resolved in round 5 from fixed 18d08466e3cb45b8167574e23c717c4108ec919e | 4 |  |  | the requirement 'The apply reports what moved and what remains' is PARTIAL: Each scenario holds and has a test, but the code breaks the sentence "IF any record remains, THEN the command SHALL exit 8 and SHALL name `--merge`". Input: only repo:<old> holds records, and during the run a caller stores one record in repo:<old>:ws:feature, which was empty at the listing. The second count loops over the scopes of the first listing only, so the command reports 0 remaining and exits 0. See ver-1. |
 
 ## Reviewed files
 
 | path | content | patch |
 |---|---|---|
 | CLAUDE.md | 6b7f3e3043f9709cffde343f6ced12dfeb740cad | sha256:3acdd19df501452a7331a12297f8f652cbe0851dd2340fed6ea2efd1f5e77cba |
+| Taskfile.yaml | 25c75e10c4f073b50d77ca5662cda9bdd0a68ba1 | sha256:f96f5c02eb2ae0a279044617850781e7a642a4e102de176cd6e664ce397852d4 |
 | cmd/engram/catalog.go | 750326d0af3e913f39614acdf7bd182b11b8f2a7 | sha256:ed4f00cdb0c162c54a0b99139828451b33426770fc84f4dfb53dc5862c7589b5 |
 | cmd/engram/catalog_test.go | d42bfdd0c4ff1c1c536349d5b5f6caccf4b5a54c | sha256:70365bf16d22b26b36a4ac9685ef4c1688a04ae71b2b818c5f2715394ae16b7a |
 | cmd/engram/client_common.go | 2f23ffda9ec393a1403fe4bdf6db7a98e01d6cab | sha256:4e49a76a10f78f3733a19471e93294778e03a48371e347e11c1a453810e4ce1f |
@@ -378,8 +368,8 @@ None.
 | internal/server/tools.go | 8764e317a1dd6d0211833c4a64db92a5cb172281 | sha256:30b706562af1446f76b05abc170d6d9dab044ec0539167c7ec14de45de20b957 |
 | internal/skills/data/curating-memory/SKILL.md | 7d77c1fac17fbe67dec2a39dc20bc18ac6d9b2d5 | sha256:f3740c514ec70e848f61c2d775bf40832a31b78c8934cb9fa9dda5c146055d2b |
 | internal/store/model_store_test.go | d61f1940b03981be41517cc8c287c1538a0f4ba1 | sha256:6deb39dbefe7ebf3c6050977b5acea403fbcf9f43dadaf913a84ca0b8e297ab5 |
-| internal/store/movescope.go | 6fa55bb3d588e48ed7adfce53e96ea3b2fc1852e | sha256:576d58b9275885f3d7e56c7d0ff36c5719f15f8ef7bfa1e18968709658c4fa5f |
-| internal/store/movescope_test.go | 3251341f4ccf97472e77054c2d6c33ba1a37bd47 | sha256:7891521e52ac69fe45598cbc27840d8f2ee18f745fd5d662cdacbd6c8ee62b32 |
+| internal/store/movescope.go | df5819d1b858e3461dcc4ab8efcfcd31e19543ea | sha256:d57e6334a488c50feddf6d1d6089c85e3475f45547a494d2e96ba5f76b45b1a4 |
+| internal/store/movescope_test.go | 0a5011a90f8dd195c6f31670ccd0064e96083c60 | sha256:540d27696b79985318a6fdbfcf501611dcefabcd024869a82de84f041e60b0dc |
 | internal/store/provision_test.go | 4f33ae41b7aa7740fb30e77535281b900ab6f593 | sha256:f4c120943f2049bc0e7df7b1b8c3576d0d7973f9eff75f3e268b952dcd9ac575 |
 | internal/store/schemaversion_recallgate_test.go | 537ffbf8e3b2399b78070f2fc5e2d7213f3f1e22 | sha256:ad92ef6fa7ef5906c20329ae93dc2be2df0752af40ae97c362f705d6e1edfaac |
 | internal/store/schemaversion_stamp_gate_test.go | ac2caad726fc86f97262c8890ea5fe74b613cdb5 | sha256:ffd0f00da6b9fc1350256490b1f76ae610b1daa23fe0eab22894600da1f1d59c |
@@ -461,7 +451,7 @@ None.
 | internal/webauth/static/index.html | ea9c2ac1b9698c8340bd2f900e49b5a0c8efc090 | sha256:ea5d77c199f4468d1b29d94f246e4fe14b455839fb7df895f2bde9428c69a523 |
 | openspec/changes/scope-move/.openspec.yaml | 3f5a7d47a2c564542ae7d03b7488fb3f186bbef9 |  |
 | openspec/changes/scope-move/clarify.md | a4db183279e59021a461de62ac7e3320334d85c2 |  |
-| openspec/changes/scope-move/design.md | 57136fde297b1b68ca81ea69c7d70a0ffa1690b5 |  |
+| openspec/changes/scope-move/design.md | 7a78f21cf03051df052adf32b4f3b6d7b5f14ba7 |  |
 | openspec/changes/scope-move/explore.md | bb43bbc61912b19d927053ef404029ae0206df25 |  |
 | openspec/changes/scope-move/proposal.md | 98f293b3891eb58809f09ac2fd4c91385907cefc |  |
 | openspec/changes/scope-move/specs/collection-provisioning/spec.md | 229605a3d460d5e352d608fa1d04e1f18bc128ba |  |
