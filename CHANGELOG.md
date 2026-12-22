@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.37.0](https://github.com/seanb4t/engram/compare/v0.36.0...v0.37.0) (2026-12-22)
+
+
+### Features
+
+* **scope:** move a repository scope with its records ([#1300](https://github.com/seanb4t/engram/issues/1300)) ([ffd8877](https://github.com/seanb4t/engram/commit/ffd88778b1771667983f7f9d3aa91431d60ce81c))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/chromedp/cdproto to v0.162.3 ([#1301](https://github.com/seanb4t/engram/issues/1301)) ([1faf302](https://github.com/seanb4t/engram/commit/1faf302af619efb2f2721f59d1937ccc04a612e8))
+
 ## [0.36.0](https://github.com/seanb4t/engram/compare/v0.35.0...v0.36.0) (2026-12-19)
 
 
