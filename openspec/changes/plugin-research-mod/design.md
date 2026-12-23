@@ -159,7 +159,7 @@ expiry instant and what to leave out. The mod computes the instant, because an a
 wrong. The limit of 2,000 characters is the one of the prototype: a shorter page costs about as much as
 its note. It counts the page text and not the metadata that Firecrawl returns beside it.
 
-These get no reminder: a call that failed, a result that says that the page answered with a status of 400
+These get no reminder: a call that failed, a result that says that the page answered with a status of 300
 or higher (F18), a URL that is not public, a page with a note, and a page whose lookup failed. A
 `fetch_source` answer brings no reminder, because it is cheap to ask again.
 
@@ -297,7 +297,8 @@ read. Only such a note can answer a page read, so every other discovery goes thr
 this limit and the limit of the age (D6) on 2026-12-23, after the reviews of the code.
 
 The set holds the public URL (D5) of each page whose live text a page tool returned, and the URL and the
-final URL of each `fetch_source` answer. The final URL comes from the server. The mod does not take one from
+final URL of each `fetch_source` answer. A result with a status of 300 or higher is no page, and Exa names
+each page that failed in a call with several pages. The final URL comes from the server. The mod does not take one from
 the metadata of Firecrawl, because the page writes part of these. One set covers the main agent and its
 subagents, because the main agent saves the notes for the pages of a subagent. `/clear` and `/resume` empty
 it. A page that a later reminder names goes into the set again.
@@ -402,7 +403,8 @@ is the reason that nobody saved one.
   come one more time. If the agent then loads the page, an earlier credit stays. The set of D17 is empty
   too, so the agent reads a page again before it saves a note about it.
 - A note that an agent stores with `engram store-discovery` in a shell, or whose text it changes with
-  `update_memory`. The mod does not see the first one, and D17 does not test the second one.
+  `update_memory`. The mod does not see the first one, and D17 does not test the second one. The
+  `curating-memory` skill tells an agent to propose each change of a stored record first.
 - Two sessions that write the same day entry at the same time more than five times in a row. One event
   is lost. The report is an estimate.
 - Tokens that the provider reads again from its cache on each later step. A page that stays out of a

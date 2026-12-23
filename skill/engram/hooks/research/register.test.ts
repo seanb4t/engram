@@ -619,6 +619,18 @@ describe('a new note cites only pages that the conversation read', () => {
     expect((await store($, cite(PAGE, LISTED))).deny).toBeUndefined()
   })
 
+  scenario('a page that failed in a call with several pages', { page: `# Guide\n\nError fetching ${LISTED}: CRAWL_NOT_FOUND` }, async $ => {
+    await call($, { tool: EXA, urls: [PAGE, LISTED] })
+    const { deny } = await store($, cite(PAGE, LISTED))
+    expect(deny).toContain(LISTED)
+    expect(deny).not.toContain(PAGE)
+  })
+
+  scenario('a later part of a page that answered an error', { pageResult: { code: 404 } }, async $ => {
+    await call($, { tool: 'WebFetch', url: PAGE, offset: 100 })
+    expect((await store($, cite(PAGE))).deny).toContain(PAGE)
+  })
+
   scenario('a page that only a note answered', { notes: [NOTE] }, async $ => {
     await webFetch($)
     expect((await store($, cite(PAGE))).deny).toContain(PAGE)
@@ -631,10 +643,12 @@ describe('a new note cites only pages that the conversation read', () => {
     expect((await store($, cite(LISTED))).deny).toContain(LISTED)
   })
 
-  scenario('a page that answered an error', { page: 'x'.repeat(8000), pageResult: { code: 404 } }, async $ => {
-    await webFetch($)
-    expect((await store($, cite(PAGE))).deny).toContain(PAGE)
-  })
+  for (const code of [302, 404]) {
+    scenario(`a page that answered ${code}`, { pageResult: { code } }, async $ => {
+      expect(extra(await webFetch($))).toBe('')
+      expect((await store($, cite(PAGE))).deny).toContain(PAGE)
+    })
+  }
 
   scenario('a page that fetch_source read, and its final URL', { page: fetched(`${LISTED}/v2`) }, async $ => {
     await askServer($, LISTED)

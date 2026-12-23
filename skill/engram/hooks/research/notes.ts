@@ -186,13 +186,17 @@ export function fetchAnswer(text: string): { pageChars?: number; finalUrl?: unkn
   }
 }
 
-/** Whether the result says that the page answered with a status of 400 or higher. */
+/** Whether the result says that the page answered with an error, or with a redirect that nobody followed. */
 export function isErrorPage(result: unknown, text: string): boolean {
   const code = (result as { code?: unknown } | null | undefined)?.code
   // In the JSON of Firecrawl, a quote inside the page text has a backslash.
   const status = typeof code === 'number' ? code : Number(/^\{.*(?<!\\)"statusCode"\s*:\s*(\d{3})\b/s.exec(text)?.[1])
-  return status >= 400
+  return status >= 300
 }
+
+/** Whether a result holds the page. For a call with several pages, Exa names each one that failed. */
+export const holdsPage = (url: unknown, result: unknown, text: string): boolean =>
+  !isErrorPage(result, text) && !text.includes(`Error fetching ${url}: `)
 
 /** The text of the page in a result: Firecrawl returns JSON with the metadata beside it. */
 function pageText(text: string): string {

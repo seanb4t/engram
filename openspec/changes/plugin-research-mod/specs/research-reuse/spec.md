@@ -324,8 +324,8 @@ URL in an agent. A reminder SHALL name at most 10 URLs and the number of the oth
 IF an agent stores a `source` note in the scope `discovery:user` with a `url` citation of a public page that
 no agent read in this conversation, THEN the plugin SHALL refuse the call and SHALL send no request to the
 server. The refusal SHALL name each such page and SHALL say how to read it. A page counts as read when its
-live text reached an agent through a page tool, or when `fetch_source` answered from it. A note, a hint and
-an error page do not count.
+live text reached an agent through a page tool, or when `fetch_source` answered from it. A note, a hint, an
+error page and a redirect that the tool did not follow do not count.
 
 #### Scenario: A page that nobody read
 
@@ -349,6 +349,12 @@ an error page do not count.
 - **GIVEN** a note or a hint answered the read of a page
 - **WHEN** the agent stores a note that cites the page
 - **THEN** the call is refused
+
+#### Scenario: A page that failed in a call with several pages
+
+- **GIVEN** an agent asked Exa for two pages in one call, and the result names one of them as failed
+- **WHEN** the agent stores a note that cites both pages
+- **THEN** the call is refused, and the refusal names only the page that failed
 
 #### Scenario: A page that fetch_source read
 

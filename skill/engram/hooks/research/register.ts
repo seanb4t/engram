@@ -19,6 +19,7 @@ import {
   fetchAnswer,
   handle,
   hint,
+  holdsPage,
   hostOf,
   isErrorPage,
   isWorthANote,
@@ -276,7 +277,7 @@ export const register: Register = (on, options) => {
       for (const raw of loadedPages(tool, input)) {
         const loaded = publicUrl(raw, hidden)
         if (loaded === undefined) continue
-        pagesRead.add(loaded)
+        if (holdsPage(raw, ran.result, ran.text ?? '')) pagesRead.add(loaded)
         countLoaded($, pageOf(agent, loaded))
       }
       return ran
