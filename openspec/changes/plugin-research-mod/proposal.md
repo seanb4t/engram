@@ -68,7 +68,8 @@ Out of scope:
   site is not on the list from the error `field=url hint=enum`, which costs no fetch.
 - Connect proto: affected. The RPC `ListFetchHosts` and the field `FetchedSource.text_chars` are new.
 - CLI: affected. The command `engram fetch-hosts` is new, and `engram fetch` shows `text_chars`.
-  `engram setup` reports one capability more in its `capabilities` string.
+  `engram setup` reports one capability more in its `capabilities` string. Only one command at a time
+  refreshes a saved login, because the mod runs commands at the same time.
 - Console (`ui/`): deliberately unchanged, except the generated Connect client.
 - Helm chart: deliberately unchanged. No new server setting.
 - docs-site: affected. `guides/plugin.md`, `guides/configure.md`, `guides/cli.md`,

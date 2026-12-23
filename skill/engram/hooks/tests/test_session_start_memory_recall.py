@@ -295,3 +295,19 @@ def test_fallback_path(git_repo: Path):
         f"{ENFORCEMENT} You must follow them yourself.\n\nRepository rules (normative ground truth)"
         in ctx
     )
+
+
+@pytest.mark.parametrize(
+    ("option", "asks_first"),
+    [(None, False), ("true", False), ("false", True)],
+)
+def test_research_notes_option_decides_who_asks(
+    git_repo: Path, monkeypatch, option, asks_first
+):
+    monkeypatch.delenv("CLAUDE_PLUGIN_OPTION_RESEARCHNOTES", raising=False)
+    if option is not None:
+        monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_RESEARCHNOTES", option)
+    result = run_hook(str(git_repo))
+    ctx = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert ("with no question" in ctx) is not asks_first
+    assert ("propose a research note like every other fact" in ctx) is asks_first

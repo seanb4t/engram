@@ -850,13 +850,15 @@ it. See [Research notes and saved tokens](/guides/plugin/#research-notes-and-sav
 - A page with no note brings one reminder. Claude then saves a note in
   `discovery:user` with no question to you.
 
-The mod sends the URL of each public page read and the query of each web search
-to your engram server. To keep a site out, add it to `privateSites`. To turn
-the mod off, set `researchNotes` to off in the `/config` menu of Claude Code.
+The mod sends the URL of each page read that looks public and the query of each
+web search to your engram server. [What leaves the
+computer](/guides/plugin/#what-leaves-the-computer) lists the limits. To keep a
+site out, add it to `privateSites`. To turn the mod off, set `researchNotes` to
+off in the `/config` menu of Claude Code.
 
 Upgrade the server and the `engram` binary for the text that names
-`fetch_source`. With an older server or an older binary, the mod reads and
-saves notes and never names the tool.
+`fetch_source`. With an older server or an older binary, the mod still reuses
+your notes and reminds Claude to save new ones, and it never names the tool.
 
 These names are new, and they stay from this release on:
 

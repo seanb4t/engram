@@ -2,13 +2,16 @@
 // Copyright 2026 Sean Brandt
 
 // The research mod: a stored note answers a page read, a hint names the fetch
-// of the server, a reminder asks for a new note, and a command shows the
-// estimate of the tokens saved. The mod reads from engram and stores nothing
-// there. If engram fails, each call runs as without the mod.
+// of the server, a search also names matching notes, a reminder asks for a new
+// note, and a command shows the estimate of the tokens saved. The mod stores no
+// record in engram: its one effect there is the access count of a note that it
+// served. If engram fails, each call runs as without the mod, after a wait of at
+// most 1.5 seconds for a page and 4 seconds for a search.
 
 import type { EngineInterface, Register } from 'claude-code'
 
 import {
+  canFetch,
   citedUrls,
   expiry,
   FETCH_SOURCE_TOOL,
@@ -17,7 +20,7 @@ import {
   hint,
   hostOf,
   isErrorPage,
-  isPdf,
+  isHostName,
   isWorthANote,
   loadedPages,
   NOTE_SCOPE,
@@ -58,6 +61,7 @@ import {
 const COMMAND = 'engram-savings'
 const PAGE_LOOKUP_MS = 1500
 const SEARCH_LOOKUP_MS = 4000
+const COMMAND_LIMIT_MS = 15_000
 const MAX_NOTES = 1000
 const STORE_TRIES = 5
 
@@ -79,12 +83,16 @@ type Agent = {
   waiting: Set<string>
 }
 
-/** Runs `engram`, and returns undefined after a failure or when the time is over. */
-function engram($: EngineInterface, args: readonly string[], timeoutMs: number): Promise<string | undefined> {
+/**
+ * Runs `engram`, and returns undefined after a failure or when the wait is over.
+ * The command then runs on: it can be in the middle of a refresh of the login,
+ * and a stop there loses the new refresh token.
+ */
+function engram($: EngineInterface, args: readonly string[], waitMs: number): Promise<string | undefined> {
   return new Promise(resolve => {
-    const timer = $.clock.after(timeoutMs, () => resolve(undefined))
+    const timer = $.clock.after(waitMs, () => resolve(undefined))
     $.process
-      .run(['engram', ...args], { timeoutMs })
+      .run(['engram', ...args], { timeoutMs: COMMAND_LIMIT_MS })
       .then(
         ({ exitCode, stdout }) => resolve(exitCode === 0 ? stdout : undefined),
         () => resolve(undefined),
@@ -103,55 +111,87 @@ async function findNote($: EngineInterface, url: string): Promise<Lookup> {
 let hosts: Set<string> | undefined
 
 async function fetchHosts($: EngineInterface): Promise<Set<string> | undefined> {
-  hosts ??= parseHosts((await engram($, ['fetch-hosts', '--output=json'], PAGE_LOOKUP_MS)) ?? '')
+  if (hosts) return hosts
+  const listed = parseHosts((await engram($, ['fetch-hosts', '--output=json'], PAGE_LOOKUP_MS)) ?? '')
+  // A second call can have a good answer by now, so a failure here must not erase it.
+  hosts ??= listed
   return hosts
 }
 
-/** Changes a value that other sessions also write. It gives up after some lost races. */
-async function change($: EngineInterface, key: string, next: (value: unknown) => unknown): Promise<void> {
-  for (let i = 0; i < STORE_TRIES; i++) {
-    const { value, version } = await $.store.get(key, { isVersioned: true })
-    const { isSet } = await $.store.set(key, next(value), { ifVersion: version })
-    if (isSet) return
+/** Changes a value that other sessions also write. It returns false after a failure or too many lost races. */
+async function change($: EngineInterface, key: string, next: (value: unknown) => unknown): Promise<boolean> {
+  try {
+    for (let i = 0; i < STORE_TRIES; i++) {
+      const { value, version } = await $.store.get(key, { isVersioned: true })
+      const { isSet } = await $.store.set(key, next(value), { ifVersion: version })
+      if (isSet) return true
+    }
+  } catch {
+    // The report shows the number of lost events.
   }
+  return false
 }
 
 // One queue keeps the events of the estimate in their order, and no call waits
 // for it. The estimate can lose an event: a call must not fail for it.
 let queue: Promise<void> = Promise.resolve()
+let lost = 0
 
-function enqueue(work: () => Promise<void>): void {
-  queue = queue.then(work).catch(() => {})
+/** Runs the work after the earlier events. The work returns whether the store holds its result. */
+function enqueue(work: () => Promise<boolean>): void {
+  queue = queue
+    .then(work)
+    .catch(() => false)
+    .then(isKept => {
+      if (!isKept) lost++
+    })
 }
 
-async function count($: EngineInterface, key: string, delta: Delta): Promise<void> {
-  if (!Object.values(delta).some(Boolean)) return
-  await change($, key, value => add(value, delta))
-  for (const old of expiredKeys(await $.store.keys(), await $.clock.now())) await $.store.delete(old)
+async function count($: EngineInterface, key: string, delta: Delta): Promise<boolean> {
+  if (!Object.values(delta).some(Boolean)) return true
+  const isKept = await change($, key, value => add(value, delta))
+  try {
+    for (const old of expiredKeys(await $.store.keys(), await $.clock.now())) await $.store.delete(old)
+  } catch {
+    // The next event tries again, and the report leaves old days out.
+  }
+  return isKept
 }
 
 function countAdded($: EngineInterface, chars: number): void {
   enqueue(async () => count($, dayKey(await $.clock.now()), { added: chars }))
 }
 
+/** Counts a new credit, and drops it if the store does not hold it: a later read must not take it back. */
+async function countCredit($: EngineInterface, page: Page, key: string, delta: Delta): Promise<boolean> {
+  const isKept = await count($, key, delta)
+  if (!isKept) page.credit.credit = undefined
+  return isKept
+}
+
 function countNote($: EngineInterface, page: Page, url: string, kind: ReadKind): void {
   enqueue(async () => {
     const key = dayKey(await $.clock.now())
-    await count($, key, avoid(page.credit, key, 'notePages', sizeOf(await $.store.get(SIZES_KEY), url, kind)))
+    const size = sizeOf(await $.store.get(SIZES_KEY), url, kind)
+    return countCredit($, page, key, avoid(page.credit, key, 'notePages', size))
   })
 }
 
 function countFetch($: EngineInterface, page: Page, pageChars: number | undefined): void {
   enqueue(async () => {
     const key = dayKey(await $.clock.now())
-    await count($, key, avoid(page.credit, key, 'fetchPages', pageChars))
+    return countCredit($, page, key, avoid(page.credit, key, 'fetchPages', pageChars))
   })
 }
 
 function countLoaded($: EngineInterface, page: Page): void {
   enqueue(async () => {
+    const { credit } = page.credit
     const undo = load(page.credit)
-    if (undo) await count($, undo.day, undo.delta)
+    const isKept = !undo || (await count($, undo.day, undo.delta))
+    // The day still holds the credit, so the next read of the page tries again.
+    if (!isKept) page.credit.credit = credit
+    return isKept
   })
 }
 
@@ -161,8 +201,12 @@ function recordSize($: EngineInterface, url: string, kind: ReadKind, chars: numb
 
 async function savingsReport($: EngineInterface): Promise<string> {
   await queue
-  const keys = reportKeys(await $.store.keys(), await $.clock.now())
-  return report(await Promise.all(keys.map(k => $.store.get(k))))
+  try {
+    const keys = reportKeys(await $.store.keys(), await $.clock.now())
+    return report(await Promise.all(keys.map(k => $.store.get(k))), lost)
+  } catch {
+    return 'engram research savings: the plugin cannot read its numbers on this computer.'
+  }
 }
 
 /** The answer in the shape that the called tool records. */
@@ -173,19 +217,24 @@ function asResult(tool: string, url: string, text: string): unknown {
 }
 
 export const register: Register = (on, options) => {
+  const hidden = privateHosts(options.privateSites)
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({
       name: COMMAND,
       description: 'Show the estimate of the tokens that engram research notes and fetch_source saved',
     })
+    const unusable = hidden.filter(h => !isHostName(h))
+    if (unusable.length > 0) {
+      $.ui.toast(`engram: these entries of privateSites are no host and protect nothing: ${unusable.join(' ')}`)
+    }
     return started
   })
   on('command.run', { command: COMMAND }, async $ => ({ text: await savingsReport($) }))
 
   if (options.researchNotes === false) return
 
-  const hidden = privateHosts(options.privateSites)
   const days = noteDays(options.noteDays)
   const agents = new Map<string | undefined, Agent>()
 
@@ -202,7 +251,8 @@ export const register: Register = (on, options) => {
   }
 
   on('session.end', ($, e, next) => {
-    if (e.reason === 'clear') agents.delete(undefined)
+    // Both reasons put another conversation in place of this one.
+    if (e.reason === 'clear' || e.reason === 'resume') agents.delete(undefined)
     return next(e)
   })
 
@@ -233,7 +283,7 @@ export const register: Register = (on, options) => {
     if (page.answered === 'hint' && read.kind === 'full') agent.hostsWithNoHint.add(host)
     let lookup = page.lookup
     if (!page.answered) {
-      const canHint = read.kind === 'full' && !isPdf(url) && !agent.hostsWithNoHint.has(host)
+      const canHint = read.kind === 'full' && canFetch(url) && !agent.hostsWithNoHint.has(host)
       const [found, listed] = await Promise.all([findNote($, url), canHint ? fetchHosts($) : undefined])
       lookup = found
       // Another call for the page can have its answer by now. No wait comes
@@ -243,6 +293,7 @@ export const register: Register = (on, options) => {
         page.lookup = found
         const { note } = found.cited
         countNote($, page, url, read.kind)
+        // A read by id raises the access count, so a note in use looks used.
         void engram($, ['get', note.id], PAGE_LOOKUP_MS)
         $.ui.toast(`engram: answered from note ${handle(note)}`)
         return answer(servedNote(url, note))
@@ -254,16 +305,20 @@ export const register: Register = (on, options) => {
       }
     }
 
-    const ran = await next(e)
+    // After a hint with a failed lookup, the mod does not know yet whether a note exists.
+    const isUnknown = page.answered === 'hint' && !page.lookup
+    const [ran, late] = await Promise.all([next(e), isUnknown ? findNote($, url) : undefined])
     if (ran.deny !== undefined || ran.isError) return ran
+    lookup ??= page.lookup ??= late
     const text = ran.text ?? ''
+    const isPage = !isErrorPage(ran.result, text)
     countLoaded($, page)
-    recordSize($, url, read.kind, text.length)
+    if (isPage) recordSize($, url, read.kind, text.length)
 
     let extra: string | undefined
     if (lookup?.cited && !lookup.cited.isFresh) {
       extra = staleMark(lookup.cited.note)
-    } else if (lookup && !lookup.cited && !page.isReminded && isWorthANote(text) && !isErrorPage(ran.result, text)) {
+    } else if (lookup && !lookup.cited && !page.isReminded && isPage && isWorthANote(text)) {
       page.isReminded = true
       if (e.agentId === undefined) extra = reminder([url], expiry(await $.clock.now(), days), false)
       else agent.waiting.add(url)
@@ -308,7 +363,10 @@ export const register: Register = (on, options) => {
     for (const raw of citedUrls(input)) {
       const url = publicUrl(raw, hidden)
       if (url === undefined) continue
-      pageOf(agent, url).isReminded = true
+      const page = pageOf(agent, url)
+      page.isReminded = true
+      // The new note replaces what the lookup found, also a stale note.
+      page.lookup = {}
       agent.waiting.delete(url)
     }
     return ran
@@ -317,12 +375,14 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     if (e.agentId === undefined) return done
-    const agent = agents.get(e.agentId)
-    const urls = [...(agent?.waiting ?? [])]
-    agent?.waiting.clear()
-    if (e.reason !== 'answer' || urls.length === 0) return done
+    const waiting = agents.get(e.agentId)?.waiting
+    // After any other end, the agent can go on, so its pages wait.
+    if (e.reason !== 'answer' || !waiting?.size) return done
+    const urls = [...waiting]
     const text = reminder(urls, expiry(await $.clock.now(), days), true)
-    await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+    const row = await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+    if (row.deny !== undefined) return done
+    for (const url of urls) waiting.delete(url)
     countAdded($, text.length)
     return done
   }).catch(($, e, next) => next(e))

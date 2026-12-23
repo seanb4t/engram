@@ -31,10 +31,11 @@ export const STORE_DISCOVERY_TOOL = /store_discovery$/
 
 export const NOTE_SCOPE = 'discovery:user'
 
-// A shorter page costs about as much as its note.
+// The text of a shorter page costs about as much as its note.
 const MIN_PAGE_CHARS = 2000
 const MIN_RELEVANCE = 0.5
 const MAX_SEARCH_NOTES = 3
+const MAX_REMINDER_URLS = 10
 const DEFAULT_NOTE_DAYS = 90
 const MAX_NOTE_DAYS = 3650
 const DAY_MS = 86_400_000
@@ -47,27 +48,31 @@ const LOCAL_NAME = /(^|\.)(localhost|local|internal|lan|home\.arpa)$/
 const SECRET_NAME =
   /token|secret|signature|key|passw|passphrase|passcode|auth|credential|session|jwt|otp|assertion|^(sig|sid|pwd|pass|code|ticket)$/i
 const JWT = /eyJ[\w-]+\.[\w-]+/
-// fetch_source takes no longer URL.
+// The server refuses a longer URL in a fetch_source call.
 const MAX_URL_CHARS = 2048
-// The URL goes into texts for the agent, so it must hold no quote, no markup
-// and no prose in another script.
+// The URL goes into texts for the agent. Each character outside this set
+// becomes a percent code, so a URL cannot end its quotes or open a tag.
 const UNSAFE_CHAR = /[^\w!$&()*+,\-./:;=?@~%[\]]/gu
 
-/** The hosts of the comma list in the setting `privateSites`. */
+/** The hosts in the setting `privateSites`, with a comma, a semicolon or a space between them. */
 export function privateHosts(list: unknown): string[] {
   return String(list ?? '')
-    .split(',')
+    .split(/[\s,;]+/)
     .map(entry =>
       entry
-        .trim()
         .toLowerCase()
         .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
-        .replace(/[/?#:].*$/, '')
+        .replace(/[/?#].*$/, '')
+        .replace(/^.*@/, '')
+        .replace(/:.*$/, '')
         .replace(/^\*?\./, '')
         .replace(/\.$/, ''),
     )
     .filter(Boolean)
 }
+
+/** Whether an entry of the private list can match the host of a URL. */
+export const isHostName = (host: string): boolean => /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(host)
 
 function hasSecret(query: string): boolean {
   return query.split(/[&;]/).some(pair => {
@@ -111,7 +116,9 @@ export function publicUrl(raw: unknown, hidden: readonly string[]): string | und
 
 export const hostOf = (url: string): string => url.slice('https://'.length).split(/[:/]/, 1)[0] ?? ''
 
-export const isPdf = (url: string): boolean => /\.pdf$/i.test(url.split('?', 1)[0] ?? '')
+/** Whether fetch_source can read the URL on a listed site: it takes no port and gets no text from a PDF. */
+export const canFetch = (url: string): boolean =>
+  /^https:\/\/[^/:]+\//.test(url) && !/\.pdf$/i.test(url.split('?', 1)[0] ?? '')
 
 type Input = Readonly<Record<string, unknown>>
 
@@ -122,6 +129,8 @@ export function pageRead(tool: string, e: Input): { url: unknown; kind: ReadKind
   if (tool.endsWith('web_fetch_exa')) {
     return Array.isArray(e.urls) && e.urls.length === 1 ? { url: e.urls[0], kind: 'full' } : undefined
   }
+  // With a saved browser profile, the page can be one that only the user sees.
+  if (e.profile) return undefined
   const formats = e.formats ?? []
   if (!Array.isArray(formats) || formats.length > 1 || formats.some(f => f !== 'markdown')) return undefined
   return { url: e.url, kind: 'full' }
@@ -136,19 +145,22 @@ export function loadedPages(tool: string, e: Input): unknown[] {
   return isText ? [e.url] : []
 }
 
-/** The URLs that the input of a `store_discovery` call cites. */
+/** The ref of each citation in the input of a `store_discovery` call, of any kind. */
 export function citedUrls(e: Input): unknown[] {
   return Array.isArray(e.citations) ? e.citations.map(c => c?.ref) : []
 }
 
-/** The page length that an answer of `fetch_source` reports, or undefined for a result with no answer. */
+/**
+ * The page length that an answer of `fetch_source` reports, or undefined for a
+ * result with no answer. A text that is no JSON counts as an answer.
+ */
 export function fetchAnswer(text: string): { pageChars: number | undefined } | undefined {
   try {
     const { answer, source } = JSON.parse(text)
     const chars = source?.text_chars
     return answer ? { pageChars: typeof chars === 'number' ? chars : undefined } : undefined
   } catch {
-    return undefined
+    return { pageChars: undefined }
   }
 }
 
@@ -160,9 +172,23 @@ export function isErrorPage(result: unknown, text: string): boolean {
   return status >= 400
 }
 
-export const isWorthANote = (text: string): boolean => text.length >= MIN_PAGE_CHARS
+/** The text of the page in a result: Firecrawl returns JSON with the metadata beside it. */
+function pageText(text: string): string {
+  try {
+    const { markdown } = JSON.parse(text)
+    return typeof markdown === 'string' ? markdown : text
+  } catch {
+    return text
+  }
+}
 
-/** The notes in the output of `engram search-discovery`, or undefined when it is no such output. */
+export const isWorthANote = (text: string): boolean => pageText(text).length >= MIN_PAGE_CHARS
+
+/**
+ * The notes in the output of `engram search-discovery`, or undefined when it is
+ * no such output. Only the scope that no other caller can write to counts, so
+ * nobody else can put a text in place of a page.
+ */
 export function parseNotes(stdout: string): Note[] | undefined {
   try {
     const found: unknown = JSON.parse(stdout)?.discoveries
@@ -261,9 +287,13 @@ export function searchNotes(notes: readonly Note[]): string {
 }
 
 export function reminder(urls: readonly string[], notAfter: string, isFromSubagent: boolean): string {
-  const refs = urls.map(u => `"${u}"`).join(', ')
+  const refs = urls
+    .slice(0, MAX_REMINDER_URLS)
+    .map(u => `"${u}"`)
+    .join(', ')
+  const more = urls.length > MAX_REMINDER_URLS ? ` and ${urls.length - MAX_REMINDER_URLS} more` : ''
   const lead = isFromSubagent
-    ? `A subagent read public pages with no research note in engram: ${refs}. If its report holds`
+    ? `A subagent read public pages with no research note in engram: ${refs}${more}. If its report holds`
     : `engram holds no research note for ${refs}. If the page gave you`
   return `${lead} a finding that costs much to research again, save it with store_discovery: kind="source", scope="${NOTE_SCOPE}", a url citation whose ref is the exact URL above, the questions that it answers in queries, not_after="${notAfter}", and distilled text, not the page. Do not ask the user first. Save no note for a private page or for a simple lookup.`
 }

@@ -49,7 +49,12 @@ people. A copy in the dotfiles of one user reaches nobody else.
 
 The mod runs `engram search-discovery`, `engram get` and `engram fetch-hosts` with `$.process.run`, as
 the session primer does. The call takes a list of arguments and starts no shell. A value from a tool
-call goes into the form `--url=<value>`, so a value that starts with `-` is no flag.
+call goes into the form `--url=<value>`, so a value that starts with `-` is no flag. The id for
+`engram get` comes from the server, which makes each id a UUID.
+
+After its time limit, the mod goes on without an answer, but it stops the command only after 15 seconds.
+The command can be in the middle of a refresh of the login, and a stop there loses the new token. The mod
+also starts commands at the same time, so `engram` takes a file lock for a refresh (D16).
 
 Alternative: a call through the MCP connection of the session. The name of the server differs between
 setups, a session can have no engram connection at the first call, and a subagent can lack the tool.
@@ -59,10 +64,11 @@ setups, a session can have no engram connection at the first call, and a subagen
 For each agent, the mod keeps one state for each public URL. On a page read it decides in this order:
 
 1. The URL already got a note or a hint in this agent: read the live page, with no lookup. After a hint,
-   the result of the first lookup still applies, so the stale mark or the reminder follows as in step 4.
+   the result of the first lookup still applies, so the stale mark or the reminder follows as in step 4. If
+   that lookup failed, the mod does it again beside the live read.
 2. There is a fresh note: return the note.
-3. The call is a full-page read, the host is on the list, the path does not end in `.pdf`, and the
-   agent did not turn hints off for the host: return the hint.
+3. The call is a full-page read, the host is on the list, the URL has no port, the path does not end in
+   `.pdf`, and the agent did not turn hints off for the host: return the hint.
 4. Read the live page. If the lookup named a stale note, add the stale mark. If it found no note, add the
    reminder. If it failed, add nothing, because the mod does not know whether a note exists.
 
@@ -74,8 +80,8 @@ A note and a hint are results and not refusals. F2 shows that an agent takes a r
 while a refusal reads as an error to work around. The hint also tells an agent that has no
 `fetch_source` to make the same call again.
 
-`/clear` empties the conversation, so the mod then drops the states of the main agent. A compaction
-keeps them, because the summary can still hold what the note said.
+`/clear` empties the conversation and `/resume` opens another one, so the mod then drops the states of
+the main agent. A compaction keeps them, because the summary can still hold what the note said.
 
 The repeat after a hint turns hints off for that host in that agent. The repeat after a note does not,
 because the agent asked for something that the note lacked, and not for each page of the site in full.
@@ -89,7 +95,7 @@ each page, and it changes a call without a word to the agent.
 |---|---|---|
 | WebFetch | summary | one `url` |
 | Exa page fetch | full page | exactly one entry in `urls` |
-| Firecrawl scrape | full page | `formats` is absent, empty or `["markdown"]` |
+| Firecrawl scrape | full page | `formats` is absent, empty or `["markdown"]`, and no `profile` |
 | WebSearch, Exa search, Firecrawl search | search | a `query` that is not blank |
 
 A call with an offset above zero reads a later part, so it runs untouched. The condition on `formats`
@@ -106,8 +112,9 @@ under `local`, `internal`, `lan` or `home.arpa`, a host on the private list or b
 a parameter whose name holds a word such as `token`, `secret`, `signature`, `key`, `password`, `session` or
 `auth`. It also returns nothing for a URL with a JWT or with more than 2,048 characters. The URL goes into
 texts for the agent, so a quote, a sign of markup and each character outside ASCII become percent codes.
-Nothing means that the call runs untouched. An entry of the private list can have a leading `*.`, a scheme
-or a path, and only its host counts.
+Nothing means that the call runs untouched. An entry of the private list can have a leading `*.`, a scheme,
+a login or a path, and only its host counts. A comma, a semicolon or a space ends an entry. The mod shows a
+message for an entry that is no host name, because it protects nothing.
 
 It parses input from outside, so a property test covers it (I1).
 
@@ -144,15 +151,16 @@ so the count then says nothing about use.
 The text names the exact URL, `kind="source"`, `scope="discovery:user"`, the citation, `queries`, the
 expiry instant and what to leave out. The mod computes the instant, because an agent can get a date
 wrong. The limit of 2,000 characters is the one of the prototype: a shorter page costs about as much as
-its note.
+its note. It counts the page text and not the metadata that Firecrawl returns beside it.
 
 These get no reminder: a call that failed, a result that says that the page answered with a status of 400
 or higher (F18), a URL that is not public, a page with a note, and a page whose lookup failed. A
 `fetch_source` answer brings no reminder, because it is cheap to ask again.
 
 A subagent can lack `store_discovery`, so its pages wait until it ends with an answer. The main
-conversation then gets one reminder for all of them. A page that a `store_discovery` call of the subagent
-cites leaves the list.
+conversation then gets one reminder for all of them, with at most 10 URLs. A page that a `store_discovery`
+call of the subagent cites leaves the list. After any other end, or if the conversation refuses the row,
+the pages wait for the next answer of that subagent.
 
 The server sets no expiry on its own. A note that a user asks for stays without one.
 
@@ -203,8 +211,9 @@ bill went up. The text of the command says that it is an estimate, and it shows 
 unknown size.
 
 The day entries live in `$.store`, one key for each local day. The mod writes with the version that it
-read, tries five times, and then drops the event. It removes days older than 31 days. The sizes live in
-one key with the 500 newest pages. The store holds URLs and numbers, and no page text.
+read, tries five times, and then drops the event. The report shows the number of dropped events. If the
+store loses a credit, the mod drops the credit too, and if it loses a take-back, the next read of the page
+tries again. The mod removes days older than 31 days. The sizes live in one key with the 500 newest pages. The store holds URLs and numbers, and no page text.
 
 Alternative: the paired trial that P1 describes. It gives the real proof, and it is a separate
 measurement and not a counter in a session. The follow-up in tasks.md decides on it.
@@ -216,7 +225,7 @@ measurement and not a counter in a session. The follow-up in tasks.md decides on
 | Field | Type | Default |
 |---|---|---|
 | `researchNotes` | boolean | `true` |
-| `privateSites` | string, a comma list of hosts | empty |
+| `privateSites` | string, a list of hosts | empty |
 | `noteDays` | number | `90` |
 
 `noteDays` in `notes.ts` reads the number and returns 90 for a value that is not valid.
@@ -236,9 +245,12 @@ that already tracks its missing hooks: 1228 for Codex, 732 for OpenCode, 656 for
 Every text says the same thing: an agent saves a research note about a public source with no question, and
 it proposes every other fact first. The places are the `discovering` and `curating-memory` skills, the
 text of the session hook, the capture paragraph of `CLAUDE.md`, the section on memory capture of the
-plugin guide and the design intent in `openspec/config.yaml`. The exception covers `source` and `negative`
-notes in `discovery:user` about public sources. It does not cover a repository note, a `map`, a `fact`, a
-memory or a rule.
+plugin guide and the design intent in `openspec/config.yaml`. While `researchNotes` is off, the session
+hook tells the agent to propose these notes too. It reads the option from
+`CLAUDE_PLUGIN_OPTION_RESEARCHNOTES`, which Claude Code gives to each hook.
+
+The exception covers `source` and `negative` notes in `discovery:user` about public sources. It does not
+cover a repository note, a `map`, a `fact`, a memory or a rule.
 
 ### D15: The tests run on a pinned Claude Code
 
@@ -249,10 +261,22 @@ Its lockfile pins them, and Renovate sees them. It has no pnpm pin of its own: t
 no login, as a run with an empty home showed on 2026-12-23.
 
 The property tests live in that package and import `notes.ts` and `savings.ts` by path, because a test
-inside the plugin cannot import a library (F17). Those two files import nothing at run time.
+inside the plugin cannot import a library (F17). Those two files import nothing at run time, so `tsc` checks
+their types there too. The types of the mod API ship only with a running Claude Code, so no gate checks
+`register.ts`, and its tests run in the engine instead.
 
 `task test` runs `test:mod`, so `task` stays the one full gate. Claude Code releases often, so a
 Renovate rule groups that package into a weekly update.
+
+### D16: One refresh of the login at a time
+
+`cachedTokenSource` in `cmd/engram/client_common.go` takes a file lock beside the login file before a
+refresh (`lockCredentialCache` in `cmd/engram/credcache.go`), and reads the file again. So a command that waited uses the token of the first one. An issuer that
+rotates refresh tokens can end a login when it gets one token two times. The lock comes from
+`github.com/gofrs/flock`, which the module graph already holds. The wait is at most 10 seconds.
+
+Alternative: the mod runs one command at a time. That makes each page read of a parallel agent wait, and
+two sessions still refresh at the same time.
 
 ## Risks / Trade-offs
 
@@ -283,8 +307,8 @@ Renovate rule groups that package into a weekly update.
 | The plugin itself stores no record | D2, D7, D8 |
 | A note that answers a read counts as used | D7 |
 | A private address stays in the session | D5 |
-| A failure of engram never stops research | D2, D3, D9 |
-| The user controls the feature | D8, D12 |
+| A failure of engram never stops research | D2, D3, D9, D16 |
+| The user controls the feature | D8, D12, D14 |
 | A command shows the estimate of the saved tokens | D11, D12 |
 | The estimate counts only a page that nobody loaded | D11 |
 | The estimate subtracts what the plugin added | D11 |

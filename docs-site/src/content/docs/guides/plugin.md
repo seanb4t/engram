@@ -120,14 +120,14 @@ Both paths say whether the client enforces the rules. The hook gives prime the c
 
 A mod is a part of a plugin that runs inside Claude Code and can change a tool call. The mod of this plugin makes Claude pay one time for a page, so that a later session reads a short note in place of the page. A research note is a record that you or Claude stored about a web page, with the text that answers a question. Only you can read the notes that the mod uses.
 
-The mod needs Claude Code 2.1.287 or later, and the `engram` binary with a login, as [the primer path](#sessionstart-hook--memory-recall) does. An older Claude Code ignores the mod. If the binary is missing, fails or answers too late, each call runs as without the mod.
+The mod needs Claude Code 2.1.287 or later, and the `engram` binary with a login, as [the primer path](#sessionstart-hook--memory-recall) does. An older Claude Code ignores the mod. If the binary is missing, fails or answers too late, each call runs as without the mod. The wait for the binary is at most 1.5 seconds for a page and 4 seconds for a search.
 
 When Claude reads one web page with WebFetch, Exa or Firecrawl, the mod does one of these:
 
 - If a fresh note cites the page, Claude gets the note in place of the page. If Claude makes the same call again, it gets the live page.
-- If Claude asks Exa or Firecrawl for the full page, and your server fetches that site, Claude gets a short text that names the `fetch_source` tool. That tool returns only an answer to a question. If Claude makes the same call again, it gets the full page, and the mod names the tool no more for that site.
-- If no note exists, Claude gets the page. A page of 2,000 characters or more also brings one reminder to save a note.
-- If the source of the note changed, Claude gets the page and a line that names the old note.
+- If Claude asks Exa or Firecrawl for the full page, and your server fetches that site, Claude gets a short text that names the `fetch_source` tool. That tool returns only an answer to a question. If Claude makes the same call again, it gets the full page, and the mod names the tool no more for that site in that conversation. A PDF and a URL with a port never get this text.
+- If no note exists, Claude gets the page. A result with 2,000 characters of text or more also brings one reminder to save a note. For WebFetch, that text is the summary that it returns, and not the page.
+- If the server marked the source of the note as changed, gone or not verified, Claude gets the page and a line that names the old note.
 
 When Claude searches the web, the search runs as always. The mod adds up to three of your notes that match the query. This needs a server with the reranker (`ENGRAM_SEARCH_RANKER=jev`, see [Configure](/guides/configure/)). Without it, a search is unchanged.
 
@@ -140,24 +140,35 @@ Change the settings of the plugin in the `/config` menu of Claude Code:
 | Setting | Default | Meaning |
 |---|---|---|
 | `researchNotes` | on | Turns the whole mod off or on. While it is off, only the `/engram-savings` command stays. |
-| `privateSites` | empty | Hosts that the mod never looks up, with a comma between them. An entry also covers each host below it. |
+| `privateSites` | empty | Hosts that the mod never looks up, with a comma or a space between them. An entry also covers each host below it. At the start of a session, Claude Code shows a message for an entry that is no host. |
 | `noteDays` | 90 | The number of days until a new note expires, from 1 to 3650. |
 
 ### What leaves the computer
 
-The mod sends the URL of a page read and the query of a web search to your engram server, and to no other service. It sends no URL that holds a login or a secret such as a token, no IP address, no local host name and no host on your list of private sites. Claude Code, Exa or Firecrawl still get the URL or the query as before.
+The mod sends the URL of a page read and the query of a web search to your engram server, and to no other service. The server sends the query on to its embedding model, and to its reranker if you turned that on. Claude Code, Exa or Firecrawl still get the URL or the query as before.
 
-A page behind a login can have an ordinary URL, and the mod cannot tell. Put such a site into `privateSites`.
+The mod does not send a URL in these cases:
+
+- The URL holds a user name or a password before the host.
+- The query part has a parameter with a name such as `token`, `key`, `password`, `signature` or `session`.
+- The URL holds a JSON web token, or has more than 2,048 characters.
+- The host is an IP address, has no dot, or ends in `local`, `localhost`, `internal`, `lan` or `home.arpa`.
+- The host is on your list in `privateSites`, or below an entry of it.
+- The call uses a saved browser profile of Firecrawl.
+
+The mod sends every other URL. It cannot see a secret in the path, such as the one in a link that resets a password, and it cannot see that a page is behind a login or that a name such as `wiki.corp` is internal. Put such a site into `privateSites`.
+
+The mod sends each search query as it is. `privateSites` has no effect on a query. To keep queries on this computer and with your search service, turn `researchNotes` off.
 
 ### The savings report
 
-Run `/engram-savings` to see an estimate for the last 30 days on this computer: the pages that Claude did not load, the tokens avoided, the tokens that the mod added, and the net. The numbers are an estimate at four characters for each token. They are not your bill. A page that Claude loaded after all counts as zero, and so does a page of unknown size.
+Run `/engram-savings` to see an estimate for the last 30 days on this computer: the pages that Claude did not load, the tokens avoided, the tokens that the mod added, and the net. The numbers are an estimate at four characters for each token. They are not your bill. A page that Claude loaded after all does not count. A page of unknown size counts as a page with zero tokens. A page counts with at most 50,000 characters. If the plugin could not store some numbers, the report says how many.
 
 The report uses numbers and page URLs that the mod keeps on this computer. It keeps no page text.
 
 ## Memory capture
 
-Claude saves a research note about a public source with no question to you. The note goes into your private scope `discovery:user`. For every other fact, the plugin sends no reminder, and the `curating-memory` skill holds the rule for a store:
+Claude saves a research note about a public source with no question to you. The note goes into your private scope `discovery:user`. If you turn `researchNotes` off, Claude asks first for these notes too. For every other fact, the plugin sends no reminder, and the `curating-memory` skill holds the rule for a store:
 
 - A fact that already has a home does not go to engram. A home is a place that a later session reads when it works in that area: a spec, a design, the code, an instruction file or an open issue.
 - Claude stores a fact at once only when you ask it to remember something.

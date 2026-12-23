@@ -46,6 +46,7 @@ title as the name of its subtest.
 - [x] 6.1 Run the combined plugin in a real session with `--plugin-dir` against a server of this branch with the fetch on. Read a listed page, repeat the call, read a page with no note, store the note, read that page in a second session, and run `/engram-savings`. Compare the report with the lengths in the transcripts, and write both into the pull request body. Verify with `task test:mod`. Covers: none
 - [x] 6.2 Open a GitHub issue with the label `kind:followup` for a second count of the research tokens two weeks after the release. It holds the baseline of proposal.md, and it asks for the number of notes, their access counts, and a choice between a sweep of unused notes and a paired trial. Name it in the pull request body. Verify with `gh issue list --search "research tokens in:title" --state open`. Covers: none
 - [x] 6.3 Run the full gates, and add a release note for the names that proposal.md lists under Compatibility. Verify with `task`. Covers: none
+- [x] 6.4 Correct the findings of the suite review: the refresh lock of design.md D16, the lost events and credits of D11, the second lookup of D3, the text length of D8, the private list of D5, the option in the session hook of D14, the type check of D15, and the tests that the review missed. Correct the guide about what leaves the computer. Verify with `task`. Verify by a read of `docs-site/src/content/docs/guides/plugin.md`: a user learns which URLs and queries go to the server. Covers: none
 
 ## Post-merge
 

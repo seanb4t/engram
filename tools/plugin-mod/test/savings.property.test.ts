@@ -1,7 +1,7 @@
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
 
-import { add, avoid, type Day, load, newCredit, toDay } from '../../../skill/engram/hooks/research/savings'
+import { add, avoid, type Day, dayKey, load, newCredit, toDay } from '../../../skill/engram/hooks/research/savings'
 
 const DAYS = ['day:2026-12-22', 'day:2026-12-23']
 
@@ -14,6 +14,11 @@ const event = fc.oneof(
   }),
   fc.record({ kind: fc.constant('load' as const) }),
 )
+
+test('dayKey pads the month and the day, so that the keys sort by date', () => {
+  expect(dayKey(new Date(2026, 2, 5, 12).getTime())).toBe('day:2026-03-05')
+  expect(dayKey(new Date(2026, 2, 5, 12).getTime(), 5)).toBe('day:2026-02-28')
+})
 
 test('a loaded page has no credit, and no page has more than 50,000 characters', async () => {
   await fc.assert(

@@ -28,11 +28,14 @@ const NOTE = {
   notice: NOTICE,
   stale_reason: '',
   relevance: 0.9,
-  isHidden: false,
   citations: [{ kind: 'url', ref: PAGE }],
 }
 type Stored = Omit<typeof NOTE, 'relevance'> & { relevance?: number }
 const cites = (ref: string) => [{ kind: 'url', ref }]
+const ok = (out: unknown): Run => ({ exitCode: 0, stdout: JSON.stringify(out), stderr: '' })
+/** Answers each lookup with these notes, also with ones that the server leaves out. */
+const finds = (notes: unknown[]) => (argv: readonly string[]) =>
+  argv[1] === 'search-discovery' ? ok({ discoveries: notes }) : undefined
 
 /** Stands for the server, the web and the terminal, and records what reaches them. */
 function world(
@@ -43,18 +46,20 @@ function world(
     isFetchOff?: boolean
     page?: string
     pageResult?: any
+    isToolError?: boolean
+    toolEnd?: Promise<void>
     store?: Record<string, unknown>
     lostRaces?: number
+    isStoreDown?: boolean
+    isAppendDown?: boolean
     run?: (argv: readonly string[]) => Run | Promise<Run> | undefined
   } = {},
 ) {
-  const seen = { argv: [] as string[][], live: [] as string[], rows: [] as string[], commands: [] as string[], page: has.page ?? 'x'.repeat(8000) }
-  const ok = (out: unknown): Run => ({ exitCode: 0, stdout: JSON.stringify(out), stderr: '' })
-
+  const seen = { argv: [] as string[][], live: [] as string[], rows: [] as string[], commands: [] as string[], toasts: [] as string[], page: has.page ?? 'x'.repeat(8000) }
   function answer(argv: readonly string[]): Run {
     const flag = (name: string) => argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3)
     const newest = (has.notes ?? [])
-      .filter(n => !n.isHidden && (!flag('scope') || n.scope === flag('scope')))
+      .filter(n => !flag('scope') || n.scope === flag('scope'))
       .filter(n => !flag('url') || n.citations.some(c => c.ref === flag('url')))
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
     if (argv[1] === 'search-discovery') return ok({ discoveries: newest.slice(0, Number(flag('k') ?? 8)) })
@@ -71,6 +76,7 @@ function world(
     return e.isVersioned ? { value, version } : { value }
   })
   on('store.set', (_, e) => {
+    if (has.isStoreDown) throw new Error('the store is down')
     const { version } = kept.get(e.key) ?? { version: 0 }
     if (e.ifVersion !== version || (e.key === TODAY && lostRaces-- > 0)) return { value: { isSet: false, version } }
     kept.set(e.key, { value: e.value, version: version + 1 })
@@ -85,7 +91,10 @@ function world(
     seen.argv.push([...e.argv])
     return { value: { isStdoutTruncated: false, isStderrTruncated: false, ...(await (has.run?.(e.argv) ?? answer(e.argv))) } }
   })
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', (_, e) => {
+    seen.toasts.push(JSON.stringify(e))
+    return { value: undefined }
+  })
   on('command.register', (_, e) => {
     seen.commands.push(e.name)
     return { value: { command: e.name } }
@@ -94,22 +103,24 @@ function world(
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('session.append', (_, e, next) => {
+    if (has.isAppendDown) return { deny: 'another plugin refused the row' } as never
     seen.rows.push((e.message.content as unknown as { text: string }[]).map(b => b.text).join(''))
     return next(e)
   })
-  on('tool.call', (_, e) => {
+  on('tool.call', async (_, e) => {
     seen.live.push(String(e.tool))
-    return { result: has.pageResult ?? seen.page, text: seen.page } as never
+    await has.toolEnd
+    return { result: has.pageResult ?? seen.page, text: seen.page, ...(has.isToolError && { isError: true }) } as never
   })
   const verbs = () => seen.argv.map(a => a[1])
-  return { ...seen, seen, clock, verbs, kept }
+  return { ...seen, seen, has, clock, verbs, kept }
 }
 
 type World = ReturnType<typeof world>
 
 const READS = ['search-discovery', 'get', 'fetch-hosts']
 
-/** A test that also asserts that the mod ran no command that writes (design.md, I3). */
+/** A test that also asserts that the mod ran only the commands of READS, so it stored no record. */
 function scenario(
   name: string,
   has: Parameters<typeof world>[1] & { options?: Record<string, unknown> },
@@ -132,8 +143,8 @@ const askServer = ($: Engine, url: string) =>
   call($, { tool: 'mcp__engram__fetch_source', url, question: 'What is the limit?' })
 const store = ($: Engine, input: object, agentId?: string) =>
   call($, { tool: 'mcp__engram__store_discovery', ...input, ...(agentId && { agentId }) })
-const endTurn = ($: Engine, reason: 'answer' | 'aborted', agentId = 'a1') =>
-  $.turn.complete({ answer: 'r', durationMs: 1, isAborted: reason === 'aborted', turnId: 't', agentId, reason })
+const endTurn = ($: Engine, reason: 'answer' | 'aborted' | 'error' | 'refusal', agentId = 'a1') =>
+  $.turn.complete({ answer: 'r', durationMs: 1, isAborted: reason === 'aborted', turnId: 't', agentId, reason } as never)
 const savings = async ($: Engine) =>
   (await $.command.run({ command: 'engram-savings', args: '' } as never) as { text: string }).text
 
@@ -151,6 +162,7 @@ describe('a fresh note answers a page read', () => {
       expect(said(ran)).toContain(part)
     }
     expect(w.live).toEqual([])
+    expect(w.argv[0]).toEqual(['engram', 'search-discovery', `--url=${PAGE}`, '--k=1000', '--output=json'])
   })
 
   scenario('each tool gets the note in its own shape', { notes: [NOTE] }, async $ => {
@@ -162,6 +174,18 @@ describe('a fresh note answers a page read', () => {
     'two fresh notes cite the page',
     { notes: [NOTE, { ...NOTE, content: 'newer', created_at: '2026-12-22T00:00:00Z' }] },
     async $ => expect(said(await webFetch($))).toContain('newer'),
+  )
+
+  scenario(
+    'a fresh note and a newer stale one',
+    { notes: [NOTE, { ...NOTE, content: 'newer', created_at: '2026-12-22T00:00:00Z', stale_reason: 'gone' }] },
+    async $ => expect(said(await webFetch($))).toContain(NOTE.content),
+  )
+
+  scenario(
+    'a note that never raises its access count in time',
+    { notes: [NOTE], run: argv => (argv[1] === 'get' ? new Promise<Run>(() => {}) : undefined) },
+    async $ => expect(said(await webFetch($))).toContain(NOTE.content),
   )
 
   scenario('a stale note', { notes: [{ ...NOTE, stale_reason: 'changed' }] }, async ($, w) => {
@@ -193,12 +217,12 @@ describe('a fresh note answers a page read', () => {
   )
 
   for (const [name, note] of [
-    ['an archived, superseded or expired note', { ...NOTE, isHidden: true }],
     ['a note of another caller', { ...NOTE, scope: 'discovery:repo:github.com/a/b' }],
     ['a note of another kind', { ...NOTE, kind: 'fact' }],
     ['a note that cites a longer URL', { ...NOTE, citations: cites(`${PAGE}/two`) }],
+    ['a note with no notice that it is external data', { ...NOTE, notice: '' }],
   ] as const) {
-    scenario(name, { notes: [note] }, async ($, w) => {
+    scenario(name, { run: finds([note]) }, async ($, w) => {
       const ran = await webFetch($)
       expect(w.live).toHaveLength(1)
       expect(said(ran) + extra(ran)).not.toContain(NOTE.content)
@@ -257,12 +281,14 @@ describe('a repeated call reads the live page', () => {
     },
   )
 
-  scenario('a new conversation after /clear', { notes: [NOTE] }, async ($, w) => {
-    await webFetch($)
-    await $.session.end({ reason: 'clear', sessionId: 's' } as never)
-    expect(said(await webFetch($))).toContain(NOTE.content)
-    expect(w.live).toHaveLength(0)
-  })
+  for (const reason of ['clear', 'resume']) {
+    scenario(`a new conversation after /${reason}`, { notes: [NOTE] }, async ($, w) => {
+      await webFetch($)
+      await $.session.end({ reason, sessionId: 's' } as never)
+      expect(said(await webFetch($))).toContain(NOTE.content)
+      expect(w.live).toHaveLength(0)
+    })
+  }
 
   scenario('another agent of the session', { notes: [NOTE] }, async $ => {
     await webFetch($)
@@ -282,6 +308,7 @@ describe('a full-page read of a listed site names the fetch of the server', () =
     ['a site that is not listed', ['docs.github.com'], PAGE],
     ['a subdomain of a listed site', ['github.com'], 'https://gist.github.com/a'],
     ['a PDF on a listed site', ['docs.github.com'], 'https://docs.github.com/a.PDF?x=1'],
+    ['a port on a listed site', ['docs.github.com'], 'https://docs.github.com:8443/a'],
   ] as const) {
     scenario(name, { hosts: [...hosts] }, async ($, w) => {
       expect(said(await scrape($, url))).toBe(w.seen.page)
@@ -315,6 +342,22 @@ describe('a full-page read of a listed site names the fetch of the server', () =
 })
 
 describe('the hint stops after an agent asked for a full page', () => {
+  scenario(
+    'a repeat after a note keeps the hints',
+    { hosts: ['docs.github.com'], notes: [{ ...NOTE, citations: cites(LISTED) }] },
+    async $ => {
+      await scrape($, LISTED)
+      await scrape($, LISTED)
+      expect(said(await scrape($, `${LISTED}/two`))).toContain('fetch_source')
+    },
+  )
+
+  scenario('a WebFetch after a hint keeps the hints', { hosts: ['docs.github.com'] }, async $ => {
+    await scrape($, LISTED)
+    await webFetch($, LISTED)
+    expect(said(await scrape($, `${LISTED}/two`))).toContain('fetch_source')
+  })
+
   scenario('a second page of the site, and another site', { hosts: ['docs.rs', 'docs.github.com'] }, async ($, w) => {
     await scrape($, 'https://docs.rs/a')
     await scrape($, 'https://docs.rs/a')
@@ -330,6 +373,7 @@ describe('only a read of one page as text is changed', () => {
     ['text and a screenshot', { tool: FIRECRAWL, url: PAGE, formats: ['markdown', 'screenshot'] }],
     ['several pages in one call', { tool: EXA, urls: [PAGE, 'a', 'b', 'c', 'd'].map(u => (u === PAGE ? u : `${PAGE}/${u}`)) }],
     ['a later part of a page', { tool: 'WebFetch', url: PAGE, prompt: 'x', offset: 10 }],
+    ['a page in a saved browser profile', { tool: FIRECRAWL, url: PAGE, profile: { name: 'work' } }],
   ] as const) {
     scenario(name, { notes: [NOTE] }, async ($, w) => {
       const ran = await call($, input)
@@ -350,6 +394,17 @@ describe('a search also names matching notes', () => {
     expect(w.argv[0]).toContain('--scope=discovery:user')
   })
 
+  for (const tool of [
+    'mcp__exa__web_search_exa',
+    'mcp__exa__web_search_advanced_exa',
+    'mcp__firecrawl__firecrawl_search',
+    'mcp__gateway__firecrawl-firecrawl_developer_search',
+  ]) {
+    scenario(`a search with ${tool}`, { notes: [NOTE] }, async $ =>
+      expect(extra(await call($, { tool, query: 'request limit' }))).toContain('abcdefghjk'),
+    )
+  }
+
   scenario('a matching negative note', { notes: [{ ...NOTE, kind: 'negative', citations: [] }] }, async ($, w) => {
     expect(extra(await search($))).toContain('an earlier search found nothing')
     expect(w.live).toHaveLength(1)
@@ -369,9 +424,10 @@ describe('a search also names matching notes', () => {
     ['a server with no reranker', [{ ...unranked, score: 0.9 }]],
     ['no matching note', []],
     ['a relevance below the limit', [ranked('abcdefghjk', 0.49)]],
-    ['hidden notes and notes of others', [{ ...NOTE, isHidden: true }, { ...NOTE, scope: 'discovery:repo:github.com/a/b' }]],
-  ] as [string, Stored[]][]) {
-    scenario(name, { notes }, async ($, w) => {
+    ['a note of another scope', [{ ...NOTE, scope: 'discovery:repo:github.com/a/b' }]],
+    ['a discovery of another kind', [{ ...NOTE, kind: 'fact' }]],
+  ] as [string, unknown[]][]) {
+    scenario(name, { run: finds(notes) }, async ($, w) => {
       const ran = await search($)
       expect(said(ran)).toBe(w.seen.page)
       expect(extra(ran)).toBe('')
@@ -415,6 +471,44 @@ describe('a page with no note brings one reminder', () => {
     expect(extra(await webFetch($))).toBe(''),
   )
 
+  for (const [length, count] of [[1999, 0], [2000, 1]] as const) {
+    scenario(
+      `a page with ${length} characters and long metadata from Firecrawl`,
+      { page: JSON.stringify({ markdown: 'x'.repeat(length), metadata: { statusCode: 200, title: 'y'.repeat(3000) } }) },
+      async $ => expect((await scrape($)).context ?? []).toHaveLength(count),
+    )
+  }
+
+  let looked = 0
+  scenario(
+    'a page whose first lookup failed before the hint',
+    {
+      hosts: ['docs.github.com'],
+      run: argv => (argv[1] === 'search-discovery' && looked++ === 0 ? { exitCode: 1, stdout: '', stderr: 'down' } : undefined),
+    },
+    async $ => {
+      expect(said(await scrape($, LISTED))).toContain('fetch_source')
+      expect(extra(await scrape($, LISTED))).toContain(`"${LISTED}"`)
+    },
+  )
+
+  scenario('a call that failed', { isToolError: true, page: 'e'.repeat(3000), store: { sizes: [] } }, async ($, w) => {
+    for (const ran of [await webFetch($), await scrape($, `${PAGE}/two`)]) expect(extra(ran)).toBe('')
+    await savings($)
+    expect(w.kept.get('sizes')?.value).toEqual([])
+  })
+
+  scenario(
+    'a stale note that the agent replaced',
+    { hosts: ['docs.github.com'], notes: [{ ...NOTE, stale_reason: 'changed', citations: cites(LISTED) }] },
+    async $ => {
+      await scrape($, LISTED)
+      expect(extra(await scrape($, LISTED))).toContain('supersedes')
+      await store($, { kind: 'source', content: 'x', citations: cites(LISTED) })
+      expect(extra(await scrape($, LISTED))).toBe('')
+    },
+  )
+
   scenario('a page that a subagent read', {}, async ($, w) => {
     expect(extra(await webFetch($, PAGE, 'a1'))).toBe('')
     await webFetch($, `${PAGE}/two`, 'a1')
@@ -431,10 +525,29 @@ describe('a page with no note brings one reminder', () => {
     expect(w.rows).toEqual([])
   })
 
-  scenario('a subagent that did not finish', {}, async ($, w) => {
+  for (const reason of ['aborted', 'error', 'refusal'] as const) {
+    scenario(`a subagent whose turn ended with ${reason}, and then with an answer`, {}, async ($, w) => {
+      await webFetch($, PAGE, 'a1')
+      await endTurn($, reason)
+      expect(w.rows).toEqual([])
+      await endTurn($, 'answer')
+      expect(w.rows).toHaveLength(1)
+    })
+  }
+
+  scenario('a reminder that the conversation did not take', { isAppendDown: true }, async ($, w) => {
     await webFetch($, PAGE, 'a1')
-    await endTurn($, 'aborted')
-    expect(w.rows).toEqual([])
+    await endTurn($, 'answer')
+    w.has.isAppendDown = false
+    await endTurn($, 'answer')
+    expect(w.rows).toHaveLength(1)
+  })
+
+  scenario('a subagent that read 12 pages', {}, async ($, w) => {
+    for (let i = 10; i < 22; i++) await webFetch($, `${PAGE}/${i}`, 'a1')
+    await endTurn($, 'answer')
+    expect(w.rows[0]).toContain(`"${PAGE}/19" and 2 more.`)
+    expect(w.rows[0]).not.toContain(`${PAGE}/20`)
   })
 })
 
@@ -459,6 +572,8 @@ describe('a private address stays in the session', () => {
     ['a trailing dot on a local host', 'https://nas.local./x'],
     ['a trailing dot on a listed site', 'https://wiki.corp.example.com./x'],
     ['a hexadecimal IP address', 'https://0x7f.0.0.1/x'],
+    ['a JSON web token in the path', 'https://example.com/reset/eyJhbGciOi.eyJzdWIi.c2ln'],
+    ['a URL that is too long', 'https://example.com/'.padEnd(2049, 'a')],
   ] as const) {
     scenario(name, { notes: [{ ...NOTE, citations: cites(url) }], options: { privateSites: 'corp.example.com' } }, async ($, w) => {
       const ran = await scrape($, url)
@@ -468,7 +583,13 @@ describe('a private address stays in the session', () => {
     })
   }
 
-  for (const privateSites of ['a.com, *.Corp.example.com', 'https://corp.example.com/wiki', 'corp.example.com.:8443']) {
+  for (const privateSites of [
+    'a.com, *.Corp.example.com',
+    'a.com corp.example.com;b.com',
+    'https://corp.example.com/wiki',
+    'https://me:pw@corp.example.com/',
+    'corp.example.com.:8443',
+  ]) {
     scenario(`an entry of the private list as ${privateSites}`, { options: { privateSites } }, async ($, w) => {
       await webFetch($, 'https://corp.example.com/x')
       await webFetch($, 'https://wiki.corp.example.com/x')
@@ -477,6 +598,13 @@ describe('a private address stays in the session', () => {
       expect(w.argv).toHaveLength(1)
     })
   }
+
+  scenario('an entry of the private list that is no host', { options: { privateSites: 'a.com, wiki(corp)' } }, async ($, w) => {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    expect(w.toasts).toHaveLength(1)
+    expect(w.toasts[0]).toContain('wiki(corp)')
+    expect(w.toasts[0]).not.toContain('a.com')
+  })
 
   scenario('a search query goes to engram as it is', {}, async ($, w) => {
     await call($, { tool: 'WebSearch', query: '--limit of requests', mode: 'standard' })
@@ -506,6 +634,8 @@ describe('a failure of engram never stops research', () => {
 
   scenario('a server that does not answer a page read', { run: never }, async ($, w) => {
     const reading = scrape($, LISTED)
+    await w.clock.settle()
+    expect(w.verbs()).toEqual(['search-discovery', 'fetch-hosts'])
     await w.clock.advance(1499)
     expect(w.live).toHaveLength(0)
     await w.clock.advance(1)
@@ -521,6 +651,8 @@ describe('a failure of engram never stops research', () => {
       isDone = true
       return ran
     })
+    await w.clock.settle()
+    expect(w.verbs()).toEqual(['search-discovery'])
     await w.clock.advance(3999)
     expect(w.live).toHaveLength(1)
     expect(isDone).toBe(false)
@@ -529,6 +661,54 @@ describe('a failure of engram never stops research', () => {
     expect(said(ran)).toBe(w.seen.page)
     expect(extra(ran)).toBe('')
   })
+
+  for (const toolMs of [3000, 6000]) {
+    let endTool = () => {}
+    const toolEnd = new Promise<void>(resolve => {
+      endTool = resolve
+    })
+    scenario(`a server that does not answer a search of ${toolMs} ms`, { run: never, toolEnd }, async ($, w) => {
+      let isDone = false
+      const searching = search($).then(() => {
+        isDone = true
+      })
+      await w.clock.settle()
+      expect(w.live).toHaveLength(1)
+      await w.clock.advance(toolMs)
+      expect(isDone).toBe(false)
+      endTool()
+      await w.clock.settle()
+      expect(isDone).toBe(toolMs > 4000)
+      await w.clock.advance(Math.max(0, 4000 - toolMs))
+      await searching
+    })
+  }
+
+  let listings = 0
+  let giveFirst = () => {}
+  const firstList = new Promise<void>(resolve => {
+    giveFirst = resolve
+  }).then(() => new Promise<void>(resolve => resolve()))
+  scenario(
+    'a list that fails for one of two calls at the same time',
+    {
+      hosts: ['docs.github.com'],
+      run: async argv => {
+        if (argv[1] !== 'fetch-hosts') return ok({ discoveries: [] })
+        if (listings++ === 0) {
+          giveFirst()
+          return ok({ enabled: true, hosts: ['docs.github.com'] })
+        }
+        await firstList
+        return { exitCode: 1, stdout: '', stderr: 'down' }
+      },
+    },
+    async ($, w) => {
+      await Promise.all([scrape($, LISTED), scrape($, `${LISTED}/two`)])
+      expect(said(await scrape($, `${LISTED}/three`))).toContain('fetch_source')
+      expect(w.verbs().filter(v => v === 'fetch-hosts')).toHaveLength(2)
+    },
+  )
 
   scenario(
     'a server without the list of sites',
@@ -589,6 +769,43 @@ describe('the estimate counts only a page that nobody loaded', () => {
     expect(await today($, w)).toMatchObject({ notePages: 0, avoided: 0 })
   })
 
+  scenario('a page that answers an error keeps its known size', { pageResult: { code: 500, result: 'x' }, store: sizes({ summary: 1400 }) }, async ($, w) => {
+    await webFetch($, LISTED)
+    await savings($)
+    expect(w.kept.get('sizes')?.value).toEqual([{ url: LISTED, summary: 1400 }])
+  })
+
+  scenario('a screenshot after a note', { notes: [listedNote], store: sizes({ full: 30_000 }) }, async ($, w) => {
+    await scrape($, LISTED)
+    await scrape($, LISTED, { formats: ['screenshot'] })
+    expect(await today($, w)).toMatchObject({ notePages: 1, avoided: 30_000 })
+  })
+
+  scenario('a fetch whose answer is no JSON', { hosts: ['docs.github.com'], page: 'The limit is 40.' }, async ($, w) => {
+    await scrape($, LISTED)
+    await askServer($, LISTED)
+    expect(await today($, w)).toMatchObject({ fetchPages: 1, unknownPages: 1, avoided: 0 })
+  })
+
+  scenario('a note whose credit the store lost', { notes: [listedNote], store: sizes({ full: 30_000 }), isStoreDown: true }, async ($, w) => {
+    await scrape($, LISTED)
+    expect(await savings($)).toContain('Not counted in this session: 2 events')
+    w.has.isStoreDown = false
+    await scrape($, LISTED)
+    expect(await today($, w)).toMatchObject({ notePages: 0, avoided: 0 })
+  })
+
+  scenario('a live read that the store lost', { notes: [listedNote], store: sizes({ full: 30_000 }) }, async ($, w) => {
+    await scrape($, LISTED)
+    await savings($)
+    w.has.isStoreDown = true
+    await scrape($, LISTED)
+    await savings($)
+    w.has.isStoreDown = false
+    await scrape($, LISTED)
+    expect(await today($, w)).toMatchObject({ notePages: 0, avoided: 0 })
+  })
+
   scenario('a page of unknown size', { notes: [listedNote] }, async ($, w) => {
     await scrape($, LISTED)
     expect(await today($, w)).toMatchObject({ notePages: 1, unknownPages: 1, avoided: 0 })
@@ -631,6 +848,7 @@ describe('the estimate counts only a page that nobody loaded', () => {
 
 describe('the estimate subtracts what the plugin added', () => {
   const map = { kind: 'map', content: 'x'.repeat(4000), citations: [] }
+  const source = { kind: 'source', content: 'x'.repeat(4000), citations: cites(PAGE) }
   const negative = { kind: 'negative', content: 'nothing', queries: ['q'], providers: ['exa'] }
   const answer = fetched('a'.repeat(1200), 9000)
   type Row = [string, Parameters<typeof world>[1], ($: Engine) => Promise<number>]
@@ -645,6 +863,7 @@ describe('the estimate subtracts what the plugin added', () => {
       { hosts: ['docs.github.com'], page: answer },
       async $ => said(await scrape($, LISTED)).length + (await askServer($, LISTED)).text!.length,
     ],
+    ['a stored source note', {}, async $ => (await store($, source)) && JSON.stringify(source).length],
     ['a stored negative note', {}, async $ => (await store($, negative)) && JSON.stringify(negative).length],
     ['a discovery about a repository', {}, async $ => (await store($, map)) && 0],
   ]

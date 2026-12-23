@@ -542,8 +542,8 @@ func (a *engramAPI) FetchSource(ctx context.Context, req *connect.Request[engram
 	return connect.NewResponse(fetchResultToResponse(res)), nil
 }
 
-// ListFetchHosts names the sites that FetchSource can read. It is a read: it
-// starts no outbound request. The mod of the Claude Code plugin reads it
+// ListFetchHosts names the sites that FetchSource can read. It starts no
+// outbound request, so it needs no CSRF token. The mod of the Claude Code plugin reads it
 // through the CLI, so no MCP tool exists.
 func (a *engramAPI) ListFetchHosts(ctx context.Context, _ *connect.Request[engramv1.ListFetchHostsRequest]) (*connect.Response[engramv1.ListFetchHostsResponse], error) {
 	c, err := callerFromConnectContext(ctx)

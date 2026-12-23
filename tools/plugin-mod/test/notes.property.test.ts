@@ -21,7 +21,31 @@ const localName = fc
 const privateHost = fc.constantFrom('corp.example.com', 'wiki.corp.example.com', 'WIKI.Corp.example.com')
 const host = fc.oneof(publicHost, address, localName, privateHost)
 
-const secret = fc.constantFrom('token', 'access_token', 'X-Amz-Signature', 'apiKey', 'PASSWORD', 'oauth', 'to%6ben', 'sig', 'jwt', 'PHPSESSIONID', 'sid', 'code', 'ticket', 'otp', 'pwd', 'SAMLassertion')
+const SECRETS = [
+  'token',
+  'access_token',
+  'X-Amz-Signature',
+  'apiKey',
+  'PASSWORD',
+  'oauth',
+  'to%6ben',
+  'sig',
+  'jwt',
+  'PHPSESSIONID',
+  'sid',
+  'code',
+  'ticket',
+  'otp',
+  'pwd',
+  'SAMLassertion',
+  'client_secret',
+  'credential',
+  'passphrase',
+  'passcode',
+  'pass',
+  '%E0%A4%A',
+]
+const secret = fc.constantFrom(...SECRETS)
 // What a page can put into a link to reach the agent as text.
 const text = fc.string({
   unit: fc.constantFrom('a', '"', "'", '<', '>', '`', '{', '\u65e5', '\ud83d\ude00', '\ud83d'),
@@ -29,8 +53,8 @@ const text = fc.string({
 })
 const plain = fc.constantFrom('q', 'page', 'v', 'lang')
 const query = fc
-  .array(fc.tuple(fc.oneof(plain, secret), fc.oneof(fc.webQueryParameters(), fc.constant('eyJhbGciOi.eyJzdWIi.c2ln'), text)), { maxLength: 3 })
-  .map(ps => (ps.length ? `?${ps.map(p => p.join('=')).join('&')}` : ''))
+  .array(fc.tuple(fc.constantFrom('&', ';'), fc.oneof(plain, secret), fc.oneof(fc.webQueryParameters(), fc.constant('eyJhbGciOi.eyJzdWIi.c2ln'), text)), { maxLength: 3 })
+  .map(ps => (ps.length ? `?${ps.map(([sep, name, value]) => `${name}=${value}${sep}`).join('')}` : ''))
 
 const url = fc
   .record({
@@ -45,7 +69,8 @@ const url = fc
   })
   .map(u => u.scheme + u.login + u.host + u.dot + u.port + u.path + u.query + u.fragment)
 
-const SECRET = /token|signature|key|password|auth|session|jwt|otp|assertion|^(sig|sid|code|ticket|pwd)$/i
+const SECRET =
+  /token|secret|signature|key|passw|passphrase|passcode|auth|credential|session|jwt|otp|assertion|^(sig|sid|code|ticket|pwd|pass)$/i
 
 test('publicUrl returns nothing, or a URL that can leave the session', async () => {
   await fc.assert(
@@ -60,7 +85,8 @@ test('publicUrl returns nothing, or a URL that can leave the session', async () 
       expect(name).toContain('.')
       expect(name).not.toMatch(/(^|\.)(localhost|local|internal|lan|home\.arpa)$/)
       expect(name === hidden[0] || name.endsWith(`.${hidden[0]}`)).toBe(false)
-      expect([...read.searchParams.keys()].filter(k => SECRET.test(k))).toEqual([])
+      const names = read.search.slice(1).split(/[&;]/).map(pair => decodeURIComponent(pair.split('=', 1)[0] ?? ''))
+      expect(names.filter(n => SECRET.test(n))).toEqual([])
       expect(name).toBe(new URL(raw.trim()).hostname.replace(/\.$/, ''))
       expect(out).toMatch(/^[!-~]+$/)
       expect(out).not.toMatch(/["'<>`{}]|eyJ/)
@@ -68,6 +94,10 @@ test('publicUrl returns nothing, or a URL that can leave the session', async () 
     }),
     { numRuns: 5000 },
   )
+})
+
+test.each(SECRETS)('publicUrl returns nothing for a parameter named %s', name => {
+  expect(publicUrl(`https://example.com/a?q=1&${name}=x`, hidden)).toBeUndefined()
 })
 
 test('publicUrl keeps the path and the query of a public page', async () => {

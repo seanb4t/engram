@@ -9,7 +9,7 @@ In this spec, a **page read** is a call of WebFetch, of the Exa page fetch or of
 asks for the text of one public web page. A **full-page read** is a page read of Exa or Firecrawl. A
 **fresh note** is a `source` discovery in the scope `discovery:user` of the caller that cites the exact
 URL of the page, that recall shows, and that is not stale. An **agent** is the main conversation or one
-subagent, and `/clear` starts a new one.
+subagent. A change of the main conversation through `/clear` or `/resume` starts a new one.
 
 ## ADDED Requirements
 
@@ -96,6 +96,12 @@ note or with a hint, THEN the next page read of that URL in that agent SHALL rea
 - **WHEN** the user runs `/clear` and the main agent reads the page
 - **THEN** the call returns the note
 
+#### Scenario: Another saved conversation
+
+- **GIVEN** a page read returned a note
+- **WHEN** the user opens another conversation with `/resume` and the main agent reads the page
+- **THEN** the call returns the note
+
 #### Scenario: Another agent of the session
 
 - **GIVEN** a page read of the main agent returned a note
@@ -141,6 +147,12 @@ name `fetch_source`, the URL and the way to read the full page.
 - **WHEN** an agent asks for a URL whose path ends in `.pdf` on a listed site
 - **THEN** the document is read with no hint
 
+#### Scenario: A port on a listed site
+
+- **WHEN** an agent asks for a full page at `https://docs.github.com:8443/a` and the server lists
+  `docs.github.com`
+- **THEN** the full page is read with no hint
+
 ### Requirement: The hint stops after an agent asked for a full page
 
 WHEN an agent repeats a full-page read after a hint, the plugin SHALL give that agent no more hints
@@ -160,13 +172,18 @@ for that site in the session.
 
 ### Requirement: Only a read of one page as text is changed
 
-The plugin SHALL change no call that asks for several pages, for a later part of a page, or for a
-format other than the text of the page.
+The plugin SHALL change no call that asks for several pages, for a later part of a page, for a page in a
+saved browser profile, or for a format other than the text of the page.
 
 #### Scenario: A screenshot
 
 - **WHEN** an agent asks Firecrawl for a screenshot of a page that has a fresh note
 - **THEN** the call runs, and its result is unchanged
+
+#### Scenario: A saved browser profile
+
+- **WHEN** an agent asks Firecrawl for a page with a saved browser profile
+- **THEN** the call runs, its result is unchanged, and the server gets no request
 
 #### Scenario: Several pages in one call
 
@@ -217,11 +234,11 @@ text. IF no note matches, THEN the result SHALL be unchanged.
 
 ### Requirement: A page with no note brings one reminder
 
-WHEN an agent read a public page of at least 2,000 characters that has no note, the plugin SHALL add
-one reminder to save a research note. The reminder SHALL name the exact URL, the scope
+WHEN the result of a page read holds at least 2,000 characters of text and the page is public and has no
+note, the plugin SHALL add one reminder to save a research note. The reminder SHALL name the exact URL, the scope
 `discovery:user` and an expiry instant. It SHALL say that the agent saves the note with no question
 to the user, and that a private page gets no note. The plugin SHALL give the reminder one time for a
-URL in an agent.
+URL in an agent. A reminder SHALL name at most 10 URLs and the number of the other pages.
 
 #### Scenario: A page with no note
 
@@ -255,6 +272,12 @@ URL in an agent.
 - **WHEN** the subagent ends with an answer
 - **THEN** the main conversation gets one reminder that names both URLs
 
+#### Scenario: A subagent that read many pages
+
+- **GIVEN** a subagent read 12 public pages with no note
+- **WHEN** the subagent ends with an answer
+- **THEN** the reminder names 10 URLs and says that there are 2 more
+
 #### Scenario: A subagent that stored the note
 
 - **GIVEN** a subagent read a page with no note and stored a note that cites it
@@ -264,7 +287,18 @@ URL in an agent.
 #### Scenario: A subagent that did not finish
 
 - **WHEN** a subagent that read a page with no note is stopped
-- **THEN** the main conversation gets no reminder
+- **THEN** the main conversation gets no reminder until that subagent ends a later turn with an answer
+
+#### Scenario: A long page description
+
+- **WHEN** Firecrawl returns a page text of 1,999 characters and 3,000 characters of metadata
+- **THEN** the result holds no reminder
+
+#### Scenario: A lookup that failed before a hint
+
+- **GIVEN** the lookup of a page failed, and the agent got a hint for it
+- **WHEN** the agent makes the call again, and the server then answers that no note exists
+- **THEN** the result holds the page and the reminder
 
 ### Requirement: The plugin itself stores no record
 
@@ -289,9 +323,26 @@ WHEN a note answers a page read, the access count of the note SHALL rise by one.
 
 ### Requirement: A private address stays in the session
 
-The plugin SHALL look up no URL with a login, with a secret in its query, with an IP address or a
-local name as its host, or on a site that the user listed as private. It SHALL give no hint and no
-reminder for such a URL.
+The plugin SHALL look up no URL with a login, with a parameter whose name tells of a secret, with a JSON
+web token, with an IP address or a local name as its host, with more than 2,048 characters, or on a site
+that the user listed as private. It SHALL give no hint and no reminder for such a URL. IF an entry of the
+private list is no host name, THEN the plugin SHALL show a message that names the entry.
+
+#### Scenario: A token in the path
+
+- **WHEN** an agent reads a URL whose path holds a JSON web token
+- **THEN** the page is read, and the server gets no request
+
+#### Scenario: A very long URL
+
+- **WHEN** an agent reads a URL with 2,049 characters
+- **THEN** the page is read, and the server gets no request
+
+#### Scenario: An entry that is no host
+
+- **GIVEN** the setting for private sites is `a.com, wiki(corp)`
+- **WHEN** a session starts
+- **THEN** Claude Code shows a message that names `wiki(corp)`
 
 #### Scenario: A signed URL
 
@@ -382,12 +433,18 @@ days is not a whole number from 1 to 3650, THEN the plugin SHALL use 90.
 - **WHEN** the plugin gives a reminder
 - **THEN** the expiry in the reminder is 90 days ahead
 
+#### Scenario: The session text while the feature is off
+
+- **GIVEN** the user turned the feature off
+- **WHEN** a session starts
+- **THEN** the session text tells the agent to propose a research note first, and names no exception
+
 ### Requirement: A command shows the estimate of the saved tokens
 
 WHEN the user runs `/engram-savings`, the plugin SHALL show the pages that were not loaded, the tokens
 avoided, the tokens added and the net of the last 30 days, today included, on this computer. The text
 SHALL say that the numbers are an estimate and not a bill. A net below zero SHALL show as a negative
-number.
+number. IF the plugin could not store events of the session, THEN the text SHALL show their number.
 
 #### Scenario: A month with reads
 
@@ -405,6 +462,12 @@ number.
 
 - **WHEN** the user runs `/engram-savings` before any page read
 - **THEN** the text says that there is nothing to report yet
+
+#### Scenario: Events that the store lost
+
+- **GIVEN** the store of the plugin refused two events
+- **WHEN** the user runs `/engram-savings`
+- **THEN** the text says that 2 events are not counted
 
 #### Scenario: More added than avoided
 

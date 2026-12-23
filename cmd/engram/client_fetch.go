@@ -54,8 +54,6 @@ var fetchCmd = &cobra.Command{
 	},
 }
 
-// printFetchOff tells the user on stderr that the operator has not turned the
-// fetch on.
 func printFetchOff(cmd *cobra.Command) error {
 	_, err := fmt.Fprintln(cmd.ErrOrStderr(), "fetch is off on this server: the operator has not set ENGRAM_FETCH_PROVIDER")
 	return err

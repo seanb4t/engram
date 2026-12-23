@@ -131,8 +131,9 @@ func RecordFetch(ctx context.Context, outcome string) {
 	layer.fetches.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome)))
 }
 
-// RecordFetchChars counts the characters of one answered fetch: the main text
-// of the page and the answer. The counters carry no attribute.
+// RecordFetchChars counts the main text of the page and the answer of one
+// answered fetch. The counters carry no host, because a host shows what a user
+// reads.
 func RecordFetchChars(ctx context.Context, page, answer int) {
 	if layer == nil {
 		return
