@@ -529,20 +529,22 @@ func TestFetchCharsCounted(t *testing.T) {
 
 	r := newFetchRig(t, htmlPage(strings.Repeat("x", 8000)), strings.Repeat("a", 300), 2000, 60000)
 	t.Run("A fetch with an answer", func(t *testing.T) {
+		page0, answer0 := counts(t)
 		r.call(t, docURL, "q")
-		if page, answer := counts(t); page != 8000 || answer != 300 {
-			t.Fatalf("page=%d answer=%d, want 8000 and 300", page, answer)
+		if page, answer := counts(t); page-page0 != 8000 || answer-answer0 != 300 {
+			t.Fatalf("page rose by %d and answer by %d, want 8000 and 300", page-page0, answer-answer0)
 		}
 	})
 	t.Run("A failed reduction", func(t *testing.T) {
+		page0, answer0 := counts(t)
 		r.model.mu.Lock()
 		r.model.down = true
 		r.model.mu.Unlock()
 		if res := r.call(t, docURL, "q"); res.Failure != "reduce_failed" {
 			t.Fatalf("failure = %q", res.Failure)
 		}
-		if page, answer := counts(t); page != 8000 || answer != 300 {
-			t.Fatalf("page=%d answer=%d, want both unchanged at 8000 and 300", page, answer)
+		if page, answer := counts(t); page != page0 || answer != answer0 {
+			t.Fatalf("page=%d answer=%d, want both unchanged at %d and %d", page, answer, page0, answer0)
 		}
 	})
 }
