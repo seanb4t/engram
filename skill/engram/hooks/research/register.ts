@@ -41,6 +41,7 @@ import {
   SEARCH_TOOL,
   searchNotes,
   servedNote,
+  spellings,
   STORE_DISCOVERY_TOOL,
   staleMark,
   unreadPages,
@@ -48,16 +49,17 @@ import {
 import {
   add,
   avoid,
-  type Delta,
   dayKey,
+  type Delta,
   expiredKeys,
   load,
+  lostEvents,
   newCredit,
   type PageCredit,
   report,
   reportKeys,
-  SIZES_KEY,
   sizeOf,
+  SIZES_KEY,
   withSize,
 } from './savings'
 
@@ -104,10 +106,16 @@ function engram($: EngineInterface, args: readonly string[], waitMs: number): Pr
   })
 }
 
-async function findNote($: EngineInterface, url: string, days: number): Promise<Lookup> {
-  const args = ['search-discovery', `--url=${url}`, `--k=${MAX_NOTES}`, '--output=json']
-  const notes = parseNotes((await engram($, args, PAGE_LOOKUP_MS)) ?? '')
-  return notes && { cited: noteForPage(notes, url, await $.clock.now(), days) }
+async function findNote($: EngineInterface, urls: readonly string[], days: number): Promise<Lookup> {
+  const found = await Promise.all(
+    urls.map(async url => {
+      const args = ['search-discovery', `--url=${url}`, `--k=${MAX_NOTES}`, '--output=json']
+      return parseNotes((await engram($, args, PAGE_LOOKUP_MS)) ?? '')
+    }),
+  )
+  const cited = noteForPage(found.flatMap(notes => notes ?? []), urls, await $.clock.now(), days)
+  // With no note, a failed lookup means that the mod does not know whether one exists.
+  return cited || !found.includes(undefined) ? { cited } : undefined
 }
 
 // A good answer stays for the session. After a failure, the next read asks again.
@@ -208,7 +216,8 @@ async function savingsReport($: EngineInterface): Promise<string> {
     const keys = reportKeys(await $.store.keys(), await $.clock.now())
     return report(await Promise.all(keys.map(k => $.store.get(k))), lost)
   } catch {
-    return 'engram research savings: the plugin cannot read its numbers on this computer.'
+    const text = 'engram research savings: the plugin cannot read its numbers on this computer.'
+    return [text, ...lostEvents(lost)].join('\n')
   }
 }
 
@@ -283,6 +292,7 @@ export const register: Register = (on, options) => {
       return ran
     }
 
+    const urls = spellings(read.url, url)
     const page = pageOf(agent, url)
     const host = hostOf(url)
     const answer = (text: string) => {
@@ -294,7 +304,7 @@ export const register: Register = (on, options) => {
     let lookup = page.lookup
     if (!page.answered) {
       const canHint = read.kind === 'full' && canFetch(url) && !agent.hostsWithNoHint.has(host)
-      const [found, listed] = await Promise.all([findNote($, url, days), canHint ? fetchHosts($) : undefined])
+      const [found, listed] = await Promise.all([findNote($, urls, days), canHint ? fetchHosts($) : undefined])
       lookup = found
       // Another call for the page can have its answer by now. No wait comes
       // between this check and the mark, so one call gets the note or the hint.
@@ -317,7 +327,7 @@ export const register: Register = (on, options) => {
 
     // After a hint with a failed lookup, the mod does not know yet whether a note exists.
     const isUnknown = page.answered === 'hint' && !page.lookup
-    const [ran, late] = await Promise.all([next(e), isUnknown ? findNote($, url, days) : undefined])
+    const [ran, late] = await Promise.all([next(e), isUnknown ? findNote($, urls, days) : undefined])
     if (ran.deny !== undefined || ran.isError) return ran
     lookup ??= page.lookup ??= late
     const text = ran.text ?? ''

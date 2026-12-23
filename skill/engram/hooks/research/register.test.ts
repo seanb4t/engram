@@ -51,6 +51,7 @@ function world(
     store?: Record<string, unknown>
     lostRaces?: number
     isStoreDown?: boolean
+    isStoreReadDown?: boolean
     isAppendDown?: boolean
     run?: (argv: readonly string[]) => Run | Promise<Run> | undefined
   } = {},
@@ -72,6 +73,7 @@ function world(
   const kept = new Map(Object.entries(has.store ?? {}).map(([key, value]) => [key, { value, version: 1 }]))
   let lostRaces = has.lostRaces ?? 0
   on('store.get', (_, e) => {
+    if (has.isStoreReadDown) throw new Error('the store is down')
     const { value, version } = kept.get(e.key) ?? { value: undefined, version: 0 }
     return e.isVersioned ? { value, version } : { value }
   })
@@ -82,7 +84,10 @@ function world(
     kept.set(e.key, { value: e.value, version: version + 1 })
     return { value: { isSet: true, version: version + 1 } }
   })
-  on('store.keys', () => ({ value: [...kept.keys()] }))
+  on('store.keys', () => {
+    if (has.isStoreReadDown) throw new Error('the store is down')
+    return { value: [...kept.keys()] }
+  })
   on('store.delete', (_, e) => {
     kept.delete(e.key)
     return { value: undefined }
@@ -169,6 +174,20 @@ describe('a fresh note answers a page read', () => {
     expect((await call($, { tool: EXA, urls: [PAGE] })).result[0].text).toContain('The limit is 40 requests.')
     expect((await call($, { tool: 'WebFetch', url: PAGE, prompt: 'x', agentId: 'b' })).result.code).toBe(200)
   })
+
+  for (const written of ["https://en.wikipedia.org/wiki/Moore's_law", 'http://example.com/a', 'https://Example.com/a']) {
+    scenario(`a note cites ${written} as the agent writes it`, { notes: [{ ...NOTE, citations: cites(written) }] }, async ($, w) => {
+      expect(said(await webFetch($, `${written}#access_token=x`))).toContain(NOTE.content)
+      expect(w.live).toEqual([])
+      expect(JSON.stringify(w.argv)).not.toContain('access_token')
+    })
+  }
+
+  scenario(
+    'one of two lookups fails',
+    { run: argv => (argv.includes('--url=http://example.com/a') ? { exitCode: 1, stdout: '', stderr: '' } : undefined) },
+    async $ => expect(extra(await webFetch($, 'http://example.com/a'))).toBe(''),
+  )
 
   scenario(
     'two fresh notes cite the page',
@@ -606,6 +625,12 @@ describe('a new note cites only pages that the conversation read', () => {
     expect(ran.deny).toContain('"https://pay.example.com/iban"')
     expect(ran.deny).not.toContain(PAGE)
     expect(w.live).not.toContain(STORE)
+  })
+
+  scenario('11 pages that nobody read', {}, async $ => {
+    const refs = Array.from({ length: 11 }, (_, i) => `https://example.com/${i}`)
+    const { deny } = await store($, cite(...refs))
+    for (const ref of refs) expect(deny).toContain(`"${ref}"`)
   })
 
   scenario('a page that the agent read', {}, async ($, w) => {
@@ -1066,7 +1091,14 @@ describe('a command shows the estimate', () => {
 
   scenario('a write that loses the version race one time', { notes: [NOTE], lostRaces: 1 }, async ($, w) => {
     const text = said(await webFetch($))
-    expect(await today($, w)).toMatchObject({ added: text.length })
+    expect(await today($, w)).toEqual({ ...DAY, notePages: 1, unknownPages: 1, added: text.length })
+  })
+
+  scenario('a store that fails for reads too', { notes: [NOTE], isStoreDown: true, isStoreReadDown: true }, async $ => {
+    await webFetch($)
+    const text = await savings($)
+    expect(text).toContain('cannot read its numbers')
+    expect(text).toContain('Not counted in this session: 2 events')
   })
 
   scenario(

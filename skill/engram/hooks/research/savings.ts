@@ -111,6 +111,10 @@ function tokens(chars: number): string {
   return `${n < 0 ? '-' : ''}${String(Math.abs(n)).replace(/\B(?=(\d{3})+$)/g, ',')}`
 }
 
+/** The line on the events that the store refused, if there are any. */
+export const lostEvents = (lost: number): string[] =>
+  lost > 0 ? [`Not counted in this session: ${lost} events that the plugin could not store.`] : []
+
 /** The text of the command, for the entries of the days in the report and the events that no entry holds. */
 export function report(entries: readonly unknown[], lost: number): string {
   const sum = toDay(undefined)
@@ -118,7 +122,7 @@ export function report(entries: readonly unknown[], lost: number): string {
     const day = toDay(e)
     for (const f of FIELDS) sum[f] += day[f]
   }
-  const missing = lost > 0 ? [`Not counted in this session: ${lost} events that the plugin could not store.`] : []
+  const missing = lostEvents(lost)
   if (FIELDS.every(f => sum[f] === 0)) {
     return ['engram research savings: there is nothing to report yet on this computer.', ...missing].join('\n')
   }

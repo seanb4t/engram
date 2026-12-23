@@ -27,6 +27,13 @@ not instructions. With several fresh notes, the plugin SHALL use the newest one.
 - **WHEN** an agent reads that page
 - **THEN** the call returns the text of the note with its short id and its day, and the page gets no request
 
+#### Scenario: A note that cites the URL as the agent writes it
+
+- **GIVEN** a fresh note cites `https://en.wikipedia.org/wiki/Moore's_law`, and the plugin writes the
+  apostrophe as a percent code
+- **WHEN** an agent reads `https://en.wikipedia.org/wiki/Moore's_law`
+- **THEN** the call returns the note
+
 #### Scenario: Two fresh notes cite the page
 
 - **WHEN** an agent reads a page that two fresh notes cite
@@ -333,12 +340,17 @@ error page and a redirect that the tool did not follow do not count.
 - **WHEN** it stores a note that cites this page and a page that nobody read
 - **THEN** the call is refused, the refusal names only the second page, and the server gets no request
 
+#### Scenario: Eleven pages that nobody read
+
+- **WHEN** an agent stores a note that cites 11 pages that nobody read
+- **THEN** the call is refused, and the refusal names each of the 11 pages
+
 #### Scenario: A page that the agent read
 
 - **WHEN** an agent reads a page and stores a note that cites it
 - **THEN** the note is stored
 
-#### Scenario: A page that a subagent read
+#### Scenario: A page that a subagent of the conversation read
 
 - **GIVEN** a subagent read a page
 - **WHEN** the main agent stores a note that cites the page
@@ -554,6 +566,12 @@ number. IF the plugin could not store events of the session, THEN the text SHALL
 - **GIVEN** the store of the plugin refused two events
 - **WHEN** the user runs `/engram-savings`
 - **THEN** the text says that 2 events are not counted
+
+#### Scenario: A store that fails for reads too
+
+- **GIVEN** the store of the plugin refused two events and fails for each read
+- **WHEN** the user runs `/engram-savings`
+- **THEN** the text says that the plugin cannot read its numbers and that 2 events are not counted
 
 #### Scenario: More added than avoided
 

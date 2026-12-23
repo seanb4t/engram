@@ -117,12 +117,17 @@ a login or a path, and only its host counts. A comma, a semicolon or a space end
 message for an entry that is no host name, because it protects nothing. The message shows the entry as the
 user wrote it.
 
-It parses input from outside, so a property test covers it (I1).
+The server compares a citation byte for byte, and a note can cite the URL as an agent wrote it. So if the
+two spellings differ, the mod looks up both at the same time, the second one with no fragment, because
+`publicUrl` does not look for a secret there. If one lookup fails and the other finds no note, the lookup
+counts as failed.
+
+`publicUrl` parses input from outside, so a property test covers it (I1).
 
 ### D6: Only notes that the caller wrote
 
-A note counts only with the kind `source`, the scope `discovery:user` and a citation that equals the
-URL. That scope is owner-only on the server, so no other caller can put a text in
+A note counts only with the kind `source`, the scope `discovery:user` and a citation that equals
+one of the two spellings of the URL (D5). That scope is owner-only on the server, so no other caller can put a text in
 place of a page. Another caller can share a repository note, so the mod ignores that scope, also for
 the notes beside a search. The lookup by URL has no scope filter and returns the 8 newest discoveries, so
 the mod passes `--k=1000`, the maximum of the server, and filters the result.
@@ -303,7 +308,7 @@ the metadata of Firecrawl, because the page writes part of these. One set covers
 subagents, because the main agent saves the notes for the pages of a subagent. `/clear` and `/resume` empty
 it. A page that a later reminder names goes into the set again.
 
-The refusal names the pages and the tools that read them, and it counts as added text (D11). A citation
+The refusal names each of the pages and the tools that read them, and it counts as added text (D11). A citation
 that D5 keeps in the session goes through: the mod never looks up such a URL, so the note never answers.
 
 The limit makes the attack harder and does not stop it. A page can still get an agent to read the other
@@ -402,6 +407,10 @@ is the reason that nobody saved one.
 - A session that resumes after Claude Code closed. The state of D3 starts again, so a note or a hint can
   come one more time. If the agent then loads the page, an earlier credit stays. The set of D17 is empty
   too, so the agent reads a page again before it saves a note about it.
+- A note that cites a third spelling of the URL, for example `http://` when the agent reads `https://`. The
+  reminder names the URL to cite, so such a note comes only from an agent that wrote another one.
+- A fresh note beside a search when 20 facts or old notes match the query better. The server returns 20
+  discoveries, and the mod drops the ones that cannot answer.
 - A note that an agent stores with `engram store-discovery` in a shell, or whose text it changes with
   `update_memory`. The mod does not see the first one, and D17 does not test the second one. The
   `curating-memory` skill tells an agent to propose each change of a stored record first.
