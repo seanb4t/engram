@@ -1,9 +1,9 @@
 ---
-verdict: changes-requested
+verdict: approve
 phase: implementation
-reviewed_at: 2026-12-23T23:24:16+00:00
-head: b280ec15eb43ae79eb6d4c68ba4e3df053067d92
-round: 5
+reviewed_at: 2026-12-23T23:42:32+00:00
+head: 18283b89dc710d4e43779e7fcc6dcd3664b7e74c
+round: 6
 next_id: 166
 lenses:
   spec-lint: not-applicable
@@ -19,8 +19,6 @@ lenses:
 
 | id | lens | severity | scope | claim | evidence | action | mark | judge | consequence |
 |---|---|---|---|---|---|---|---|---|---|
-| R-138 | verify | blocker | in-change | the requirement 'A fresh note answers a page read' is PARTIAL: The code holds for the whole sentence and for each scenario. The scenario 'Two fresh notes cite the page' has no test that fails without the sort of the mod: the stand-in returns the newer note first (register.test.ts line 65). With the sort removed, a read of http://example.com/a with an older note on the https spelling and a newer one on the http spelling returns the older note, and every test passes. See ver-1. | review > requirement — "A fresh note answers a page read" | change the code or the test so that the requirement is met, or change the delta spec | regression |  | unmet-requirement |
-| R-141 | verify | blocker | in-change | The test 'two fresh notes cite the page' still passes when the mod does not sort the notes. The stand-in for the server sorts its answer newest first, so the first note is the newer one without `.sort(newestFirst)` in noteForPage. That sort decides the result since the mod joins the answers of two lookups: for a read of http://example.com/a, an older note that cites the https spelling comes before a newer note that cites the http spelling. No test has two notes over two spellings, so without the sort the mod returns the older note and every test passes. | skill/engram/hooks/research/register.test.ts:193 — "'two fresh notes cite the page'," | Give the test an input that only the sort of the mod can order: read http://example.com/a with an older note that cites https://example.com/a and a newer note that cites http://example.com/a, and assert the text of the newer note. Check that the test fails without `.sort(newestFirst)`. |  |  | false-test |
 
 ## Repeats
 
@@ -39,10 +37,11 @@ None.
 | 3 | implementation | pass | e511ca8b7eacb5d94d9a9ec15f4a2aee6bfa4b80 | 5130b59d5c3a08b2320505782bb8dd8710d4badfe9df58636681534d4d15db75 | c9187f5ef054 | changes-requested | 4 | 0 | 0 | 20 |  |
 | 4 | implementation | pass | 6f9ca7c14ad6a6999074b2f7e9aaa2190e30913f | 0c727e2b6716318ed747f32464371055543e6f4bdbc10cc835d0f4e2fe085827 | 1f7b6767f132 | changes-requested | 8 | 0 | 0 | 4 |  |
 | 5 | implementation | pass | b280ec15eb43ae79eb6d4c68ba4e3df053067d92 | 03271c9a6ac74e0921a54031e2ecb7ccc082b2d1f0ebc4e484f1e71ac9b18b7f | 9c5d9ca153f9 | changes-requested | 1 | 0 | 1 | 7 |  |
+| 6 | implementation | retry | 18283b89dc710d4e43779e7fcc6dcd3664b7e74c | 03271c9a6ac74e0921a54031e2ecb7ccc082b2d1f0ebc4e484f1e71ac9b18b7f | 9c5d9ca153f9 | approve | 0 | 0 | 0 | 2 |  |
 
 ## Judge
 
-judge: 2 questions, 0.000 USD
+judge: 0 questions, 0.000 USD
 
 ## Requirements
 
@@ -50,7 +49,7 @@ judge: 2 questions, 0.000 USD
 |---|---|---|---|---|
 | Each client declares each capability once | MET | internal/surfaces/clients.go:58 — "CapResearchNotes,"; internal/surfaces/clients.go:184 — "{Client: ClientClaudeCode, Capability: CapResearchNotes, Level: LevelSupported, Adapter: "the research mod of the plugin"; internal/surfaces/clients.go:258 — "return fmt.Errorf("surfaces: client %q, capability %q: declared twice", d.Client, d.Capability)"; internal/surfaces/clients.go:265 — "return fmt.Errorf("surfaces: client %q, capability %q: no declaration", c.ID, capability)"; internal/surfaces/clients_test.go:48 — "if n := len(Declarations()); n != 60 {"; internal/surfaces/clients_test.go:56 — "wantInvalid(t, validateClientSet(Clients(), set), "opencode", "skills", "no declaration")"; internal/surfaces/clients_test.go:60 — ""codex", "session-primer", "twice")" |  | 5 |
 | The research-notes declaration agrees with the mod | MET | skill/engram/hooks/hooks.json:3 — ""./research/register.ts""; internal/setupgen/clients_conformance_test.go:109 — "ships := rt.name == surfaces.ClientClaudeCode && slices.Contains(a.modules, researchMod)"; internal/setupgen/clients_conformance_test.go:110 — "if claims != ships {"; internal/setupgen/clients_conformance_test.go:145 — "for _, p := range checkClientCapabilities(root, surfaces.Declarations(), shipped) {"; internal/setupgen/clients_conformance_test.go:182 — "}, []string{"claude-code", "research-notes"}},"; internal/setupgen/clients_conformance_test.go:183 — "{"The mod declared as none", level("claude-code", "research-notes", surfaces.LevelNone)" |  | 5 |
-| A fresh note answers a page read | PARTIAL | skill/engram/hooks/research/register.ts:311 — "if (!page.answered && found?.cited?.isFresh) {"; skill/engram/hooks/research/notes.ts:273 — "const note = cited.find(isFresh) ?? cited[0]"; skill/engram/hooks/research/notes.ts:257 — "return written === url \|\| written.length > MAX_URL_CHARS ? [url] : [url, written]"; skill/engram/hooks/research/register.test.ts:163 — "scenario('a fresh note exists', { notes: [NOTE] }, async ($, w) => {"; skill/engram/hooks/research/register.test.ts:195 — "async $ => expect(said(await webFetch($))).toContain('newer')," | The code holds for the whole sentence and for each scenario. The scenario 'Two fresh notes cite the page' has no test that fails without the sort of the mod: the stand-in returns the newer note first (register.test.ts line 65). With the sort removed, a read of http://example.com/a with an older note on the https spelling and a newer one on the http spelling returns the older note, and every test passes. See ver-1. | 5 |
+| A fresh note answers a page read | MET | skill/engram/hooks/research/register.ts:295 — "const urls = spellings(read.url, url)"; skill/engram/hooks/research/register.ts:319 — "return answer(servedNote(url, note))"; skill/engram/hooks/research/notes.ts:256 — "return written === url \|\| written.length > MAX_URL_CHARS ? [url] : [url, written]"; skill/engram/hooks/research/notes.ts:272 — ".sort(newestFirst)"; skill/engram/hooks/research/register.test.ts:179 — "{ notes: [{ ...NOTE, citations: cites(written) }] }"; skill/engram/hooks/research/register.test.ts:181 — "expect(w.live).toEqual([])"; skill/engram/hooks/research/register.test.ts:201 — "async $ => expect(said(await webFetch($, 'http://example.com/a'))).toContain('newer'),"; internal/server/discoverynotes_recall_test.go:357 — "t.Run("A URL lookup applies the recall rules", func(t *testing.T) {" |  | 6 |
 | A repeated call reads the live page | MET | skill/engram/hooks/research/register.ts:305 — "if (!page.answered) {"; skill/engram/hooks/research/register.ts:270 — "agents.delete(undefined)"; skill/engram/hooks/research/register.test.ts:288 — "expect(said(ran)).toBe(w.seen.page)"; skill/engram/hooks/research/register.test.ts:316 — "expect(texts.filter(t => t.includes(NOTE.content))).toHaveLength(1)"; skill/engram/hooks/research/register.test.ts:335 — "expect(said(await webFetch($))).toContain(NOTE.content)" |  | 5 |
 | A full-page read of a listed site names the fetch of the server | MET | skill/engram/hooks/research/register.ts:321 — "if (!page.answered && listed?.has(host) && !agent.hostsWithNoHint.has(host)) {"; skill/engram/hooks/research/notes.ts:313 — "`Call fetch_source with url="${url}" and your question.`,"; skill/engram/hooks/research/register.test.ts:349 — "expect(text).toContain(`Call fetch_source with url="${LISTED}"`)"; skill/engram/hooks/research/register.test.ts:361 — "expect(said(await scrape($, url))).toBe(w.seen.page)" |  | 5 |
 | The hint stops after an agent asked for a full page | MET | skill/engram/hooks/research/register.ts:303 — "if (page.answered === 'hint' && read.kind === 'full') agent.hostsWithNoHint.add(host)"; skill/engram/hooks/research/register.test.ts:411 — "expect(said(await scrape($, 'https://docs.rs/b'))).toBe(w.seen.page)"; skill/engram/hooks/research/register.test.ts:412 — "expect(said(await scrape($, LISTED))).toContain('fetch_source')" |  | 5 |
@@ -87,17 +86,6 @@ judge: 2 questions, 0.000 USD
 | The mod and the declaration agree | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Declared table | covered | pass | 5 |
 | Declared research notes without the mod | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/Declared research notes without the mod | covered | pass | 5 |
 | The mod declared as none | internal/setupgen/clients_conformance_test.go: TestClientCapabilityConformance/The mod declared as none | covered | pass | 5 |
-| A fresh note exists | skill/engram/hooks/research/register.test.ts: a fresh note exists | covered | pass | 5 |
-| A note that cites the URL as the agent writes it | skill/engram/hooks/research/register.test.ts: a note cites https://en.wikipedia.org/wiki/Moore's_law as the agent writes it | covered | pass | 5 |
-| Two fresh notes cite the page | skill/engram/hooks/research/register.test.ts: two fresh notes cite the page | partial | pass | 5 |
-| A stale note | skill/engram/hooks/research/register.test.ts: a stale note | covered | pass | 5 |
-| A stale note on a listed site | skill/engram/hooks/research/register.test.ts: a stale note on a listed site | covered | pass | 5 |
-| An old note with no expiry | skill/engram/hooks/research/register.test.ts: an old note with no expiry | covered | pass | 5 |
-| A note at the limit of its age | skill/engram/hooks/research/register.test.ts: a note at the limit of its age | covered | pass | 5 |
-| Many newer notes of other scopes | skill/engram/hooks/research/register.test.ts: many newer notes of other scopes | covered | pass | 5 |
-| An archived, superseded or expired note | internal/server/discoverynotes_recall_test.go: TestSearchDiscoveryURL/A URL lookup applies the recall rules | covered | pass | 5 |
-| A note of another caller | skill/engram/hooks/research/register.test.ts: a note of another caller | covered | pass | 5 |
-| A note of another kind | skill/engram/hooks/research/register.test.ts: a note of another kind | covered | pass | 5 |
 | A repeat after a note | skill/engram/hooks/research/register.test.ts: a repeat after a note | covered | pass | 5 |
 | A repeat after a hint | skill/engram/hooks/research/register.test.ts: a repeat after a hint | covered | pass | 5 |
 | Two calls at the same time | skill/engram/hooks/research/register.test.ts: two calls at the same time | covered | pass | 5 |
@@ -194,6 +182,17 @@ judge: 2 questions, 0.000 USD
 | A page with no text | internal/server/fetch_test.go: TestFetchSourceTextChars/A page with no text | covered | pass | 5 |
 | A fetch with an answer | internal/server/fetch_test.go: TestFetchCharsCounted/A fetch with an answer | covered | pass | 5 |
 | A failed reduction | internal/server/fetch_test.go: TestFetchCharsCounted/A failed reduction | covered | pass | 5 |
+| A fresh note exists | skill/engram/hooks/research/register.test.ts: a fresh note exists | covered | pass | 6 |
+| A note that cites the URL as the agent writes it | skill/engram/hooks/research/register.test.ts: a note cites https://en.wikipedia.org/wiki/Moore's_law as the agent writes it | covered | pass | 6 |
+| Two fresh notes cite the page | skill/engram/hooks/research/register.test.ts: two fresh notes cite the page | covered | pass | 6 |
+| A stale note | skill/engram/hooks/research/register.test.ts: a stale note | covered | pass | 6 |
+| A stale note on a listed site | skill/engram/hooks/research/register.test.ts: a stale note on a listed site | covered | pass | 6 |
+| An old note with no expiry | skill/engram/hooks/research/register.test.ts: an old note with no expiry | covered | pass | 6 |
+| A note at the limit of its age | skill/engram/hooks/research/register.test.ts: a note at the limit of its age | covered | pass | 6 |
+| Many newer notes of other scopes | skill/engram/hooks/research/register.test.ts: many newer notes of other scopes | covered | pass | 6 |
+| An archived, superseded or expired note | internal/server/discoverynotes_recall_test.go: TestSearchDiscoveryURL/A URL lookup applies the recall rules | covered | pass | 6 |
+| A note of another caller | skill/engram/hooks/research/register.test.ts: a note of another caller | covered | pass | 6 |
+| A note of another kind | skill/engram/hooks/research/register.test.ts: a note of another kind | covered | pass | 6 |
 
 ### Not run
 
@@ -201,134 +200,145 @@ None.
 
 ## Verification runs
 
-- exit 0: `task proto:gen && go test -v ./internal/server ./cmd/engram -run 'TestFetch'` (round 5)
-- exit 0: `task skills:vendor && go test ./internal/skills` (round 5)
-- exit 0: `task surfaces:gen && go test -v ./internal/surfaces -run TestValidateClients && go test ./cmd/engram` (round 5)
-- exit 0: `task` (round 5)
-- exit 0: `gh issue list --search "research tokens in:title" --state open` (round 5)
-- exit 0: `go test -v ./cmd/engram -run 'TestFetchHosts|TestCatalog'` (round 5)
-- exit 0: `go test -v ./internal/egress -run TestPropertyAllowlistHosts` (round 5)
-- exit 0: `go test -v ./internal/setupgen -run TestClientCapabilityConformance` (round 5)
-- exit 0: `go test -v ./internal/telemetry ./internal/server -run 'FetchChars'` (round 5)
-- exit 0: `task proto:lint && go test -v ./internal/server -run 'TestListFetchHosts|CSRF'` (round 5)
-- exit 0: `task test:mod` (round 5)
-- exit 0: `task test:mod && go test -count=1 -v ./internal/server -run 'TestFetchCharsCounted/A failed reduction'` (round 5)
-- exit 0: `task test:mod && task test:python && task license:check` (round 5)
-- exit 0: `task test:python && openspec validate --all` (round 5)
-- exit 0: `test -z "$(cat openspec/changes/plugin-research-mod/specs/*/spec.md | grep '^#### Scenario: ' | sort | uniq -d)"` (round 5)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestFetchHosts/The CLI with the fetch off'` (round 5)
-- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestFetchHosts/The list on the CLI'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFetchHosts/No login on a server with a login'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFetchHosts/The fetch is off and the allowlist is set'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFetchHosts/The fetch is on'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestDiscoveryRecallGate'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestSearchDiscoveryURL/A URL lookup applies the recall rules'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchCharsCounted/A failed reduction'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchCharsCounted/A fetch with an answer'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page of multi-byte characters'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page over the bound'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page whose reduction failed'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page with no text'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page within the bound'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/setupgen -run 'TestClientCapabilityConformance/Declared research notes without the mod'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/setupgen -run 'TestClientCapabilityConformance/Declared table'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/setupgen -run 'TestClientCapabilityConformance/The mod declared as none'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/surfaces -run 'TestValidateClients/Complete table'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/surfaces -run 'TestValidateClients/Duplicate pair'` (round 5)
-- exit 0: `go test -count=1 -v ./internal/surfaces -run 'TestValidateClients/Missing pair'` (round 5)
-- exit 0: `claude plugin test skill/engram # 11 pages that nobody read` (round 5)
-- exit 0: `claude plugin test skill/engram # WebFetch on a listed site` (round 5)
-- exit 0: `claude plugin test skill/engram # a JSON web token in the path` (round 5)
-- exit 0: `claude plugin test skill/engram # a PDF on a listed site` (round 5)
-- exit 0: `claude plugin test skill/engram # a URL that is too long` (round 5)
-- exit 0: `claude plugin test skill/engram # a command shows the estimate / a month with reads` (round 5)
-- exit 0: `claude plugin test skill/engram # a command shows the estimate / a store that fails for reads too` (round 5)
-- exit 0: `claude plugin test skill/engram # a command shows the estimate / more added than avoided` (round 5)
-- exit 0: `claude plugin test skill/engram # a command shows the estimate / no data` (round 5)
-- exit 0: `claude plugin test skill/engram # a command shows the estimate / the oldest day of the report` (round 5)
-- exit 0: `claude plugin test skill/engram # a command that fails` (round 5)
-- exit 0: `claude plugin test skill/engram # a fact needs no read, a note about a private source of a repository needs no read` (round 5)
-- exit 0: `claude plugin test skill/engram # a fresh note exists` (round 5)
-- exit 0: `claude plugin test skill/engram # a listed site` (round 5)
-- exit 0: `claude plugin test skill/engram # a matching negative note` (round 5)
-- exit 0: `claude plugin test skill/engram # a matching source note` (round 5)
-- exit 0: `claude plugin test skill/engram # a new conversation after /clear` (round 5)
-- exit 0: `claude plugin test skill/engram # a new conversation after /resume` (round 5)
-- exit 0: `claude plugin test skill/engram # a note at the limit of its age` (round 5)
-- exit 0: `claude plugin test skill/engram # a note cites https://en.wikipedia.org/wiki/Moore's_law as the agent writes it` (round 5)
-- exit 0: `claude plugin test skill/engram # a note of another caller` (round 5)
-- exit 0: `claude plugin test skill/engram # a note of another kind` (round 5)
-- exit 0: `claude plugin test skill/engram # a note that answers two agents counts as used twice` (round 5)
-- exit 0: `claude plugin test skill/engram # a page in a saved browser profile` (round 5)
-- exit 0: `claude plugin test skill/engram # a page of the conversation before /clear, a page of the conversation before /resume` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that a subagent of the conversation read` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that a subagent read` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that answered an error to Firecrawl` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that failed in a call with several pages` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that fetch_source read, and its final URL` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that nobody read` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that only a note answered, a page that got only a hint` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that the agent read` (round 5)
-- exit 0: `claude plugin test skill/engram # a page that was read after a hint` (round 5)
-- exit 0: `claude plugin test skill/engram # a page whose first lookup failed before the hint` (round 5)
-- exit 0: `claude plugin test skill/engram # a page with 1999 characters and long metadata from Firecrawl` (round 5)
-- exit 0: `claude plugin test skill/engram # a page with 1999 characters, a page with 2000 characters` (round 5)
-- exit 0: `claude plugin test skill/engram # a page with 500 characters` (round 5)
-- exit 0: `claude plugin test skill/engram # a page with no note` (round 5)
-- exit 0: `claude plugin test skill/engram # a port on a listed site` (round 5)
-- exit 0: `claude plugin test skill/engram # a repeat after a hint` (round 5)
-- exit 0: `claude plugin test skill/engram # a repeat after a note` (round 5)
-- exit 0: `claude plugin test skill/engram # a screenshot` (round 5)
-- exit 0: `claude plugin test skill/engram # a search query goes to engram as it is` (round 5)
-- exit 0: `claude plugin test skill/engram # a second page of the site, and another site` (round 5)
-- exit 0: `claude plugin test skill/engram # a server that does not answer a page read` (round 5)
-- exit 0: `claude plugin test skill/engram # a server that does not answer a search, a server that does not answer a search of 6000 ms` (round 5)
-- exit 0: `claude plugin test skill/engram # a server with no reranker` (round 5)
-- exit 0: `claude plugin test skill/engram # a server without the list of sites` (round 5)
-- exit 0: `claude plugin test skill/engram # a signed URL` (round 5)
-- exit 0: `claude plugin test skill/engram # a site that is not listed` (round 5)
-- exit 0: `claude plugin test skill/engram # a site that the user listed` (round 5)
-- exit 0: `claude plugin test skill/engram # a stale note` (round 5)
-- exit 0: `claude plugin test skill/engram # a stale note on a listed site` (round 5)
-- exit 0: `claude plugin test skill/engram # a subagent that read 12 pages` (round 5)
-- exit 0: `claude plugin test skill/engram # a subagent that stored the note` (round 5)
-- exit 0: `claude plugin test skill/engram # a subagent whose turn ended with aborted, and then with an answer` (round 5)
-- exit 0: `claude plugin test skill/engram # a subdomain of a listed site` (round 5)
-- exit 0: `claude plugin test skill/engram # a trailing dot on a local host, a trailing dot on a listed site, a hexadecimal IP address` (round 5)
-- exit 0: `claude plugin test skill/engram # an IP address, a local host` (round 5)
-- exit 0: `claude plugin test skill/engram # an old note does not answer / a shorter number of days` (round 5)
-- exit 0: `claude plugin test skill/engram # an old note that matches a search` (round 5)
-- exit 0: `claude plugin test skill/engram # an old note with no expiry` (round 5)
-- exit 0: `claude plugin test skill/engram # another agent of the session` (round 5)
-- exit 0: `claude plugin test skill/engram # four matching notes` (round 5)
-- exit 0: `claude plugin test skill/engram # many newer notes of other scopes` (round 5)
-- exit 0: `claude plugin test skill/engram # no engram command` (round 5)
-- exit 0: `claude plugin test skill/engram # no matching note` (round 5)
-- exit 0: `claude plugin test skill/engram # each test ends with the assertion of the helper scenario` (round 5)
-- exit 0: `claude plugin test skill/engram # several pages in one call` (round 5)
-- exit 0: `claude plugin test skill/engram # the entry /wiki of the private list is no host, the entry [fd00::1] of the private list is no host` (round 5)
-- exit 0: `claude plugin test skill/engram # the entry wiki(corp) of the private list is no host` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a fetch without a hint` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note answers WebFetch` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note answers, and then the agent loads the page` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note answers, and then the agent loads the page (first assertion)` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note whose credit the store lost` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a page of unknown size` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a very long page` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a discovery about a repository` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a refused note` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a reminder with no note` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a served note` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a stored source note` (round 5)
-- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / an answer after a hint` (round 5)
-- exit 0: `claude plugin test skill/engram # the fetch of the server is off` (round 5)
-- exit 0: `claude plugin test skill/engram # the user controls the feature / another expiry` (round 5)
-- exit 0: `claude plugin test skill/engram # the user controls the feature / the feature is off` (round 5)
-- exit 0: `claude plugin test skill/engram # the user controls the feature / the number of days 0, 3651, -1 and 1.5 is not valid` (round 5)
-- exit 0: `pnpm --dir tools/plugin-mod exec vitest run -t noteDays --reporter=verbose # noteDays, with a text and with no value` (round 5)
-- exit 0: `claude plugin test skill/engram # two calls at the same time` (round 5)
-- exit 0: `claude plugin test skill/engram # two fresh notes cite the page` (round 5)
-- exit 0: `uv run --with pytest pytest -q skill/engram/hooks/tests/test_session_start_memory_recall.py -k test_research_notes_option_decides_who_asks` (round 5)
+- exit 0: `task proto:gen && go test -v ./internal/server ./cmd/engram -run 'TestFetch'` (round 6)
+- exit 0: `task skills:vendor && go test ./internal/skills` (round 6)
+- exit 0: `task surfaces:gen && go test -v ./internal/surfaces -run TestValidateClients && go test ./cmd/engram` (round 6)
+- exit 0: `task` (round 6)
+- exit 0: `gh issue list --search "research tokens in:title" --state open` (round 6)
+- exit 0: `go test -v ./cmd/engram -run 'TestFetchHosts|TestCatalog'` (round 6)
+- exit 0: `go test -v ./internal/egress -run TestPropertyAllowlistHosts` (round 6)
+- exit 0: `go test -v ./internal/setupgen -run TestClientCapabilityConformance` (round 6)
+- exit 0: `go test -v ./internal/telemetry ./internal/server -run 'FetchChars'` (round 6)
+- exit 0: `task proto:lint && go test -v ./internal/server -run 'TestListFetchHosts|CSRF'` (round 6)
+- exit 0: `task test:mod` (round 6)
+- exit 0: `task test:mod && go test -count=1 -v ./internal/server -run 'TestFetchCharsCounted/A failed reduction'` (round 6)
+- exit 0: `task test:mod && task test:python && task license:check` (round 6)
+- exit 0: `task test:python && openspec validate --all` (round 6)
+- exit 0: `test -z "$(cat openspec/changes/plugin-research-mod/specs/*/spec.md | grep '^#### Scenario: ' | sort | uniq -d)"` (round 6)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestFetchHosts/The CLI with the fetch off'` (round 6)
+- exit 0: `go test -count=1 -v ./cmd/engram -run 'TestFetchHosts/The list on the CLI'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFetchHosts/No login on a server with a login'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFetchHosts/The fetch is off and the allowlist is set'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestListFetchHosts/The fetch is on'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestDiscoveryRecallGate'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestSearchDiscoveryURL/A URL lookup applies the recall rules'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchCharsCounted/A failed reduction'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchCharsCounted/A fetch with an answer'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page of multi-byte characters'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page over the bound'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page whose reduction failed'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page with no text'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestFetchSourceTextChars/A page within the bound'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/setupgen -run 'TestClientCapabilityConformance/Declared research notes without the mod'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/setupgen -run 'TestClientCapabilityConformance/Declared table'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/setupgen -run 'TestClientCapabilityConformance/The mod declared as none'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/surfaces -run 'TestValidateClients/Complete table'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/surfaces -run 'TestValidateClients/Duplicate pair'` (round 6)
+- exit 0: `go test -count=1 -v ./internal/surfaces -run 'TestValidateClients/Missing pair'` (round 6)
+- exit 0: `claude plugin test skill/engram # 11 pages that nobody read` (round 6)
+- exit 0: `claude plugin test skill/engram # WebFetch on a listed site` (round 6)
+- exit 0: `claude plugin test skill/engram # a JSON web token in the path` (round 6)
+- exit 0: `claude plugin test skill/engram # a PDF on a listed site` (round 6)
+- exit 0: `claude plugin test skill/engram # a URL that is too long` (round 6)
+- exit 0: `claude plugin test skill/engram # a command shows the estimate / a month with reads` (round 6)
+- exit 0: `claude plugin test skill/engram # a command shows the estimate / a store that fails for reads too` (round 6)
+- exit 0: `claude plugin test skill/engram # a command shows the estimate / more added than avoided` (round 6)
+- exit 0: `claude plugin test skill/engram # a command shows the estimate / no data` (round 6)
+- exit 0: `claude plugin test skill/engram # a command shows the estimate / the oldest day of the report` (round 6)
+- exit 0: `claude plugin test skill/engram # a command that fails` (round 6)
+- exit 0: `claude plugin test skill/engram # a fact needs no read, a note about a private source of a repository needs no read` (round 6)
+- exit 0: `claude plugin test skill/engram # a fresh note exists` (round 6)
+- exit 0: `claude plugin test skill/engram # a listed site` (round 6)
+- exit 0: `claude plugin test skill/engram # a matching negative note` (round 6)
+- exit 0: `claude plugin test skill/engram # a matching source note` (round 6)
+- exit 0: `claude plugin test skill/engram # a new conversation after /clear` (round 6)
+- exit 0: `claude plugin test skill/engram # a new conversation after /resume` (round 6)
+- exit 0: `claude plugin test skill/engram # a note at the limit of its age` (round 6)
+- exit 0: `claude plugin test skill/engram # a note cites https://en.wikipedia.org/wiki/Moore's_law as the agent writes it` (round 6)
+- exit 0: `claude plugin test skill/engram # a note of another caller` (round 6)
+- exit 0: `claude plugin test skill/engram # a note of another kind` (round 6)
+- exit 0: `claude plugin test skill/engram # a note that answers two agents counts as used twice` (round 6)
+- exit 0: `claude plugin test skill/engram # a page in a saved browser profile` (round 6)
+- exit 0: `claude plugin test skill/engram # a page of the conversation before /clear, a page of the conversation before /resume` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that a subagent of the conversation read` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that a subagent read` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that answered an error to Firecrawl` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that failed in a call with several pages` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that fetch_source read, and its final URL` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that nobody read` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that only a note answered, a page that got only a hint` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that the agent read` (round 6)
+- exit 0: `claude plugin test skill/engram # a page that was read after a hint` (round 6)
+- exit 0: `claude plugin test skill/engram # a page whose first lookup failed before the hint` (round 6)
+- exit 0: `claude plugin test skill/engram # a page with 1999 characters and long metadata from Firecrawl` (round 6)
+- exit 0: `claude plugin test skill/engram # a page with 1999 characters, a page with 2000 characters` (round 6)
+- exit 0: `claude plugin test skill/engram # a page with 500 characters` (round 6)
+- exit 0: `claude plugin test skill/engram # a page with no note` (round 6)
+- exit 0: `claude plugin test skill/engram # a port on a listed site` (round 6)
+- exit 0: `claude plugin test skill/engram # a repeat after a hint` (round 6)
+- exit 0: `claude plugin test skill/engram # a repeat after a note` (round 6)
+- exit 0: `claude plugin test skill/engram # a screenshot` (round 6)
+- exit 0: `claude plugin test skill/engram # a search query goes to engram as it is` (round 6)
+- exit 0: `claude plugin test skill/engram # a second page of the site, and another site` (round 6)
+- exit 0: `claude plugin test skill/engram # a server that does not answer a page read` (round 6)
+- exit 0: `claude plugin test skill/engram # a server that does not answer a search, a server that does not answer a search of 6000 ms` (round 6)
+- exit 0: `claude plugin test skill/engram # a server with no reranker` (round 6)
+- exit 0: `claude plugin test skill/engram # a server without the list of sites` (round 6)
+- exit 0: `claude plugin test skill/engram # a signed URL` (round 6)
+- exit 0: `claude plugin test skill/engram # a site that is not listed` (round 6)
+- exit 0: `claude plugin test skill/engram # a site that the user listed` (round 6)
+- exit 0: `claude plugin test skill/engram # a stale note` (round 6)
+- exit 0: `claude plugin test skill/engram # a stale note on a listed site` (round 6)
+- exit 0: `claude plugin test skill/engram # a subagent that read 12 pages` (round 6)
+- exit 0: `claude plugin test skill/engram # a subagent that stored the note` (round 6)
+- exit 0: `claude plugin test skill/engram # a subagent whose turn ended with aborted, and then with an answer` (round 6)
+- exit 0: `claude plugin test skill/engram # a subdomain of a listed site` (round 6)
+- exit 0: `claude plugin test skill/engram # a trailing dot on a local host, a trailing dot on a listed site, a hexadecimal IP address` (round 6)
+- exit 0: `claude plugin test skill/engram # an IP address, a local host` (round 6)
+- exit 0: `claude plugin test skill/engram # an old note does not answer / a shorter number of days` (round 6)
+- exit 0: `claude plugin test skill/engram # an old note that matches a search` (round 6)
+- exit 0: `claude plugin test skill/engram # an old note with no expiry` (round 6)
+- exit 0: `claude plugin test skill/engram # another agent of the session` (round 6)
+- exit 0: `claude plugin test skill/engram # four matching notes` (round 6)
+- exit 0: `claude plugin test skill/engram # many newer notes of other scopes` (round 6)
+- exit 0: `claude plugin test skill/engram # no engram command` (round 6)
+- exit 0: `claude plugin test skill/engram # no matching note` (round 6)
+- exit 0: `claude plugin test skill/engram # each test ends with the assertion of the helper scenario` (round 6)
+- exit 0: `claude plugin test skill/engram # several pages in one call` (round 6)
+- exit 0: `claude plugin test skill/engram # the entry /wiki of the private list is no host, the entry [fd00::1] of the private list is no host` (round 6)
+- exit 0: `claude plugin test skill/engram # the entry wiki(corp) of the private list is no host` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a fetch without a hint` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note answers WebFetch` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note answers, and then the agent loads the page` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note answers, and then the agent loads the page (first assertion)` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a note whose credit the store lost` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a page of unknown size` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate counts only a page that nobody loaded / a very long page` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a discovery about a repository` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a refused note` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a reminder with no note` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a served note` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / a stored source note` (round 6)
+- exit 0: `claude plugin test skill/engram # the estimate subtracts what the plugin added / an answer after a hint` (round 6)
+- exit 0: `claude plugin test skill/engram # the fetch of the server is off` (round 6)
+- exit 0: `claude plugin test skill/engram # the user controls the feature / another expiry` (round 6)
+- exit 0: `claude plugin test skill/engram # the user controls the feature / the feature is off` (round 6)
+- exit 0: `claude plugin test skill/engram # the user controls the feature / the number of days 0, 3651, -1 and 1.5 is not valid` (round 6)
+- exit 0: `pnpm --dir tools/plugin-mod exec vitest run -t noteDays --reporter=verbose # noteDays, with a text and with no value` (round 6)
+- exit 0: `claude plugin test skill/engram # two calls at the same time` (round 6)
+- exit 0: `claude plugin test skill/engram # two fresh notes cite the page` (round 6)
+- exit 0: `uv run --with pytest pytest -q skill/engram/hooks/tests/test_session_start_memory_recall.py -k test_research_notes_option_decides_who_asks` (round 6)
+- exit 0: `go test -count=1 -v ./internal/server -run 'TestSearchDiscoveryURL/A URL lookup applies the recall rules'` (round 6)
+- exit 0: `claude plugin test skill/engram # a fresh note exists` (round 6)
+- exit 0: `claude plugin test skill/engram # a note at the limit of its age` (round 6)
+- exit 0: `claude plugin test skill/engram # a note cites https://en.wikipedia.org/wiki/Moore's_law as the agent writes it` (round 6)
+- exit 0: `claude plugin test skill/engram # a note of another caller` (round 6)
+- exit 0: `claude plugin test skill/engram # a note of another kind` (round 6)
+- exit 0: `claude plugin test skill/engram # a stale note` (round 6)
+- exit 0: `claude plugin test skill/engram # a stale note on a listed site` (round 6)
+- exit 0: `claude plugin test skill/engram # an old note with no expiry` (round 6)
+- exit 0: `claude plugin test skill/engram # many newer notes of other scopes` (round 6)
+- exit 0: `claude plugin test skill/engram # two fresh notes cite the page` (round 6)
 
 ## Dropped
 
@@ -336,26 +346,9 @@ None.
 
 ## Lens notes
 
-- verify: The only open tasks are 7.1 and 7.2, both under the Post-merge heading, so there is no open-task finding.
-- verify: Each read check of tasks 1.4, 2.3, 4.5, 5.1, 5.3, 5.4, 5.5, 6.4 and 6.6 was read against its document at head, and each document makes the statement.
-- verify: R-137 belongs to no requirement of a batch. The two scenarios now have different names in specs/research-reuse/spec.md, and the check for duplicate names exits 0.
-- verify: skill/engram/hooks/research/notes.ts line 249: the comment about the age of a note stands above the comment of spellings, and isOld at line 260 has none. It changes no behavior.
-- verify: This batch read the lock for the login refresh (design.md D16), its three tests, the test for I4 and the CI, Taskfile and Renovate parts of D15, and found no defect. It read register.ts, notes.ts and savings.ts for drift from the decisions only: batches 2 to 4 grade their requirements and the rest of register.test.ts, and batch 5 grades the server parts of D9 and D10.
-- verify: The rows R-25 and R-138 of prior.json are gone at head: the mod looks up the URL as the agent wrote it too, and three tests cover it.
-- verify: The comment of isOld in skill/engram/hooks/research/notes.ts line 249 stands above the comment of spellings and not above isOld at line 260.
-- verify: No test has a note with a relevance of exactly 0.5 that must show: the one in 'four matching notes' falls out through the limit of three. The code uses >=, as the requirement asks.
-- verify: The two server tests in the matrix need Qdrant. verification-runs.txt holds only the exit code of `task`, so it does not show whether they ran or were skipped.
-- verify: unlisted-edge: a URL with a secret name in a path parameter, such as https://example.com/cart;jsessionid=1A2B, is looked up. publicUrl tests only the names in the query (notes.ts 121). D5 limits the rule to a query, and the plugin guide says that the mod cannot see a secret in the path, so this is no defect. The spec says only 'a parameter'.
-- verify: unlisted-edge: for a call with one URL, register.ts 334 uses isErrorPage and not holdsPage. If Exa returned 'Error fetching <url>: ...' for one URL with no error flag, the page would count as read. No file of the repository shows whether Exa does that, so this is not confirmed.
-- verify: The tests with a stand-in clock rely on w.clock.settle() of claude-code/testing to drain the calls of the engine. Its source is not in the repository, so the wait was not checked. No order of events is known in which such a test fails with correct code.
-- verify: The comment 'Whether the note is older than the setting noteDays' at notes.ts 249 belongs to isOld at line 260. It now stands above the comment of spellings.
-- verify: The fixed rows R-26 and R-139 hold: the refusal names each unread page, and the test with 11 pages fails with the old limit of 10.
-- verify: unlisted-edge: after a note answered, a repeat that returns an error page (or an Exa call with several pages in which this page failed) also takes the credit back, because countLoaded runs before the check for an error page. The estimate is then lower than the true gain, never higher.
-- verify: The comment of isOld in skill/engram/hooks/research/notes.ts line 249 stands above the comment of spellings, so it no longer describes the function that follows it.
-- verify: The line on lost events reads '1 events' when one event was lost.
-- verify: R-27, R-28 and R-140 are gone at this head: the race test asserts the credit and the added text together, and the branch for a failed read of the store adds the number of lost events.
-- verify: The counter of the answers is tested with ASCII text only, so a count of bytes in place of characters for the answer would pass. The code counts runes (internal/server/fetch.go line 267).
-- verify: This batch read decisions D9 and D10 and invariant I4 for coherence. The other decisions and invariants belong to the requirements of the other batches.
+- verify: R-138 is gone: findNote looks up the public URL and the URL as the agent wrote it, and noteForPage accepts a citation of either one.
+- verify: R-141 is gone: the two notes of the test now sit under two spellings, and the first lookup returns the older one, so the test fails without the sort in noteForPage.
+- verify: A note that cites a URL with a fragment is not found, because the second lookup drops the fragment. design.md D5 states this, and 'Not covered' lists a third spelling.
 
 ## Ledger
 
@@ -390,10 +383,10 @@ None.
 | R-27 | 4 | 5 | blocker | in-change | false-test | ["path","skill/engram/hooks/research/register.test.ts",1069] | resolved | resolved in round 5 from fixed 89246d124e4755e9d8d0f20dc2c169d8dc0585f0 | 4 |  | severity? should-fix 0.66 | The test for a write that loses the version race passes with no retry. A served note queues two events for today: first the credit (countNote), then the added text (countAdded). The one lost race hits the credit. With STORE_TRIES = 1 the credit is dropped, the second event writes `added` as normal, and the test asserts only `added`. The second event masks the lost one. |
 | R-28 | 4 | 5 | blocker | in-change | unmet-requirement | ["path","skill/engram/hooks/research/register.ts",211] | resolved | resolved in round 5 from fixed 89246d124e4755e9d8d0f20dc2c169d8dc0585f0 | 4 |  | severity? should-fix 0.76 | When the store fails for reads as well as writes, `/engram-savings` hides the number of lost events. Each event raises `lost`, but the catch branch of savingsReport returns a fixed text without it. The requirement asks for the number whenever the plugin could not store events of the session. No test runs this branch. |
 | R-137 | 4 | 5 | should-fix | in-change | unmet-requirement | ["artifact",["review","absent-row"],"A page that a subagent read"] | resolved | resolved in round 5 from fixed 89246d124e4755e9d8d0f20dc2c169d8dc0585f0 | 4 |  |  | delta scenario 'A page that a subagent read' has 1 matrix rows for 2 requirements |
-| R-138 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fresh note answers a page read"] | fixed | fc1f5a8b9897bf43ece3e799a1c8663614152aa3 | 5 |  |  | the requirement 'A fresh note answers a page read' is PARTIAL: 'WHEN an agent makes a page read of a URL that has a fresh note, the plugin SHALL return the note as the result of the call', and a fresh note 'cites the exact URL of the page'. Input: a note cites https://en.wikipedia.org/wiki/Moore's_law and an agent reads https://en.wikipedia.org/wiki/Moore's_law. The mod looks up Moore%27s_law, the server matches the citation byte for byte and finds nothing, and the page is loaded. An http URL cited as http fails the same way. Every listed scenario holds. See ver-1. |
+| R-138 | 4 | 6 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A fresh note answers a page read"] | resolved | resolved in round 6 from fixed fc1f5a8b9897bf43ece3e799a1c8663614152aa3 | 5 |  |  | the requirement 'A fresh note answers a page read' is PARTIAL: 'WHEN an agent makes a page read of a URL that has a fresh note, the plugin SHALL return the note as the result of the call', and a fresh note 'cites the exact URL of the page'. Input: a note cites https://en.wikipedia.org/wiki/Moore's_law and an agent reads https://en.wikipedia.org/wiki/Moore's_law. The mod looks up Moore%27s_law, the server matches the citation byte for byte and finds nothing, and the page is loaded. An http URL cited as http fails the same way. Every listed scenario holds. See ver-1. |
 | R-139 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A new note cites only pages that the conversation read"] | resolved | resolved in round 5 from fixed 89246d124e4755e9d8d0f20dc2c169d8dc0585f0 | 4 |  |  | the requirement 'A new note cites only pages that the conversation read' is PARTIAL: Each scenario holds and has a test. The sentence 'The refusal SHALL name each such page and SHALL say how to read it.' does not hold for a note with 11 unread url citations: the refusal names 10 of them and says '1 more', because refusal uses the list with the limit of the reminder (notes.ts 334 and 340). The server takes up to 50 citations. |
 | R-140 | 4 | 5 | blocker | in-change | unmet-requirement | ["artifact",["review","requirement"],"A command shows the estimate of the saved tokens"] | resolved | resolved in round 5 from fixed 89246d124e4755e9d8d0f20dc2c169d8dc0585f0 | 4 |  |  | the requirement 'A command shows the estimate of the saved tokens' is PARTIAL: Each scenario holds and has a test. One part of the sentence does not hold for each input: 'IF the plugin could not store events of the session, THEN the text SHALL show their number.' With a store that throws on reads and writes, the events are lost, and the command says only that it cannot read its numbers, with no number (ver-2). |
-| R-141 | 5 | 5 | blocker | in-change | false-test | ["path","skill/engram/hooks/research/register.test.ts",193] | fixed | fc1f5a8b9897bf43ece3e799a1c8663614152aa3 | 5 |  |  | The test 'two fresh notes cite the page' still passes when the mod does not sort the notes. The stand-in for the server sorts its answer newest first, so the first note is the newer one without `.sort(newestFirst)` in noteForPage. That sort decides the result since the mod joins the answers of two lookups: for a read of http://example.com/a, an older note that cites the https spelling comes before a newer note that cites the http spelling. No test has two notes over two spellings, so without the sort the mod returns the older note and every test passes. |
+| R-141 | 5 | 6 | blocker | in-change | false-test | ["path","skill/engram/hooks/research/register.test.ts",193] | resolved | resolved in round 6 from fixed fc1f5a8b9897bf43ece3e799a1c8663614152aa3 | 5 |  |  | The test 'two fresh notes cite the page' still passes when the mod does not sort the notes. The stand-in for the server sorts its answer newest first, so the first note is the newer one without `.sort(newestFirst)` in noteForPage. That sort decides the result since the mod joins the answers of two lookups: for a read of http://example.com/a, an older note that cites the https spelling comes before a newer note that cites the http spelling. No test has two notes over two spellings, so without the sort the mod returns the older note and every test passes. |
 
 ## Reviewed files
 
@@ -460,8 +453,8 @@ None.
 | proto/engram/v1/engram.proto | f6ab8b4513db1c977e5f22bef0c894f20602e04f | sha256:fde7b49902576715181a0010f2e914906d40f65c62128719981e68ae18a846b8 |
 | skill/engram/.claude-plugin/plugin.json | c074b870f8467ee5d1299b943d3b4b100ab91662 | sha256:b43f43df7fcad1b3aabccb37b37be33c0c4397ec366a7a97d0fe39034ec68c70 |
 | skill/engram/hooks/hooks.json | 4586890eb98b484ecd449140ef8e4284d693e49b | sha256:bfb2476992c53e77164b45455ca6ba55e6df5925efaf56156342509650dc537a |
-| skill/engram/hooks/research/notes.ts | 3ef84b7fe4e4f500c41e1310d5b8029321d443b5 | sha256:c3b5166e495910d2b45c29fe5b8a52ebfe7257f611b1d7aaa2d2990eefdb2e4d |
-| skill/engram/hooks/research/register.test.ts | 2eae2556a3405ecc70d7cef573c56ddb93956348 | sha256:325a72c6fb0e3f4f110c1efb918aa46210d77e1c021d08177969e0d8052a7dc8 |
+| skill/engram/hooks/research/notes.ts | 214ccf3c5d3c8b8706f39460ee52f21aab3372b7 | sha256:d8c72f792f2ca59aec098b840e6558436a3e3020abd7f479ac68eea740edbe43 |
+| skill/engram/hooks/research/register.test.ts | e53ede7a3c3c57ca4b2a0c87a41914de303dc05b | sha256:a951f904782790c6e8b21832ba9bf555e381b40edd62c8a795256a374887d230 |
 | skill/engram/hooks/research/register.ts | 417fbded1ccf3845a4e7021414975a242bb4eb6a | sha256:39c20e16638d3835368271319901395e3565cadec21adff5bff1a099ec66a9ae |
 | skill/engram/hooks/research/savings.ts | af376ecdc54e85bbafedbc9c63ad092d8ddd810d | sha256:2ead3c5ce3c42ab6dce29d3fa8e6453236b5dbc0fb107e62ef3414a58e435f89 |
 | skill/engram/hooks/session-start-memory-recall | 1f102b467834bde1b7e46fb377b893132edf0fe2 | sha256:0ae6e6aafb296a8f445c612dd45eed0da566be87ce2f20107bc5fcad2376cb4a |
