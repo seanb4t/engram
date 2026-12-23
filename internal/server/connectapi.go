@@ -542,6 +542,18 @@ func (a *engramAPI) FetchSource(ctx context.Context, req *connect.Request[engram
 	return connect.NewResponse(fetchResultToResponse(res)), nil
 }
 
+// ListFetchHosts names the sites that FetchSource can read. It is a read: it
+// starts no outbound request. The mod of the Claude Code plugin reads it
+// through the CLI, so no MCP tool exists.
+func (a *engramAPI) ListFetchHosts(ctx context.Context, _ *connect.Request[engramv1.ListFetchHostsRequest]) (*connect.Response[engramv1.ListFetchHostsResponse], error) {
+	c, err := callerFromConnectContext(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	enabled, hosts := a.d.fetchHosts(ctx, c)
+	return connect.NewResponse(&engramv1.ListFetchHostsResponse{Enabled: enabled, Hosts: hosts}), nil
+}
+
 func fetchResultToResponse(r fetchSourceResult) *engramv1.FetchSourceResponse {
 	out := &engramv1.FetchSourceResponse{
 		Enabled: r.Enabled, Answer: r.Answer, Origin: r.Origin, Notice: r.Notice,
@@ -551,6 +563,7 @@ func fetchResultToResponse(r fetchSourceResult) *engramv1.FetchSourceResponse {
 		out.Source = &engramv1.FetchedSource{
 			Url: s.URL, FinalUrl: s.FinalURL, Status: int32(s.Status), MediaClass: s.MediaClass,
 			Etag: s.ETag, LastModified: s.LastModified, ContentHash: s.ContentHash, FetchedAt: s.FetchedAt,
+			TextChars: int32(s.TextChars),
 		}
 	}
 	return out

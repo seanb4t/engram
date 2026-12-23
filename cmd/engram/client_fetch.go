@@ -45,14 +45,20 @@ var fetchCmd = &cobra.Command{
 			return wrapRPCError(err)
 		}
 		if !resp.Msg.GetEnabled() {
-			_, err := fmt.Fprintln(cmd.ErrOrStderr(), "fetch is off on this server: the operator has not set ENGRAM_FETCH_PROVIDER")
-			return err
+			return printFetchOff(cmd)
 		}
 		if format == formatText {
 			return renderFetch(cmd.OutOrStdout(), resp.Msg)
 		}
 		return renderJSON(cmd.OutOrStdout(), resp.Msg)
 	},
+}
+
+// printFetchOff tells the user on stderr that the operator has not turned the
+// fetch on.
+func printFetchOff(cmd *cobra.Command) error {
+	_, err := fmt.Fprintln(cmd.ErrOrStderr(), "fetch is off on this server: the operator has not set ENGRAM_FETCH_PROVIDER")
+	return err
 }
 
 // renderFetch writes the answer, then one "key: value" line per set field.
@@ -86,6 +92,9 @@ func renderFetch(w io.Writer, r *engramv1.FetchSourceResponse) error {
 	line("last_modified", s.GetLastModified())
 	line("content_hash", s.GetContentHash())
 	line("fetched_at", s.GetFetchedAt())
+	if s.GetTextChars() != 0 {
+		line("text_chars", fmt.Sprint(s.GetTextChars()))
+	}
 	line("receipt", r.GetReceipt())
 	_, err := io.WriteString(w, b.String())
 	return err

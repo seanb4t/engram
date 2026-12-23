@@ -60,6 +60,8 @@ type fetchedSource struct {
 	LastModified string `json:"last_modified,omitempty"`
 	ContentHash  string `json:"content_hash,omitempty"`
 	FetchedAt    string `json:"fetched_at"`
+	// TextChars counts the main text before the cut of ENGRAM_FETCH_REDUCE_INPUT_CHARS.
+	TextChars int `json:"text_chars,omitzero"`
 }
 
 // fetchSourceResult is the result of fetch_source (design D8). A failure is
@@ -152,6 +154,15 @@ func (d *deps) fetchEnabled(_ context.Context, _ caller) bool {
 	return d.fetch != nil
 }
 
+// fetchHosts returns whether the fetch is on for the caller, and the sorted
+// allowlist while it is.
+func (d *deps) fetchHosts(ctx context.Context, c caller) (bool, []string) {
+	if !d.fetchEnabled(ctx, c) {
+		return false, nil
+	}
+	return true, d.fetch.allow.Hosts()
+}
+
 // fetchPorts returns the port list of the target check: nil means 443.
 func (d *deps) fetchPorts() []int {
 	if d.fetch == nil {
@@ -241,7 +252,9 @@ func (d *deps) runFetch(ctx context.Context, c caller, t egress.Target, question
 		res.Failure = fetchNoText
 		return d.withReceipt(c, res, page)
 	}
-	if utf8.RuneCountInString(text) > d.fetch.inputChars {
+	chars := utf8.RuneCountInString(text)
+	res.Source.TextChars = chars
+	if chars > d.fetch.inputChars {
 		text = string([]rune(text)[:d.fetch.inputChars])
 		res.Truncated = true
 	}
@@ -251,6 +264,7 @@ func (d *deps) runFetch(ctx context.Context, c caller, t egress.Target, question
 		res.Failure = fetchReduceFailed
 		return d.withReceipt(c, res, page)
 	}
+	telemetry.RecordFetchChars(ctx, chars, utf8.RuneCountInString(answer))
 	res.Answer, res.Origin, res.Notice = answer, store.OriginExternal, fetchNotice
 	return d.withReceipt(c, res, page)
 }

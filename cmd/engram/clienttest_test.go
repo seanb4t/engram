@@ -32,18 +32,19 @@ var errUnimplementedStub = errors.New("stub RPC not configured")
 type stubEngramService struct {
 	engramv1connect.UnimplementedEngramServiceHandler
 
-	searchFn        func(context.Context, *engramv1.SearchMemoriesRequest) (*engramv1.SearchMemoriesResponse, error)
-	listFn          func(context.Context, *engramv1.ListMemoriesRequest) (*engramv1.ListMemoriesResponse, error)
-	storeFn         func(context.Context, *engramv1.StoreMemoryRequest) (*engramv1.StoreMemoryResponse, error)
-	getFn           func(context.Context, *engramv1.GetMemoryRequest) (*engramv1.GetMemoryResponse, error)
-	migrateStatusFn func(context.Context, *engramv1.MigrateStatusRequest) (*engramv1.MigrateStatusResponse, error)
-	listScopesFn    func(context.Context, *engramv1.ListScopesRequest) (*engramv1.ListScopesResponse, error)
-	relatedFn       func(context.Context, *engramv1.RelatedMemoriesRequest) (*engramv1.RelatedMemoriesResponse, error)
-	listTagsFn      func(context.Context, *engramv1.ListTagsRequest) (*engramv1.ListTagsResponse, error)
-	listRulesFn     func(context.Context, *engramv1.ListRulesRequest) (*engramv1.ListRulesResponse, error)
-	listScheduledFn func(context.Context, *engramv1.ListScheduledRequest) (*engramv1.ListScheduledResponse, error)
-	searchDiscFn    func(context.Context, *engramv1.SearchDiscoveriesRequest) (*engramv1.SearchDiscoveriesResponse, error)
-	listDueFn       func(context.Context, *engramv1.ListDueRequest) (*engramv1.ListDueResponse, error)
+	searchFn         func(context.Context, *engramv1.SearchMemoriesRequest) (*engramv1.SearchMemoriesResponse, error)
+	listFn           func(context.Context, *engramv1.ListMemoriesRequest) (*engramv1.ListMemoriesResponse, error)
+	storeFn          func(context.Context, *engramv1.StoreMemoryRequest) (*engramv1.StoreMemoryResponse, error)
+	getFn            func(context.Context, *engramv1.GetMemoryRequest) (*engramv1.GetMemoryResponse, error)
+	migrateStatusFn  func(context.Context, *engramv1.MigrateStatusRequest) (*engramv1.MigrateStatusResponse, error)
+	listScopesFn     func(context.Context, *engramv1.ListScopesRequest) (*engramv1.ListScopesResponse, error)
+	relatedFn        func(context.Context, *engramv1.RelatedMemoriesRequest) (*engramv1.RelatedMemoriesResponse, error)
+	listFetchHostsFn func(context.Context, *engramv1.ListFetchHostsRequest) (*engramv1.ListFetchHostsResponse, error)
+	listTagsFn       func(context.Context, *engramv1.ListTagsRequest) (*engramv1.ListTagsResponse, error)
+	listRulesFn      func(context.Context, *engramv1.ListRulesRequest) (*engramv1.ListRulesResponse, error)
+	listScheduledFn  func(context.Context, *engramv1.ListScheduledRequest) (*engramv1.ListScheduledResponse, error)
+	searchDiscFn     func(context.Context, *engramv1.SearchDiscoveriesRequest) (*engramv1.SearchDiscoveriesResponse, error)
+	listDueFn        func(context.Context, *engramv1.ListDueRequest) (*engramv1.ListDueResponse, error)
 
 	// Write RPCs the parity verbs drive. Each is unimplemented when unset
 	// and, under readOnly, fails the test before fn is consulted.
@@ -172,6 +173,10 @@ func (s *stubEngramService) RelatedMemories(ctx context.Context, req *connect.Re
 
 func (s *stubEngramService) ListTags(ctx context.Context, req *connect.Request[engramv1.ListTagsRequest]) (*connect.Response[engramv1.ListTagsResponse], error) {
 	return stubRead(ctx, req, s.listTagsFn)
+}
+
+func (s *stubEngramService) ListFetchHosts(ctx context.Context, req *connect.Request[engramv1.ListFetchHostsRequest]) (*connect.Response[engramv1.ListFetchHostsResponse], error) {
+	return stubRead(ctx, req, s.listFetchHostsFn)
 }
 
 func (s *stubEngramService) ListRules(ctx context.Context, req *connect.Request[engramv1.ListRulesRequest]) (*connect.Response[engramv1.ListRulesResponse], error) {

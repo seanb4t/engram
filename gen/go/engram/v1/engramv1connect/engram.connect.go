@@ -98,6 +98,9 @@ const (
 	// EngramServiceFetchSourceProcedure is the fully-qualified name of the EngramService's FetchSource
 	// RPC.
 	EngramServiceFetchSourceProcedure = "/engram.v1.EngramService/FetchSource"
+	// EngramServiceListFetchHostsProcedure is the fully-qualified name of the EngramService's
+	// ListFetchHosts RPC.
+	EngramServiceListFetchHostsProcedure = "/engram.v1.EngramService/ListFetchHosts"
 	// EngramServiceListDueProcedure is the fully-qualified name of the EngramService's ListDue RPC.
 	EngramServiceListDueProcedure = "/engram.v1.EngramService/ListDue"
 	// EngramServiceMarkDueProcedure is the fully-qualified name of the EngramService's MarkDue RPC.
@@ -137,6 +140,8 @@ type EngramServiceClient interface {
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
 	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
 	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
+	// --- the sites of FetchSource: a read with no outbound request (Connect and CLI only, no MCP tool) ---
+	ListFetchHosts(context.Context, *connect.Request[v1.ListFetchHostsRequest]) (*connect.Response[v1.ListFetchHostsResponse], error)
 	// --- due records (server-worker-due-detection): ListDue is a read, MarkDue a CSRF-gated write ---
 	ListDue(context.Context, *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error)
 	MarkDue(context.Context, *connect.Request[v1.MarkDueRequest]) (*connect.Response[v1.MarkDueResponse], error)
@@ -285,6 +290,12 @@ func NewEngramServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(engramServiceMethods.ByName("FetchSource")),
 			connect.WithClientOptions(opts...),
 		),
+		listFetchHosts: connect.NewClient[v1.ListFetchHostsRequest, v1.ListFetchHostsResponse](
+			httpClient,
+			baseURL+EngramServiceListFetchHostsProcedure,
+			connect.WithSchema(engramServiceMethods.ByName("ListFetchHosts")),
+			connect.WithClientOptions(opts...),
+		),
 		listDue: connect.NewClient[v1.ListDueRequest, v1.ListDueResponse](
 			httpClient,
 			baseURL+EngramServiceListDueProcedure,
@@ -324,6 +335,7 @@ type engramServiceClient struct {
 	listTags          *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
 	understandQuery   *connect.Client[v1.UnderstandQueryRequest, v1.UnderstandQueryResponse]
 	fetchSource       *connect.Client[v1.FetchSourceRequest, v1.FetchSourceResponse]
+	listFetchHosts    *connect.Client[v1.ListFetchHostsRequest, v1.ListFetchHostsResponse]
 	listDue           *connect.Client[v1.ListDueRequest, v1.ListDueResponse]
 	markDue           *connect.Client[v1.MarkDueRequest, v1.MarkDueResponse]
 }
@@ -438,6 +450,11 @@ func (c *engramServiceClient) FetchSource(ctx context.Context, req *connect.Requ
 	return c.fetchSource.CallUnary(ctx, req)
 }
 
+// ListFetchHosts calls engram.v1.EngramService.ListFetchHosts.
+func (c *engramServiceClient) ListFetchHosts(ctx context.Context, req *connect.Request[v1.ListFetchHostsRequest]) (*connect.Response[v1.ListFetchHostsResponse], error) {
+	return c.listFetchHosts.CallUnary(ctx, req)
+}
+
 // ListDue calls engram.v1.EngramService.ListDue.
 func (c *engramServiceClient) ListDue(ctx context.Context, req *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error) {
 	return c.listDue.CallUnary(ctx, req)
@@ -481,6 +498,8 @@ type EngramServiceHandler interface {
 	UnderstandQuery(context.Context, *connect.Request[v1.UnderstandQueryRequest]) (*connect.Response[v1.UnderstandQueryResponse], error)
 	// --- source fetch: a CSRF-gated call, because it starts an outbound request ---
 	FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error)
+	// --- the sites of FetchSource: a read with no outbound request (Connect and CLI only, no MCP tool) ---
+	ListFetchHosts(context.Context, *connect.Request[v1.ListFetchHostsRequest]) (*connect.Response[v1.ListFetchHostsResponse], error)
 	// --- due records (server-worker-due-detection): ListDue is a read, MarkDue a CSRF-gated write ---
 	ListDue(context.Context, *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error)
 	MarkDue(context.Context, *connect.Request[v1.MarkDueRequest]) (*connect.Response[v1.MarkDueResponse], error)
@@ -625,6 +644,12 @@ func NewEngramServiceHandler(svc EngramServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(engramServiceMethods.ByName("FetchSource")),
 		connect.WithHandlerOptions(opts...),
 	)
+	engramServiceListFetchHostsHandler := connect.NewUnaryHandler(
+		EngramServiceListFetchHostsProcedure,
+		svc.ListFetchHosts,
+		connect.WithSchema(engramServiceMethods.ByName("ListFetchHosts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	engramServiceListDueHandler := connect.NewUnaryHandler(
 		EngramServiceListDueProcedure,
 		svc.ListDue,
@@ -683,6 +708,8 @@ func NewEngramServiceHandler(svc EngramServiceHandler, opts ...connect.HandlerOp
 			engramServiceUnderstandQueryHandler.ServeHTTP(w, r)
 		case EngramServiceFetchSourceProcedure:
 			engramServiceFetchSourceHandler.ServeHTTP(w, r)
+		case EngramServiceListFetchHostsProcedure:
+			engramServiceListFetchHostsHandler.ServeHTTP(w, r)
 		case EngramServiceListDueProcedure:
 			engramServiceListDueHandler.ServeHTTP(w, r)
 		case EngramServiceMarkDueProcedure:
@@ -782,6 +809,10 @@ func (UnimplementedEngramServiceHandler) UnderstandQuery(context.Context, *conne
 
 func (UnimplementedEngramServiceHandler) FetchSource(context.Context, *connect.Request[v1.FetchSourceRequest]) (*connect.Response[v1.FetchSourceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("engram.v1.EngramService.FetchSource is not implemented"))
+}
+
+func (UnimplementedEngramServiceHandler) ListFetchHosts(context.Context, *connect.Request[v1.ListFetchHostsRequest]) (*connect.Response[v1.ListFetchHostsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("engram.v1.EngramService.ListFetchHosts is not implemented"))
 }
 
 func (UnimplementedEngramServiceHandler) ListDue(context.Context, *connect.Request[v1.ListDueRequest]) (*connect.Response[v1.ListDueResponse], error) {

@@ -8,6 +8,7 @@ package egress
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -129,6 +130,11 @@ func TestAllowlist(hosts ...string) Allowlist {
 		a.hosts[h] = struct{}{}
 	}
 	return a
+}
+
+// Hosts returns the entries of the allowlist, sorted.
+func (a Allowlist) Hosts() []string {
+	return slices.Sorted(maps.Keys(a.hosts))
 }
 
 func checkEntry(entry string) error {
