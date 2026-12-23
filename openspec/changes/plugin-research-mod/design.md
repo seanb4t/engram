@@ -271,9 +271,11 @@ Renovate rule groups that package into a weekly update.
 ### D16: One refresh of the login at a time
 
 `cachedTokenSource` in `cmd/engram/client_common.go` takes a file lock beside the login file before a
-refresh (`lockCredentialCache` in `cmd/engram/credcache.go`), and reads the file again. So a command that waited uses the token of the first one. An issuer that
-rotates refresh tokens can end a login when it gets one token two times. The lock comes from
-`github.com/gofrs/flock`, which the module graph already holds. The wait is at most 10 seconds.
+refresh (`lockCredentialCache` in `cmd/engram/credcache.go`), and reads the file again. So a command that
+waited uses the token of the first one. It takes the whole entry, because a token must go only to the
+issuer that gave it, and it stops if a logout removed the entry. An issuer that rotates refresh tokens can
+end a login when it gets one token two times. The lock comes from `github.com/gofrs/flock`, which the
+module graph already holds. The wait is at most 10 seconds.
 
 Alternative: the mod runs one command at a time. That makes each page read of a parallel agent wait, and
 two sessions still refresh at the same time.

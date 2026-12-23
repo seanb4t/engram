@@ -173,37 +173,31 @@ func resolveCredential(tokenFilePath, serverURL string, loadCache func() (*crede
 type cachedTokenSource struct {
 	path   string
 	server string
-	issuer string
-	conf   *oauth2.Config
 	ctx    context.Context // carries the issuer client that x/oauth2 reads from it
 
-	mu  sync.Mutex
-	tok *oauth2.Token
+	mu sync.Mutex
+	// A token goes only to the issuer and the client of the same entry, so
+	// the entry is replaced as a whole.
+	login *cachedLogin
 }
 
 func newCachedTokenSource(path, server string, e *cachedLogin) *cachedTokenSource {
-	conf := &oauth2.Config{
-		ClientID: e.ClientID,
-		Endpoint: oauth2.Endpoint{TokenURL: e.TokenURL, AuthStyle: oauth2.AuthStyleInParams},
-	}
 	// The refresh goes to the issuer, so it uses the issuer client, which
 	// never takes --insecure.
 	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, newIssuerHTTPClient())
 	return &cachedTokenSource{
 		path:   path,
 		server: server,
-		issuer: e.Issuer,
-		conf:   conf,
 		ctx:    ctx,
-		tok:    e.Token,
+		login:  e,
 	}
 }
 
 func (s *cachedTokenSource) Token() (*oauth2.Token, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.tok.Valid() {
-		return s.tok, nil
+	if s.login.Token.Valid() {
+		return s.login.Token, nil
 	}
 	unlock, err := lockCredentialCache(s.ctx, s.path)
 	if err != nil {
@@ -213,48 +207,58 @@ func (s *cachedTokenSource) Token() (*oauth2.Token, error) {
 	if err := s.reload(); err != nil {
 		return nil, err
 	}
-	tok, err := s.conf.TokenSource(s.ctx, s.tok).Token()
+	conf := &oauth2.Config{
+		ClientID: s.login.ClientID,
+		Endpoint: oauth2.Endpoint{TokenURL: s.login.TokenURL, AuthStyle: oauth2.AuthStyleInParams},
+	}
+	tok, err := conf.TokenSource(s.ctx, s.login.Token).Token()
 	if err != nil {
 		var re *oauth2.RetrieveError
 		if errors.As(err, &re) {
 			return nil, authErrorf("the saved login for %s is no longer valid (%s); run: engram login --server %s",
 				s.server, retrieveErrorText(re), s.server)
 		}
-		return nil, unavailableErrorf("refresh the saved login for %s at the issuer %s: %w", s.server, s.issuer, err)
+		return nil, unavailableErrorf("refresh the saved login for %s at the issuer %s: %w", s.server, s.login.Issuer, err)
 	}
-	if tok.AccessToken != s.tok.AccessToken {
+	if tok.AccessToken != s.login.Token.AccessToken {
 		if err := s.persist(tok); err != nil {
 			return nil, err
 		}
-		s.tok = tok
+		login := *s.login
+		login.Token = tok
+		s.login = &login
 	}
 	return tok, nil
 }
 
-// reload takes the token that another process saved while this one waited
-// for the lock.
+// reload takes the login that another process saved while this one waited
+// for the lock. After a logout there is none, and the old token must not go
+// out again.
 func (s *cachedTokenSource) reload() error {
 	cache, err := loadCredentialCache(s.path)
 	if err != nil {
 		return err
 	}
-	if entry := cache.Servers[s.server]; entry != nil && entry.Token != nil {
-		s.tok = entry.Token
+	entry := cache.Servers[s.server]
+	if entry == nil || entry.Token == nil {
+		return authErrorf("there is no saved login for %s any more; run: engram login --server %s", s.server, s.server)
 	}
+	s.login = entry
 	return nil
 }
 
 // persist writes a refreshed token into the cache. It re-reads the file
 // first, so it keeps other servers' entries another process wrote since
-// this command started, and it never re-creates an entry that a
-// concurrent logout removed.
+// this command started. It never re-creates an entry that a concurrent logout
+// removed, and never puts the token into an entry that a concurrent login
+// wrote.
 func (s *cachedTokenSource) persist(tok *oauth2.Token) error {
 	cache, err := loadCredentialCache(s.path)
 	if err != nil {
 		return err
 	}
 	entry := cache.Servers[s.server]
-	if entry == nil {
+	if entry == nil || entry.Token == nil || entry.Token.AccessToken != s.login.Token.AccessToken {
 		return nil
 	}
 	entry.Token = tok

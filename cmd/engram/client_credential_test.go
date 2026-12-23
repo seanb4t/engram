@@ -182,6 +182,40 @@ func TestRefreshOnceForConcurrentCommands(t *testing.T) {
 	}
 }
 
+func TestRefreshAfterLoginAtAnotherIssuer(t *testing.T) {
+	cachePath := loginTestEnv(t)
+	first, second := newFakeIssuer(t), newFakeIssuer(t)
+	const server = "https://engram.example.com"
+	expired := time.Now().Add(-time.Minute)
+	writeLogin(t, cachePath, server, first, expired, false)
+	s := newCachedTokenSource(cachePath, server, mustLoadCache(t, cachePath).Servers[server])
+	writeLogin(t, cachePath, server, second, expired, false)
+
+	if _, err := s.Token(); err != nil {
+		t.Fatalf("Token: %v", err)
+	}
+	if a, b := refreshCount(first), refreshCount(second); a != 0 || b != 1 {
+		t.Errorf("refreshes = %d at the old issuer and %d at the new one, want 0 and 1", a, b)
+	}
+}
+
+func TestRefreshAfterLogoutSendsNoToken(t *testing.T) {
+	cachePath := loginTestEnv(t)
+	issuer := newFakeIssuer(t)
+	const server = "https://engram.example.com"
+	writeLogin(t, cachePath, server, issuer, time.Now().Add(-time.Minute), false)
+	s := newCachedTokenSource(cachePath, server, mustLoadCache(t, cachePath).Servers[server])
+	if err := (&credentialCache{}).save(cachePath); err != nil {
+		t.Fatalf("save cache: %v", err)
+	}
+
+	_, err := s.Token()
+	assertExitCode(t, err, exitAuth)
+	if n := refreshCount(issuer); n != 0 {
+		t.Errorf("issuer saw %d refreshes after the logout, want none", n)
+	}
+}
+
 func TestRefreshRejectedDoesNotCallServer(t *testing.T) {
 	for _, code := range []string{"invalid_grant", "invalid_client"} {
 		t.Run(code, func(t *testing.T) {
