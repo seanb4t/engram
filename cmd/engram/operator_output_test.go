@@ -685,6 +685,8 @@ func timeoutGroupCaseArgs(t *testing.T, name string) (args []string, env map[str
 		return []string{"fetch", "https://pkg.go.dev/", "--server", deadServer, "--question", "q", "--timeout", "0"}, nil
 	case "archive":
 		return []string{"archive", "some-id", "--server", deadServer, "--timeout", "0"}, nil
+	case "fetch-hosts":
+		return []string{"fetch-hosts", "--server", deadServer, "--timeout", "0"}, nil
 	case "due":
 		return []string{"due", "--server", deadServer, "--timeout", "0"}, nil
 	case "due ack":
