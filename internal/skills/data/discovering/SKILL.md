@@ -1,8 +1,8 @@
 ---
 name: discovering
-description: Use when mapping or investigating a repository/codebase to cache agent-earned understanding as citation-backed discoveries via engram's store_discovery tool. Trigger on "map this repo", "help me understand this codebase", onboarding to unfamiliar third-party code, or before substantial work in an unmapped area. Pairs with search_discovery for on-demand recall.
+description: Use when mapping or investigating a repository/codebase, or when researching on the web, to cache agent-earned understanding as citation-backed discoveries via engram's store_discovery tool. Trigger on "map this repo", "help me understand this codebase", onboarding to unfamiliar third-party code, before substantial work in an unmapped area, before a web search or a page fetch that a stored note can answer, and after a web page gave a finding that costs much to research again. Pairs with search_discovery for on-demand recall.
 metadata:
-  engram-summary: "Caches citation-backed, agent-earned understanding of a codebase as engram discoveries for on-demand recall — use when mapping or investigating a repo."
+  engram-summary: "Caches citation-backed, agent-earned understanding of a codebase as engram discoveries for on-demand recall — and of web sources — use when mapping a repo or researching on the web."
 ---
 
 # Discovering
@@ -22,7 +22,9 @@ start — they are pulled on demand.
 
 Do **not** capture: anything trivially re-read in one file, transient state,
 secrets, or restating the curated four. Capture is explicit — never
-auto-extract.
+auto-extract. Propose a `map` or a `fact` first, and store it after the user
+says yes. A research note about a public source needs no question (see
+[When to save a note](#when-to-save-a-note)).
 
 ## kind: map vs fact
 
@@ -97,7 +99,24 @@ kinds:
   answers.
 - **negative**: a record that a search found nothing. It expires.
 
-The workflow:
+### When to save a note
+
+Save a `source` note after a public page gave you a finding that costs much to
+research again. Save a `negative` after a search in several places found
+nothing. Do not ask the user first: a note is private to the user, it names its
+source, it expires, and the user can archive it.
+
+The exception covers only a `source` or a `negative` in `discovery:user` about
+a public source. It does not cover a note in `discovery:repo:<repo>`, a page
+behind a login, a `map`, a `fact`, a memory or a rule. Propose each of these
+first, as the `curating-memory` skill says.
+
+Save no note for a simple lookup, for a page that you can read again at no
+cost, or for a text that holds a secret. Give each `source` note a `not_after`
+90 days ahead, or the instant that a reminder of the plugin names. If the
+source changes often, choose a shorter time.
+
+### The workflow
 
 1. Search first. If you know the URL, call `search_discovery(url=<url>)`. It
    reads every discovery scope that you can read, newest first, and stores

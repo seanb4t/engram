@@ -65,6 +65,12 @@ A fact that passes the tests above reaches the store on one of two paths:
   line in your report on the work. The line gives the fact and the scope.
   Store the fact after a yes.
 
+There is one exception. You save a research note about a public source with no
+question: a `source` or a `negative` discovery in `discovery:user`. The
+`discovering` skill says when. Every other fact follows the two paths above,
+also a `map`, a `fact`, and a note about a source that only one repository can
+read.
+
 A proposal never stops work in progress. Do not ask in the middle of a task,
 and do not store first and report later. When a proposal gets no answer, store
 nothing and do not repeat it. A correction of a stored record follows the same

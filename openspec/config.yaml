@@ -9,7 +9,9 @@ context: |
 
   Design intent every change must preserve:
   - Memory is explicit, zero-junk and correctable. Never add auto-extraction, automatic
-    supersession, automatic rule promotion, or any other write the user did not ask for.
+    supersession, automatic rule promotion, or any other write the user did not ask for. The one
+    exception: an agent saves a research note about a public source (a `source` or `negative`
+    discovery in `discovery:user`) with no question. No server or plugin code stores it.
   - One core, up to three lanes: MCP tools, the Connect EngramService, and the engram CLI.
     A change to one lane states what happens on the others, including "deliberately unchanged".
   - An agent-facing capability is incomplete without its guidance. The skill under
