@@ -1,0 +1,4 @@
+# The install script of Claude Code links its native binary. pnpm runs no
+# install script without this entry.
+allowBuilds:
+  '@anthropic-ai/claude-code': true

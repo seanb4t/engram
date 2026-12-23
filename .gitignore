@@ -77,6 +77,10 @@ internal/curationeval/testdata/local/
 # Archify explainer pages (local drafts)
 .archify/
 
+# The test package of the plugin mod, and the types that Claude Code writes beside a mod
+tools/plugin-mod/node_modules/
+skill/engram/.claude-plugin/types/
+
 # Python bytecode and test caches
 __pycache__/
 *.pyc

@@ -49,8 +49,8 @@ tasks:
       - cp -R skill/engram/skills/. internal/skills/data/
 
   test:
-    desc: Run unit tests (go + python)
-    deps: ['test:go', 'test:python']
+    desc: Run unit tests (go + python + the plugin mod)
+    deps: ['test:go', 'test:python', 'test:mod']
   test:go:
     cmds:
       - go test -timeout 20m ./...
@@ -59,6 +59,12 @@ tasks:
     cmds:
       - uv run --with pytest pytest skill/engram/hooks/tests -q
       - uv run --with pytest pytest .agents/skills/tracking-audit -q
+  test:mod:
+    desc: Validate the Claude Code plugin and run the tests of its research mod
+    dir: tools/plugin-mod
+    cmds:
+      - pnpm install --frozen-lockfile
+      - pnpm test
   test:e2e:
     desc: Run only the binary-level tier (builds engram, runs it, drives the MCP transport)
     cmds:

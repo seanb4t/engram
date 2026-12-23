@@ -86,6 +86,16 @@
       "groupName": "vitest monorepo (core + browser + svelte adapter)"
     },
     {
+      "description": "Claude Code releases almost every day. tools/plugin-mod pins it only to run the tests of the plugin mod, so one update each week is enough. The CI job `plugin mod` shows whether the mod still works on the new version.",
+      "matchPackageNames": [
+        "@anthropic-ai/claude-code"
+      ],
+      "groupName": "claude-code (tests of the plugin mod)",
+      "schedule": [
+        "before 6am on monday"
+      ]
+    },
+    {
       "description": "Do NOT bump the pnpm `packageManager` pin in ui/ and docs-site/ (measured 2026-09-25: #602, #581). pnpm 12 records its own binaries under packageManagerDependencies in pnpm-lock.yaml, so a packageManager bump needs a lockfile regeneration; the self-hosted bot bumps package.json without one, and every such PR fails --frozen-lockfile in `ui tests`, `ui vendored-asset drift` and the docs-site build. Bump pnpm manually (`pnpm self-update` / edit the pin, then `pnpm install --lockfile-only` in both dirs) until the bot regenerates the lockfile for this depType.",
       "matchManagers": [
         "npm"

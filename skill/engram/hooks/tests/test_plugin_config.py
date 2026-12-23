@@ -42,8 +42,10 @@ def test_marketplace_points_at_bundle():
     assert names["engram"]["source"] == "./skill/engram"
 
 
-def test_hooks_register_sessionstart_only():
-    hooks = load(PLUGIN_ROOT / "hooks" / "hooks.json")["hooks"]
+def test_hooks_register_the_session_hook_and_the_research_mod():
+    config = load(PLUGIN_ROOT / "hooks" / "hooks.json")
+    assert config["modules"] == ["./research/register.ts"]
+    hooks = config["hooks"]
     assert set(hooks) == {"SessionStart"}
     ss = hooks["SessionStart"][0]
     assert ss["matcher"] == "startup|clear|compact"

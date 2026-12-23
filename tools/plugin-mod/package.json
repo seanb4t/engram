@@ -1,0 +1,13 @@
+{
+  "name": "engram-plugin-mod-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "claude plugin validate ../../skill/engram && claude plugin test ../../skill/engram && vitest run"
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-code": "2.1.353",
+    "fast-check": "5.0.1",
+    "vitest": "5.1.2"
+  }
+}

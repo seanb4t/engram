@@ -1,5 +1,25 @@
 {
   "name": "engram",
   "version": "0.37.0",
-  "description": "Self-hosted, correctable, OAuth-secured memory for coding agents: session-start recall, curation discipline, and a two-tier per-workspace memory scope. Register the engram MCP server with /engram-setup."
+  "description": "Self-hosted, correctable, OAuth-secured memory for coding agents: session-start recall, curation discipline, and a two-tier per-workspace memory scope. Register the engram MCP server with /engram-setup.",
+  "userConfig": {
+    "researchNotes": {
+      "type": "boolean",
+      "title": "Reuse research notes",
+      "description": "Answer a page read from your stored research note, name fetch_source for the sites that your server fetches, and remind Claude to save new notes.",
+      "default": true
+    },
+    "privateSites": {
+      "type": "string",
+      "title": "Private sites",
+      "description": "Hosts that engram never looks up, with a comma between them. An entry also covers each host below it.",
+      "default": ""
+    },
+    "noteDays": {
+      "type": "number",
+      "title": "Days until a note expires",
+      "description": "The number of days that Claude gives a new research note: a whole number from 1 to 3650.",
+      "default": 90
+    }
+  }
 }

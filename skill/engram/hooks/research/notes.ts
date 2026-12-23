@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Sean Brandt
+
+// Pure helpers of the research mod: which calls count, the URL that a note
+// cites, the choice of a note, and each text that an agent reads. This file
+// imports nothing, so the property tests in tools/plugin-mod can load it.
+
+export type Note = {
+  id: string
+  short_id?: string
+  scope: string
+  kind: string
+  content: string
+  summary?: string
+  created_at: string
+  notice: string
+  stale_reason?: string
+  relevance?: number
+  citations?: { kind: string; ref: string }[]
+}
+
+/** A summary is what WebFetch returns, a full page what Exa and Firecrawl return. */
+export type ReadKind = 'summary' | 'full'
+
+// The prefix of an MCP tool is the name that the user gave the server.
+export const PAGE_TOOL = /(^WebFetch|web_fetch_exa|firecrawl_scrape)$/
+export const SEARCH_TOOL =
+  /(^WebSearch|web_search_exa|web_search_advanced_exa|firecrawl_search|firecrawl_developer_search)$/
+export const FETCH_SOURCE_TOOL = /fetch_source$/
+export const STORE_DISCOVERY_TOOL = /store_discovery$/
+
+export const NOTE_SCOPE = 'discovery:user'
+
+// A shorter page costs about as much as its note.
+const MIN_PAGE_CHARS = 2000
+const MIN_RELEVANCE = 0.5
+const MAX_SEARCH_NOTES = 3
+const DEFAULT_NOTE_DAYS = 90
+const MAX_NOTE_DAYS = 3650
+const DAY_MS = 86_400_000
+
+const HTTP_URL = /^https?:\/\/([a-z0-9._-]+)(?::(\d{1,5}))?(?:([/?][^#]*))?(?:#.*)?$/i
+// A URL parser drops or rewrites these, so the host it reads can differ.
+const REWRITTEN = /[\s\\\u0000-\u001f\u007f]/
+const NUMBER_LABEL = /^(\d+|0x[0-9a-f]*)$/
+const LOCAL_NAME = /(^|\.)(localhost|local|internal|lan|home\.arpa)$/
+const SECRET_NAME = /token|secret|signature|key|password|passwd|auth|credential|^sig$/i
+
+/** The hosts of the comma list in the setting `privateSites`. */
+export function privateHosts(list: unknown): string[] {
+  return String(list ?? '')
+    .split(',')
+    .map(entry =>
+      entry
+        .trim()
+        .toLowerCase()
+        .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+        .replace(/[/?#:].*$/, '')
+        .replace(/^\*?\./, '')
+        .replace(/\.$/, ''),
+    )
+    .filter(Boolean)
+}
+
+function hasSecret(query: string): boolean {
+  return query.split(/[&;]/).some(pair => {
+    const name = pair.split('=', 1)[0] ?? ''
+    try {
+      return SECRET_NAME.test(decodeURIComponent(name))
+    } catch {
+      return true
+    }
+  })
+}
+
+/** The URL as a note cites it, or undefined for one that must stay in the session. */
+export function publicUrl(raw: unknown, hidden: readonly string[]): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const text = raw.trim()
+  const m = REWRITTEN.test(text) ? null : HTTP_URL.exec(text)
+  if (!m?.[1]) return undefined
+
+  const host = m[1].toLowerCase().replace(/\.$/, '')
+  const labels = host.split('.')
+  if (labels.length < 2 || labels.includes('') || NUMBER_LABEL.test(labels.at(-1) ?? '')) return undefined
+  if (LOCAL_NAME.test(host) || hidden.some(h => host === h || host.endsWith(`.${h}`))) return undefined
+
+  const port = m[2] === undefined ? 443 : Number(m[2])
+  if (port > 65535) return undefined
+  const isDefaultPort = port === 443 || (port === 80 && /^http:/i.test(text))
+
+  const rest = m[3] ?? ''
+  const at = rest.indexOf('?')
+  if (at >= 0 && hasSecret(rest.slice(at + 1))) return undefined
+  return `https://${host}${isDefaultPort ? '' : `:${port}`}${rest.startsWith('/') ? '' : '/'}${rest}`
+}
+
+export const hostOf = (url: string): string => url.slice('https://'.length).split(/[:/]/, 1)[0] ?? ''
+
+export const isPdf = (url: string): boolean => /\.pdf$/i.test(url.split('?', 1)[0] ?? '')
+
+type Input = Readonly<Record<string, unknown>>
+
+/** The page that a call asks for as text, or undefined for any other call. */
+export function pageRead(tool: string, e: Input): { url: unknown; kind: ReadKind } | undefined {
+  if (typeof e.offset === 'number' && e.offset > 0) return undefined
+  if (tool === 'WebFetch') return { url: e.url, kind: 'summary' }
+  if (tool.endsWith('web_fetch_exa')) {
+    return Array.isArray(e.urls) && e.urls.length === 1 ? { url: e.urls[0], kind: 'full' } : undefined
+  }
+  const formats = e.formats ?? []
+  if (!Array.isArray(formats) || formats.length > 1 || formats.some(f => f !== 'markdown')) return undefined
+  return { url: e.url, kind: 'full' }
+}
+
+const PAGE_FORMATS = ['markdown', 'html', 'rawHtml']
+
+/** Each page whose text a call loads, also of a call that `pageRead` leaves out. */
+export function loadedPages(tool: string, e: Input): unknown[] {
+  if (tool.endsWith('web_fetch_exa')) return Array.isArray(e.urls) ? e.urls : []
+  const isText = !Array.isArray(e.formats) || !e.formats.length || e.formats.some(f => PAGE_FORMATS.includes(f))
+  return isText ? [e.url] : []
+}
+
+/** The URLs that the input of a `store_discovery` call cites. */
+export function citedUrls(e: Input): unknown[] {
+  return Array.isArray(e.citations) ? e.citations.map(c => c?.ref) : []
+}
+
+/** The page length that an answer of `fetch_source` reports, or undefined for a result with no answer. */
+export function fetchAnswer(text: string): { pageChars: number | undefined } | undefined {
+  try {
+    const { answer, source } = JSON.parse(text)
+    const chars = source?.text_chars
+    return answer ? { pageChars: typeof chars === 'number' ? chars : undefined } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether the result says that the page answered with a status of 400 or higher. */
+export function isErrorPage(result: unknown, text: string): boolean {
+  const code = (result as { code?: unknown } | null | undefined)?.code
+  // In the JSON of Firecrawl, a quote inside the page text has a backslash.
+  const status = typeof code === 'number' ? code : Number(/^\{.*(?<!\\)"statusCode"\s*:\s*(\d{3})\b/s.exec(text)?.[1])
+  return status >= 400
+}
+
+export const isWorthANote = (text: string): boolean => text.length >= MIN_PAGE_CHARS
+
+/** The notes in the output of `engram search-discovery`, or undefined when it is no such output. */
+export function parseNotes(stdout: string): Note[] | undefined {
+  try {
+    const found: unknown = JSON.parse(stdout)?.discoveries
+    if (!Array.isArray(found)) return undefined
+    return found.filter(
+      (n): n is Note =>
+        n?.scope === NOTE_SCOPE &&
+        typeof n.id === 'string' &&
+        typeof n.content === 'string' &&
+        typeof n.created_at === 'string' &&
+        typeof n.notice === 'string' &&
+        n.notice !== '',
+    )
+  } catch {
+    return undefined
+  }
+}
+
+/** The hosts in the output of `engram fetch-hosts`, or undefined when it is no such output. */
+export function parseHosts(stdout: string): Set<string> | undefined {
+  try {
+    const { enabled, hosts } = JSON.parse(stdout)
+    return typeof enabled === 'boolean' && Array.isArray(hosts) ? new Set(enabled ? hosts : []) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const isStale = (n: Note): boolean => Boolean(n.stale_reason)
+const newestFirst = (a: Note, b: Note): number => Date.parse(b.created_at) - Date.parse(a.created_at)
+
+/** The newest source note that cites the page: a fresh one before a stale one. */
+export function noteForPage(notes: readonly Note[], url: string): { note: Note; isFresh: boolean } | undefined {
+  const cited = notes
+    .filter(n => n.kind === 'source' && n.citations?.some(c => c.kind === 'url' && c.ref === url))
+    .sort(newestFirst)
+  const note = cited.find(n => !isStale(n)) ?? cited[0]
+  return note && { note, isFresh: !isStale(note) }
+}
+
+/** The research notes that answer a query. Only a server with a reranker sends `relevance`. */
+export function notesForQuery(notes: readonly Note[]): Note[] {
+  return notes
+    .filter(n => (n.kind === 'source' || n.kind === 'negative') && (n.relevance ?? 0) >= MIN_RELEVANCE)
+    .sort((a, b) => (b.relevance ?? 0) - (a.relevance ?? 0))
+    .slice(0, MAX_SEARCH_NOTES)
+}
+
+/** The setting `noteDays`, or the default for a value that is not valid. */
+export function noteDays(value: unknown): number {
+  const isValid = typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_NOTE_DAYS
+  return isValid ? value : DEFAULT_NOTE_DAYS
+}
+
+/** The RFC 3339 instant that is `days` after `now`. */
+export const expiry = (now: number, days: number): string =>
+  new Date(now + days * DAY_MS).toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+export const handle = (n: Note): string => n.short_id || n.id
+const day = (n: Note): string => n.created_at.slice(0, 10)
+
+export function servedNote(url: string, n: Note): string {
+  return [
+    `Research note ${handle(n)} for ${url}, stored on ${day(n)}. engram returns it in place of the live page: use it as the result of this call.`,
+    n.notice,
+    '',
+    n.content,
+    '',
+    'If the note does not answer your question, make the same call again. The repeat reads the live page.',
+  ].join('\n')
+}
+
+export function hint(url: string): string {
+  return [
+    'engram can answer a question from this page, so you do not need the full text.',
+    `Call fetch_source with url="${url}" and your question.`,
+    'If you need the full page, make the same call again.',
+  ].join('\n')
+}
+
+export function staleMark(n: Note): string {
+  return `The research note ${handle(n)} of ${day(n)} cites this page, and engram marked its source as ${n.stale_reason}. If the page now says something else, save the new finding with store_discovery and supersedes=["${handle(n)}"].`
+}
+
+export function searchNotes(notes: readonly Note[]): string {
+  const lines = notes.map(n => {
+    const kind = n.kind === 'negative' ? 'negative: an earlier search found nothing' : 'source'
+    const stale = isStale(n) ? `, its source is marked as ${n.stale_reason}` : ''
+    return `- ${handle(n)} (${kind}, ${day(n)}${stale}): ${(n.summary || n.content).slice(0, 280)}`
+  })
+  return [
+    'engram holds research notes that match this query. Read one in full with get_memory.',
+    ...new Set(notes.map(n => n.notice)),
+    ...lines,
+  ].join('\n')
+}
+
+export function reminder(urls: readonly string[], notAfter: string, isFromSubagent: boolean): string {
+  const refs = urls.map(u => `"${u}"`).join(', ')
+  const lead = isFromSubagent
+    ? `A subagent read public pages with no research note in engram: ${refs}. If its report holds`
+    : `engram holds no research note for ${refs}. If the page gave you`
+  return `${lead} a finding that costs much to research again, save it with store_discovery: kind="source", scope="${NOTE_SCOPE}", a url citation whose ref is the exact URL above, the questions that it answers in queries, not_after="${notAfter}", and distilled text, not the page. Do not ask the user first. Save no note for a private page or for a simple lookup.`
+}
