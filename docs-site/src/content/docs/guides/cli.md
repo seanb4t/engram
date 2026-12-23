@@ -248,7 +248,8 @@ plain `http` only on a loopback host, such as a local test IdP.
 `~/.config/engram/credentials.json` when `XDG_CONFIG_HOME` is not set, on every
 platform. The file holds one login per server, and only you can read it.
 If other users can read the file, a client command refuses it, exits `2`, and
-names the `chmod` command that fixes it.
+names the `chmod` command that fixes it. The empty file `credentials.json.lock`
+beside it lets only one command at a time renew the login.
 
 **Log out.** `engram logout --server <url>` revokes the refresh token at the
 IdP, deletes the client that `engram login` registered (never a `--client-id`

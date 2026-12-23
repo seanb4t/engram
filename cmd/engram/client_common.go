@@ -167,15 +167,18 @@ func resolveCredential(tokenFilePath, serverURL string, loadCache func() (*crede
 
 // cachedTokenSource serves a cached login's access token, refreshing it
 // through x/oauth2 when it is within the library's expiry margin and
-// writing a changed token back to the cache.
+// writing a changed token back to the cache. A file lock lets one process at
+// a time refresh: an issuer that rotates refresh tokens can end the login
+// when two processes send the same one.
 type cachedTokenSource struct {
 	path   string
 	server string
 	issuer string
+	conf   *oauth2.Config
+	ctx    context.Context // carries the issuer client that x/oauth2 reads from it
 
-	mu   sync.Mutex
-	base oauth2.TokenSource
-	last string
+	mu  sync.Mutex
+	tok *oauth2.Token
 }
 
 func newCachedTokenSource(path, server string, e *cachedLogin) *cachedTokenSource {
@@ -190,15 +193,27 @@ func newCachedTokenSource(path, server string, e *cachedLogin) *cachedTokenSourc
 		path:   path,
 		server: server,
 		issuer: e.Issuer,
-		base:   conf.TokenSource(ctx, e.Token),
-		last:   e.Token.AccessToken,
+		conf:   conf,
+		ctx:    ctx,
+		tok:    e.Token,
 	}
 }
 
 func (s *cachedTokenSource) Token() (*oauth2.Token, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tok, err := s.base.Token()
+	if s.tok.Valid() {
+		return s.tok, nil
+	}
+	unlock, err := lockCredentialCache(s.ctx, s.path)
+	if err != nil {
+		return nil, unavailableErrorf("refresh the saved login for %s: %w", s.server, err)
+	}
+	defer unlock()
+	if err := s.reload(); err != nil {
+		return nil, err
+	}
+	tok, err := s.conf.TokenSource(s.ctx, s.tok).Token()
 	if err != nil {
 		var re *oauth2.RetrieveError
 		if errors.As(err, &re) {
@@ -207,13 +222,26 @@ func (s *cachedTokenSource) Token() (*oauth2.Token, error) {
 		}
 		return nil, unavailableErrorf("refresh the saved login for %s at the issuer %s: %w", s.server, s.issuer, err)
 	}
-	if tok.AccessToken != s.last {
+	if tok.AccessToken != s.tok.AccessToken {
 		if err := s.persist(tok); err != nil {
 			return nil, err
 		}
-		s.last = tok.AccessToken
+		s.tok = tok
 	}
 	return tok, nil
+}
+
+// reload takes the token that another process saved while this one waited
+// for the lock.
+func (s *cachedTokenSource) reload() error {
+	cache, err := loadCredentialCache(s.path)
+	if err != nil {
+		return err
+	}
+	if entry := cache.Servers[s.server]; entry != nil && entry.Token != nil {
+		s.tok = entry.Token
+	}
+	return nil
 }
 
 // persist writes a refreshed token into the cache. It re-reads the file

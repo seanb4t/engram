@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +13,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
+	"github.com/gofrs/flock"
 	"golang.org/x/oauth2"
 )
 
@@ -61,6 +64,22 @@ func credentialsPath() (string, error) {
 		root = filepath.Join(home, ".config")
 	}
 	return filepath.Join(root, "engram", "credentials.json"), nil
+}
+
+// credentialLockWait bounds the wait for another process that holds the lock.
+const credentialLockWait = 10 * time.Second
+
+// lockCredentialCache takes the lock file beside the cache at path and returns
+// its release. The lock is not the cache file itself, because save replaces
+// that file.
+func lockCredentialCache(ctx context.Context, path string) (func(), error) {
+	ctx, cancel := context.WithTimeout(ctx, credentialLockWait)
+	defer cancel()
+	l := flock.New(path+".lock", flock.SetPermissions(0o600))
+	if _, err := l.TryLockContext(ctx, 50*time.Millisecond); err != nil {
+		return nil, fmt.Errorf("lock the login cache %s: %w", path, err)
+	}
+	return func() { _ = l.Close() }, nil
 }
 
 // loadCredentialCache reads the cache at path. A missing file is an empty

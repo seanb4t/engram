@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -148,6 +149,36 @@ func TestRefreshSilentAndSaved(t *testing.T) {
 	e := mustLoadCache(t, cachePath).Servers[server]
 	if e == nil || e.Token.AccessToken != "refreshed-access-1" || e.Token.RefreshToken != "refreshed-refresh-1" {
 		t.Errorf("cache entry after refresh = %+v, want the refreshed tokens saved", e)
+	}
+}
+
+// Each source stands for one process that read the cache before any refresh.
+func TestRefreshOnceForConcurrentCommands(t *testing.T) {
+	cachePath := loginTestEnv(t)
+	issuer := newFakeIssuer(t)
+	const server = "https://engram.example.com"
+	writeLogin(t, cachePath, server, issuer, time.Now().Add(-time.Minute), false)
+	sources := make([]*cachedTokenSource, 8)
+	for i := range sources {
+		sources[i] = newCachedTokenSource(cachePath, server, mustLoadCache(t, cachePath).Servers[server])
+	}
+
+	var wg sync.WaitGroup
+	for _, s := range sources {
+		wg.Go(func() {
+			tok, err := s.Token()
+			if err != nil {
+				t.Errorf("Token: %v", err)
+				return
+			}
+			if tok.AccessToken != "refreshed-access-1" {
+				t.Errorf("access token = %q, want the one of the only refresh", tok.AccessToken)
+			}
+		})
+	}
+	wg.Wait()
+	if n := refreshCount(issuer); n != 1 {
+		t.Errorf("issuer saw %d refreshes, want 1", n)
 	}
 }
 
