@@ -15,8 +15,8 @@ const event = fc.oneof(
   fc.record({ kind: fc.constant('load' as const) }),
 )
 
-test('a loaded page has no credit, and no page has more than 50,000 characters', () => {
-  fc.assert(
+test('a loaded page has no credit, and no page has more than 50,000 characters', async () => {
+  await fc.assert(
     fc.property(fc.array(event, { maxLength: 12 }), events => {
       const page = newCredit()
       const days = new Map<string, Day>()

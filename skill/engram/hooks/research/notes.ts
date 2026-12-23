@@ -44,7 +44,14 @@ const HTTP_URL = /^https?:\/\/([a-z0-9._-]+)(?::(\d{1,5}))?(?:([/?][^#]*))?(?:#.
 const REWRITTEN = /[\s\\\u0000-\u001f\u007f]/
 const NUMBER_LABEL = /^(\d+|0x[0-9a-f]*)$/
 const LOCAL_NAME = /(^|\.)(localhost|local|internal|lan|home\.arpa)$/
-const SECRET_NAME = /token|secret|signature|key|password|passwd|auth|credential|^sig$/i
+const SECRET_NAME =
+  /token|secret|signature|key|passw|passphrase|passcode|auth|credential|session|jwt|otp|assertion|^(sig|sid|pwd|pass|code|ticket)$/i
+const JWT = /eyJ[\w-]+\.[\w-]+/
+// fetch_source takes no longer URL.
+const MAX_URL_CHARS = 2048
+// The URL goes into texts for the agent, so it must hold no quote, no markup
+// and no prose in another script.
+const UNSAFE_CHAR = /[^\w!$&()*+,\-./:;=?@~%[\]]/gu
 
 /** The hosts of the comma list in the setting `privateSites`. */
 export function privateHosts(list: unknown): string[] {
@@ -73,6 +80,12 @@ function hasSecret(query: string): boolean {
   })
 }
 
+function encodeChar(c: string): string {
+  if (c === "'") return '%27'
+  // encodeURIComponent refuses half of a surrogate pair.
+  return /^[\ud800-\udfff]$/.test(c) ? '%EF%BF%BD' : encodeURIComponent(c)
+}
+
 /** The URL as a note cites it, or undefined for one that must stay in the session. */
 export function publicUrl(raw: unknown, hidden: readonly string[]): string | undefined {
   if (typeof raw !== 'string') return undefined
@@ -89,10 +102,11 @@ export function publicUrl(raw: unknown, hidden: readonly string[]): string | und
   if (port > 65535) return undefined
   const isDefaultPort = port === 443 || (port === 80 && /^http:/i.test(text))
 
-  const rest = m[3] ?? ''
+  const rest = (m[3] ?? '').replace(UNSAFE_CHAR, encodeChar)
   const at = rest.indexOf('?')
-  if (at >= 0 && hasSecret(rest.slice(at + 1))) return undefined
-  return `https://${host}${isDefaultPort ? '' : `:${port}`}${rest.startsWith('/') ? '' : '/'}${rest}`
+  if (JWT.test(rest) || (at >= 0 && hasSecret(rest.slice(at + 1)))) return undefined
+  const url = `https://${host}${isDefaultPort ? '' : `:${port}`}${rest.startsWith('/') ? '' : '/'}${rest}`
+  return url.length <= MAX_URL_CHARS ? url : undefined
 }
 
 export const hostOf = (url: string): string => url.slice('https://'.length).split(/[:/]/, 1)[0] ?? ''

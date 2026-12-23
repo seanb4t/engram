@@ -103,7 +103,9 @@ drops one trailing dot of the host and the fragment, and turns `http` into `http
 applies to the result. It returns nothing for a URL with a login, an IP address in any spelling (a host
 whose last label is a number, hexadecimal included, or that has brackets), a name with no dot, a name
 under `local`, `internal`, `lan` or `home.arpa`, a host on the private list or below one, and a query with
-a parameter whose name holds a word such as `token`, `secret`, `signature`, `key`, `password` or `auth`.
+a parameter whose name holds a word such as `token`, `secret`, `signature`, `key`, `password`, `session` or
+`auth`. It also returns nothing for a URL with a JWT or with more than 2,048 characters. The URL goes into
+texts for the agent, so a quote, a sign of markup and each character outside ASCII become percent codes.
 Nothing means that the call runs untouched. An entry of the private list can have a leading `*.`, a scheme
 or a path, and only its host counts.
 
