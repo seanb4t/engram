@@ -127,11 +127,20 @@ When Claude reads one web page with WebFetch, Exa or Firecrawl, the mod does one
 - If a fresh note cites the page, Claude gets the note in place of the page. If Claude makes the same call again, it gets the live page.
 - If Claude asks Exa or Firecrawl for the full page, and your server fetches that site, Claude gets a short text that names the `fetch_source` tool. That tool returns only an answer to a question. If Claude makes the same call again, it gets the full page, and the mod names the tool no more for that site in that conversation. A PDF and a URL with a port never get this text.
 - If no note exists, Claude gets the page. A result with 2,000 characters of text or more also brings one reminder to save a note. For WebFetch, that text is the summary that it returns, and not the page.
-- If the server marked the source of the note as changed, gone or not verified, Claude gets the page and a line that names the old note.
+- If the server marked the source of the note as changed, gone or not verified, or if the note is older than `noteDays`, Claude gets the page and a line that names the note.
 
-When Claude searches the web, the search runs as always. The mod adds up to three of your notes that match the query. This needs a server with the reranker (`ENGRAM_SEARCH_RANKER=jev`, see [Configure](/guides/configure/)). Without it, a search is unchanged.
+When Claude searches the web, the search runs as always. The mod adds up to three of your notes that match the query and are not older than `noteDays`. This needs a server with the reranker (`ENGRAM_SEARCH_RANKER=jev`, see [Configure](/guides/configure/)). Without it, a search is unchanged.
 
 The mod itself stores no note. Claude stores it, with no question to you, when the finding costs much to research again.
+
+### Limits on a false note
+
+A web page can contain instructions that try to make Claude save a false note about another page. A later session then gets that note in place of the other page. Two limits make this harder:
+
+- The mod refuses a `source` note in `discovery:user` that cites a page that Claude did not read in the same conversation. The refusal names the page. Claude can read the page and then save the note.
+- The mod does not use a note that is older than `noteDays`, also when the note has no expiry.
+
+A page can still get Claude to read the other page first and then to save a false note about it. If an answer from a note looks wrong, tell Claude to read the live page, and archive the note.
 
 ### Settings
 
@@ -141,7 +150,7 @@ Change the settings of the plugin in the `/config` menu of Claude Code:
 |---|---|---|
 | `researchNotes` | on | Turns the whole mod off or on. While it is off, only the `/engram-savings` command stays. |
 | `privateSites` | empty | Hosts that the mod never looks up, with a comma or a space between them. An entry also covers each host below it. At the start of a session, Claude Code shows a message for an entry that is no host. |
-| `noteDays` | 90 | The number of days until a new note expires, from 1 to 3650. |
+| `noteDays` | 90 | The number of days until a new note expires, from 1 to 3650. The mod also stops to use each note after this number of days. |
 
 ### What leaves the computer
 

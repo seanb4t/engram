@@ -3,10 +3,11 @@
 
 // The research mod: a stored note answers a page read, a hint names the fetch
 // of the server, a search also names matching notes, a reminder asks for a new
-// note, and a command shows the estimate of the tokens saved. The mod stores no
-// record in engram: its one effect there is the access count of a note that it
-// served. If engram fails, each call runs as without the mod, after a wait of at
-// most 1.5 seconds for a page and 4 seconds for a search.
+// note, a new note can cite only pages that the conversation read, and a command
+// shows the estimate of the tokens saved. The mod stores no record in engram: its
+// one effect there is the access count of a note that it served. If engram fails,
+// each read and search runs as without the mod, after a wait of at most 1.5
+// seconds for a page and 4 seconds for a search.
 
 import type { EngineInterface, Register } from 'claude-code'
 
@@ -20,7 +21,6 @@ import {
   hint,
   hostOf,
   isErrorPage,
-  isHostName,
   isWorthANote,
   loadedPages,
   NOTE_SCOPE,
@@ -32,15 +32,17 @@ import {
   pageRead,
   parseHosts,
   parseNotes,
-  privateHosts,
+  privateSites,
   publicUrl,
   type ReadKind,
+  refusal,
   reminder,
   SEARCH_TOOL,
   searchNotes,
   servedNote,
   STORE_DISCOVERY_TOOL,
   staleMark,
+  unreadPages,
 } from './notes'
 import {
   add,
@@ -101,10 +103,10 @@ function engram($: EngineInterface, args: readonly string[], waitMs: number): Pr
   })
 }
 
-async function findNote($: EngineInterface, url: string): Promise<Lookup> {
+async function findNote($: EngineInterface, url: string, days: number): Promise<Lookup> {
   const args = ['search-discovery', `--url=${url}`, `--k=${MAX_NOTES}`, '--output=json']
   const notes = parseNotes((await engram($, args, PAGE_LOOKUP_MS)) ?? '')
-  return notes && { cited: noteForPage(notes, url) }
+  return notes && { cited: noteForPage(notes, url, await $.clock.now(), days) }
 }
 
 // A good answer stays for the session. After a failure, the next read asks again.
@@ -217,7 +219,7 @@ function asResult(tool: string, url: string, text: string): unknown {
 }
 
 export const register: Register = (on, options) => {
-  const hidden = privateHosts(options.privateSites)
+  const { hosts: hidden, unusable } = privateSites(options.privateSites)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -225,7 +227,6 @@ export const register: Register = (on, options) => {
       name: COMMAND,
       description: 'Show the estimate of the tokens that engram research notes and fetch_source saved',
     })
-    const unusable = hidden.filter(h => !isHostName(h))
     if (unusable.length > 0) {
       $.ui.toast(`engram: these entries of privateSites are no host and protect nothing: ${unusable.join(' ')}`)
     }
@@ -237,6 +238,9 @@ export const register: Register = (on, options) => {
 
   const days = noteDays(options.noteDays)
   const agents = new Map<string | undefined, Agent>()
+  // The pages whose live text reached the conversation, in the main agent or in
+  // a subagent. A note can cite only these.
+  const pagesRead = new Set<string>()
 
   function agentOf(id: string | undefined): Agent {
     const agent = agents.get(id) ?? { pages: new Map(), hostsWithNoHint: new Set(), waiting: new Set() }
@@ -252,7 +256,10 @@ export const register: Register = (on, options) => {
 
   on('session.end', ($, e, next) => {
     // Both reasons put another conversation in place of this one.
-    if (e.reason === 'clear' || e.reason === 'resume') agents.delete(undefined)
+    if (e.reason === 'clear' || e.reason === 'resume') {
+      agents.delete(undefined)
+      pagesRead.clear()
+    }
     return next(e)
   })
 
@@ -268,7 +275,9 @@ export const register: Register = (on, options) => {
       if (ran.deny !== undefined || ran.isError) return ran
       for (const raw of loadedPages(tool, input)) {
         const loaded = publicUrl(raw, hidden)
-        if (loaded !== undefined) countLoaded($, pageOf(agent, loaded))
+        if (loaded === undefined) continue
+        pagesRead.add(loaded)
+        countLoaded($, pageOf(agent, loaded))
       }
       return ran
     }
@@ -284,7 +293,7 @@ export const register: Register = (on, options) => {
     let lookup = page.lookup
     if (!page.answered) {
       const canHint = read.kind === 'full' && canFetch(url) && !agent.hostsWithNoHint.has(host)
-      const [found, listed] = await Promise.all([findNote($, url), canHint ? fetchHosts($) : undefined])
+      const [found, listed] = await Promise.all([findNote($, url, days), canHint ? fetchHosts($) : undefined])
       lookup = found
       // Another call for the page can have its answer by now. No wait comes
       // between this check and the mark, so one call gets the note or the hint.
@@ -307,17 +316,20 @@ export const register: Register = (on, options) => {
 
     // After a hint with a failed lookup, the mod does not know yet whether a note exists.
     const isUnknown = page.answered === 'hint' && !page.lookup
-    const [ran, late] = await Promise.all([next(e), isUnknown ? findNote($, url) : undefined])
+    const [ran, late] = await Promise.all([next(e), isUnknown ? findNote($, url, days) : undefined])
     if (ran.deny !== undefined || ran.isError) return ran
     lookup ??= page.lookup ??= late
     const text = ran.text ?? ''
     const isPage = !isErrorPage(ran.result, text)
     countLoaded($, page)
-    if (isPage) recordSize($, url, read.kind, text.length)
+    if (isPage) {
+      pagesRead.add(url)
+      recordSize($, url, read.kind, text.length)
+    }
 
     let extra: string | undefined
     if (lookup?.cited && !lookup.cited.isFresh) {
-      extra = staleMark(lookup.cited.note)
+      extra = staleMark(lookup.cited.note, days, expiry(await $.clock.now(), days))
     } else if (lookup && !lookup.cited && !page.isReminded && isPage && isWorthANote(text)) {
       page.isReminded = true
       if (e.agentId === undefined) extra = reminder([url], expiry(await $.clock.now(), days), false)
@@ -334,7 +346,7 @@ export const register: Register = (on, options) => {
 
     const args = ['search-discovery', `--query=${query}`, `--scope=${NOTE_SCOPE}`, '--output=json']
     const [ran, stdout] = await Promise.all([next(e), engram($, args, SEARCH_LOOKUP_MS)])
-    const notes = notesForQuery(parseNotes(stdout ?? '') ?? [])
+    const notes = notesForQuery(parseNotes(stdout ?? '') ?? [], await $.clock.now(), days)
     if (ran.deny !== undefined || ran.isError || notes.length === 0) return ran
     const text = searchNotes(notes)
     countAdded($, text.length)
@@ -343,17 +355,27 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: FETCH_SOURCE_TOOL }, async ($, e, next) => {
     const ran = await next(e)
-    const url = publicUrl((e as { url?: unknown }).url, hidden)
-    const page = url === undefined ? undefined : agents.get(e.agentId)?.pages.get(url)
-    if (ran.deny !== undefined || ran.isError || page?.answered !== 'hint') return ran
+    if (ran.deny !== undefined || ran.isError) return ran
     const text = ran.text ?? ''
-    countAdded($, text.length)
     const fetched = fetchAnswer(text)
+    const url = publicUrl((e as { url?: unknown }).url, hidden)
+    if (fetched) {
+      for (const read of [url, publicUrl(fetched.finalUrl, hidden)]) if (read !== undefined) pagesRead.add(read)
+    }
+    const page = url === undefined ? undefined : agents.get(e.agentId)?.pages.get(url)
+    if (page?.answered !== 'hint') return ran
+    countAdded($, text.length)
     if (fetched) countFetch($, page, fetched.pageChars)
     return ran
   }).catch(($, e, next) => next(e))
 
   on('tool.call', { tool: STORE_DISCOVERY_TOOL }, async ($, e, next) => {
+    const unread = unreadPages(e as Readonly<Record<string, unknown>>, hidden, pagesRead)
+    if (unread.length > 0) {
+      const deny = refusal(unread)
+      countAdded($, deny.length)
+      return { deny }
+    }
     const ran = await next(e)
     if (ran.deny !== undefined || ran.isError) return ran
     const { tool: _tool, tool_use_id: _id, consent: _consent, agentId, ...input } = e as Record<string, unknown>
@@ -379,6 +401,8 @@ export const register: Register = (on, options) => {
     // After any other end, the agent can go on, so its pages wait.
     if (e.reason !== 'answer' || !waiting?.size) return done
     const urls = [...waiting]
+    // The subagent read them, also when /clear came in between.
+    for (const url of urls) pagesRead.add(url)
     const text = reminder(urls, expiry(await $.clock.now(), days), true)
     const row = await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
     if (row.deny !== undefined) return done

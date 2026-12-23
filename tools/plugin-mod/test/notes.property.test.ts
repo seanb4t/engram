@@ -1,9 +1,9 @@
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
 
-import { noteDays, privateHosts, publicUrl } from '../../../skill/engram/hooks/research/notes'
+import { noteDays, privateSites, publicUrl } from '../../../skill/engram/hooks/research/notes'
 
-const hidden = privateHosts('corp.example.com')
+const hidden = privateSites('corp.example.com').hosts
 
 const label = fc.stringMatching(/^[a-zA-Z][a-zA-Z0-9-]{0,8}[a-zA-Z0-9]$/)
 const publicHost = fc.tuple(label, fc.constantFrom('com', 'dev', 'org', 'example.net')).map(p => p.join('.'))

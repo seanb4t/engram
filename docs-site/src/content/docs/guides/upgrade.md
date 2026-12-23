@@ -849,6 +849,9 @@ it. See [Research notes and saved tokens](/guides/plugin/#research-notes-and-sav
 - A web search also names your matching notes, if the server has the reranker.
 - A page with no note brings one reminder. Claude then saves a note in
   `discovery:user` with no question to you.
+- The mod refuses a note that cites a page that Claude did not read in the same
+  conversation. It does not use a note that is older than `noteDays`, also when
+  you stored it with no expiry.
 
 The mod sends the URL of each page read that looks public and the query of each
 web search to your engram server. [What leaves the

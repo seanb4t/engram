@@ -338,6 +338,8 @@ plugin that changes a read of one web page and a web search. A fresh `source` no
 `discovery:user` answers the read, a full-page read on a listed host gets a hint that names
 `fetch_source`, and the same call again always reads the live page. A search also names matching
 notes when the server sends `relevance`. A page with no note brings one reminder to save a note.
+A `store_discovery` call for a `source` note in `discovery:user` is refused while it cites a public
+page that nobody read in the conversation, and a note older than `noteDays` is not used.
 The mod runs only `engram search-discovery`, `get` and `fetch-hosts`, stores nothing on the server,
 and lets each call run when engram fails. `/engram-savings` shows an estimate of the tokens saved,
 from numbers that stay on the computer. The settings are `researchNotes`, `privateSites` and

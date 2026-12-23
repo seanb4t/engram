@@ -69,7 +69,7 @@ For each agent, the mod keeps one state for each public URL. On a page read it d
 2. There is a fresh note: return the note.
 3. The call is a full-page read, the host is on the list, the URL has no port, the path does not end in
    `.pdf`, and the agent did not turn hints off for the host: return the hint.
-4. Read the live page. If the lookup named a stale note, add the stale mark. If it found no note, add the
+4. Read the live page. If the lookup named only a stale or an old note, add the mark that names it. If it found no note, add the
    reminder. If it failed, add nothing, because the mod does not know whether a note exists.
 
 The lookup of the note and the list of sites start at the same time and share one limit of 1.5
@@ -114,7 +114,8 @@ a parameter whose name holds a word such as `token`, `secret`, `signature`, `key
 texts for the agent, so a quote, a sign of markup and each character outside ASCII become percent codes.
 Nothing means that the call runs untouched. An entry of the private list can have a leading `*.`, a scheme,
 a login or a path, and only its host counts. A comma, a semicolon or a space ends an entry. The mod shows a
-message for an entry that is no host name, because it protects nothing.
+message for an entry that is no host name, because it protects nothing. The message shows the entry as the
+user wrote it.
 
 It parses input from outside, so a property test covers it (I1).
 
@@ -137,6 +138,11 @@ The texts for the agent print the `notice` that the server returns with each ext
 has no such sentence of its own.
 
 Recall already hides an archived, superseded or expired note, and the mod reads only through recall.
+
+The mod also ignores a note that is older than `noteDays`. A note can have no expiry or a late one, and a
+false note must not answer for longer than the setting says. The age counts from `created_at`, which the
+server sets. An old note works as a stale one for a page read: the page is read, and a line names the note
+and how to replace it. A search leaves it out.
 
 ### D7: A served note counts as used
 
@@ -162,7 +168,8 @@ conversation then gets one reminder for all of them, with at most 10 URLs. A pag
 call of the subagent cites leaves the list. After any other end, or if the conversation refuses the row,
 the pages wait for the next answer of that subagent.
 
-The server sets no expiry on its own. A note that a user asks for stays without one.
+The server sets no expiry on its own. A note that a user asks for stays in engram without one, but the mod
+stops to use it after `noteDays` (D6).
 
 ### D9: The list of sites is a Connect read
 
@@ -228,7 +235,8 @@ measurement and not a counter in a session. The follow-up in tasks.md decides on
 | `privateSites` | string, a list of hosts | empty |
 | `noteDays` | number | `90` |
 
-`noteDays` in `notes.ts` reads the number and returns 90 for a value that is not valid.
+`noteDays` in `notes.ts` reads the number and returns 90 for a value that is not valid. The number sets the
+expiry in a reminder and the largest age of a note that the mod uses.
 
 With `researchNotes` off, `register` adds only the command, so old numbers stay readable. No field has a
 list of `options`, because an older Claude Code refuses it.
@@ -280,14 +288,39 @@ module graph already holds. The wait is at most 10 seconds.
 Alternative: the mod runs one command at a time. That makes each page read of a parallel agent wait, and
 two sessions still refresh at the same time.
 
+### D17: A note cites only pages that the conversation read
+
+A web page can tell an agent to save a false note that cites another page. The mod then gives that note to
+later sessions in place of the other page. So the mod refuses a `store_discovery` call with the kind
+`source`, the scope `discovery:user` and a `url` citation of a public page that is not in the set of pages
+read. Only such a note can answer a page read, so every other discovery goes through. The owner approved
+this limit and the limit of the age (D6) on 2026-12-23, after the reviews of the code.
+
+The set holds the public URL (D5) of each page whose live text a page tool returned, and the URL and the
+final URL of each `fetch_source` answer. The final URL comes from the server. The mod does not take one from
+the metadata of Firecrawl, because the page writes part of these. One set covers the main agent and its
+subagents, because the main agent saves the notes for the pages of a subagent. `/clear` and `/resume` empty
+it. A page that a later reminder names goes into the set again.
+
+The refusal names the pages and the tools that read them, and it counts as added text (D11). A citation
+that D5 keeps in the session goes through: the mod never looks up such a URL, so the note never answers.
+
+The limit makes the attack harder and does not stop it. A page can still get an agent to read the other
+page first and then to save a false note about it.
+
+Alternative: ask the user before each save. The owner chose no question (C3), and a question for each note
+is the reason that nobody saved one.
+
 ## Risks / Trade-offs
 
 - [A wrong note answers for 90 days] → The agent can repeat the call, the note shows its day and its
-  source, and the owner can archive it. The owner accepted this risk (R1).
+  source, and the owner can archive it. The owner accepted this risk (R1). D6 and D17 limit it.
 - [An agent reads the hint and needs the full page] → It pays one short extra step, one time for each
   site.
-- [A page tells the agent what to store] → The reminder asks for distilled findings, the note carries
-  the mark `external`, and no note becomes a rule (R6).
+- [A page tells the agent what to store] → A note cites only pages that the conversation read (D17), the
+  note carries the mark `external`, and no note becomes a rule (R6).
+- [An agent read a page in a way that the mod does not see] → The refusal tells it to read the page with
+  one of the page tools, which costs one more read.
 - [Claude Code changes the mod API] → The CI job runs on each Renovate update. Claude Code skips a hook
   that fails, so the call runs.
 - [The reminder makes agents store junk] → The follow-up in tasks.md counts the notes and their access
@@ -306,14 +339,15 @@ two sessions still refresh at the same time.
 | Only a read of one page as text is changed | D4 |
 | A search also names matching notes | D4, D6 |
 | A page with no note brings one reminder | D8 |
+| A new note cites only pages that the conversation read | D17 |
 | The plugin itself stores no record | D2, D7, D8 |
 | A note that answers a read counts as used | D7 |
 | A private address stays in the session | D5 |
 | A failure of engram never stops research | D2, D3, D9, D16 |
-| The user controls the feature | D8, D12, D14 |
+| The user controls the feature | D6, D8, D12, D14 |
 | A command shows the estimate of the saved tokens | D11, D12 |
 | The estimate counts only a page that nobody loaded | D11 |
-| The estimate subtracts what the plugin added | D11 |
+| The estimate subtracts what the plugin added | D11, D17 |
 | A caller can read the list of sites that the server fetches | D9 |
 | A fetch reports the length of the page text | D10 |
 | The server counts the characters that a fetch read and returned | D10 |
@@ -365,7 +399,10 @@ two sessions still refresh at the same time.
 - A page that an agent reads in another way, such as `curl` in a shell or a crawl of many pages. The mod
   sees neither the URL nor the size, and the report counts nothing.
 - A session that resumes after Claude Code closed. The state of D3 starts again, so a note or a hint can
-  come one more time. If the agent then loads the page, an earlier credit stays.
+  come one more time. If the agent then loads the page, an earlier credit stays. The set of D17 is empty
+  too, so the agent reads a page again before it saves a note about it.
+- A note that an agent stores with `engram store-discovery` in a shell, or whose text it changes with
+  `update_memory`. The mod does not see the first one, and D17 does not test the second one.
 - Two sessions that write the same day entry at the same time more than five times in a row. One event
   is lost. The report is an estimate.
 - Tokens that the provider reads again from its cache on each later step. A page that stays out of a

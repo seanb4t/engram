@@ -231,6 +231,34 @@ describe('a fresh note answers a page read', () => {
   }
 })
 
+describe('an old note does not answer', () => {
+  const stored = (created_at: string) => ({ ...NOTE, created_at })
+
+  scenario('an old note with no expiry', { notes: [stored('2026-09-24T11:59:59Z')] }, async ($, w) => {
+    const ran = await webFetch($)
+    expect(said(ran)).toBe(w.seen.page)
+    expect(extra(ran)).toContain('it is older than 90 days')
+    expect(extra(ran)).toContain('supersedes=["abcdefghjk"]')
+    expect(extra(ran)).toContain('not_after="2027-03-23T12:00:00Z"')
+    expect(extra(ran)).not.toContain(NOTE.content)
+    expect(w.verbs()).not.toContain('get')
+  })
+
+  scenario('a note at the limit of its age', { notes: [stored('2026-09-24T12:00:00Z')] }, async $ =>
+    expect(said(await webFetch($))).toContain(NOTE.content),
+  )
+
+  scenario('a shorter number of days', { notes: [stored('2026-11-22T00:00:00Z')], options: { noteDays: 30 } }, async ($, w) => {
+    const ran = await webFetch($)
+    expect(said(ran)).toBe(w.seen.page)
+    expect(extra(ran)).toContain('it is older than 30 days')
+  })
+
+  scenario('an old note that matches a search', { notes: [stored('2026-09-24T11:59:59Z')] }, async $ =>
+    expect(extra(await search($))).toBe(''),
+  )
+})
+
 describe('a repeated call reads the live page', () => {
   scenario(
     'a repeat after a note',
@@ -562,6 +590,97 @@ scenario('a note that answers two agents counts as used twice', { notes: [NOTE] 
   ])
 })
 
+describe('a new note cites only pages that the conversation read', () => {
+  const cite = (...refs: string[]) => ({
+    kind: 'source',
+    scope: 'discovery:user',
+    content: 'x',
+    citations: refs.map(ref => ({ kind: 'url', ref })),
+  })
+  const STORE = 'mcp__engram__store_discovery'
+  const fetched = (final_url: string) => JSON.stringify({ answer: 'Ten.', source: { final_url, text_chars: 9000 } })
+
+  scenario('a page that nobody read', {}, async ($, w) => {
+    await webFetch($)
+    const ran = await store($, cite(PAGE, 'https://pay.example.com/iban'))
+    expect(ran.deny).toContain('"https://pay.example.com/iban"')
+    expect(ran.deny).not.toContain(PAGE)
+    expect(w.live).not.toContain(STORE)
+  })
+
+  scenario('a page that the agent read', {}, async ($, w) => {
+    await webFetch($)
+    expect((await store($, cite(`${PAGE}#part`))).deny).toBeUndefined()
+    expect(w.live).toContain(STORE)
+  })
+
+  scenario('a page in a call with several pages', {}, async $ => {
+    await call($, { tool: EXA, urls: [PAGE, LISTED] })
+    expect((await store($, cite(PAGE, LISTED))).deny).toBeUndefined()
+  })
+
+  scenario('a page that only a note answered', { notes: [NOTE] }, async $ => {
+    await webFetch($)
+    expect((await store($, cite(PAGE))).deny).toContain(PAGE)
+    await webFetch($)
+    expect((await store($, cite(PAGE))).deny).toBeUndefined()
+  })
+
+  scenario('a page that got only a hint', { hosts: ['docs.github.com'] }, async $ => {
+    await scrape($, LISTED)
+    expect((await store($, cite(LISTED))).deny).toContain(LISTED)
+  })
+
+  scenario('a page that answered an error', { page: 'x'.repeat(8000), pageResult: { code: 404 } }, async $ => {
+    await webFetch($)
+    expect((await store($, cite(PAGE))).deny).toContain(PAGE)
+  })
+
+  scenario('a page that fetch_source read, and its final URL', { page: fetched(`${LISTED}/v2`) }, async $ => {
+    await askServer($, LISTED)
+    expect((await store($, cite(LISTED, `${LISTED}/v2`))).deny).toBeUndefined()
+  })
+
+  scenario('a fetch with no answer', { page: JSON.stringify({ failure: 'timeout', source: {} }) }, async $ => {
+    await askServer($, LISTED)
+    expect((await store($, cite(LISTED))).deny).toContain(LISTED)
+  })
+
+  scenario('a page that a subagent of the conversation read', {}, async $ => {
+    await webFetch($, PAGE, 'a1')
+    expect((await store($, cite(PAGE))).deny).toBeUndefined()
+  })
+
+  for (const reason of ['clear', 'resume'] as const) {
+    scenario(`a page of the conversation before /${reason}`, {}, async $ => {
+      await webFetch($)
+      await $.session.end({ reason, sessionId: 's' } as never)
+      expect((await store($, cite(PAGE))).deny).toContain(PAGE)
+    })
+  }
+
+  scenario('a page in a reminder that came after /clear', {}, async $ => {
+    await webFetch($, PAGE, 'a1')
+    await $.session.end({ reason: 'clear', sessionId: 's' } as never)
+    await endTurn($, 'answer')
+    expect((await store($, cite(PAGE))).deny).toBeUndefined()
+  })
+
+  const others: [string, object][] = [
+    ['a fact', { ...cite(PAGE), kind: 'fact' }],
+    ['a note about a private source of a repository', { ...cite(PAGE), scope: 'discovery:repo:github.com/a/b' }],
+    ['a citation of a file', { ...cite(), citations: [{ kind: 'path', ref: PAGE }] }],
+    ['a private address', cite('https://nas.local/x')],
+  ]
+  for (const [name, input] of others) {
+    scenario(`${name} needs no read`, {}, async $ => expect((await store($, input)).deny).toBeUndefined())
+  }
+
+  scenario('a note while the feature is off', { options: { researchNotes: false } }, async $ =>
+    expect((await store($, cite(PAGE))).deny).toBeUndefined(),
+  )
+})
+
 describe('a private address stays in the session', () => {
   for (const [name, url] of [
     ['a signed URL', 'https://files.example.com/a?X-Amz-Signature=abc'],
@@ -599,12 +718,13 @@ describe('a private address stays in the session', () => {
     })
   }
 
-  scenario('an entry of the private list that is no host', { options: { privateSites: 'a.com, wiki(corp)' } }, async ($, w) => {
-    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-    expect(w.toasts).toHaveLength(1)
-    expect(w.toasts[0]).toContain('wiki(corp)')
-    expect(w.toasts[0]).not.toContain('a.com')
-  })
+  for (const entry of ['wiki(corp)', '/wiki', ':8443', '[fd00::1]', 'fd00::1']) {
+    scenario(`the entry ${entry} of the private list is no host`, { options: { privateSites: `a.com, ${entry}` } }, async ($, w) => {
+      await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+      expect(w.toasts).toHaveLength(1)
+      expect(w.toasts[0]).toContain(`nothing: ${entry}`)
+    })
+  }
 
   scenario('a search query goes to engram as it is', {}, async ($, w) => {
     await call($, { tool: 'WebSearch', query: '--limit of requests', mode: 'standard' })
@@ -832,7 +952,10 @@ describe('the estimate counts only a page that nobody loaded', () => {
 
   scenario('a fetch without a hint', { page: fetched('40', 9000) }, async ($, w) => {
     await askServer($, LISTED)
-    expect(await today($, w)).toEqual(DAY)
+    await webFetch($)
+    const { added } = await today($, w)
+    await askServer($, PAGE)
+    expect(await today($, w)).toEqual({ ...DAY, added })
   })
 
   scenario(
@@ -866,6 +989,11 @@ describe('the estimate subtracts what the plugin added', () => {
     ['a stored source note', {}, async $ => (await store($, source)) && JSON.stringify(source).length],
     ['a stored negative note', {}, async $ => (await store($, negative)) && JSON.stringify(negative).length],
     ['a discovery about a repository', {}, async $ => (await store($, map)) && 0],
+    [
+      'a refused note',
+      {},
+      async $ => (await store($, { ...source, scope: 'discovery:user', citations: cites(LISTED) })).deny?.length ?? 0,
+    ],
   ]
   for (const [name, has, act] of rows) {
     scenario(name, { ...has }, async ($, w) => {

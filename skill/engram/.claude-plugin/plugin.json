@@ -12,13 +12,13 @@
     "privateSites": {
       "type": "string",
       "title": "Private sites",
-      "description": "Hosts that engram never looks up, with a comma between them. An entry also covers each host below it.",
+      "description": "Hosts that engram never looks up, with a comma or a space between them. An entry also covers each host below it.",
       "default": ""
     },
     "noteDays": {
       "type": "number",
       "title": "Days until a note expires",
-      "description": "The number of days that Claude gives a new research note: a whole number from 1 to 3650.",
+      "description": "The number of days that Claude gives a new research note, and the age at which engram stops to answer from a note: a whole number from 1 to 3650.",
       "default": 90
     }
   }
