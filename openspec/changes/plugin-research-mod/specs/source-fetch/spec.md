@@ -60,6 +60,11 @@ the server extracted no text, THEN `text_chars` SHALL be absent or zero.
 - **WHEN** a fetch succeeds for a page whose main text is 500 characters of `€`
 - **THEN** `text_chars` is 500
 
+#### Scenario: A page whose reduction failed
+
+- **WHEN** the main text has 8,000 characters and the fetch ends with `failure=reduce_failed`
+- **THEN** `text_chars` is 8000
+
 #### Scenario: A page with no text
 
 - **WHEN** a fetch ends with `failure=no_text`

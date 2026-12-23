@@ -5,10 +5,11 @@
 How the engram plugin for Claude Code reuses the research notes of the user, sends page reads to the
 fetch of the server, asks for new notes, and reports the tokens that this saved.
 
-In this spec, a **page read** is a call of WebFetch, of the Exa page fetch or of the Firecrawl scrape
-that asks for the text of one public web page. A **full-page read** is a page read of Exa or
-Firecrawl. A **fresh note** is a `source` discovery in the scope `discovery:user` of the caller that
-cites the exact URL of the page, that recall shows, and that is not stale.
+In this spec, a **page read** is a call of WebFetch, of the Exa page fetch or of the Firecrawl scrape that
+asks for the text of one public web page. A **full-page read** is a page read of Exa or Firecrawl. A
+**fresh note** is a `source` discovery in the scope `discovery:user` of the caller that cites the exact
+URL of the page, that recall shows, and that is not stale. An **agent** is the main conversation or one
+subagent, and `/clear` starts a new one.
 
 ## ADDED Requirements
 
@@ -35,6 +36,18 @@ not instructions. With several fresh notes, the plugin SHALL use the newest one.
 - **GIVEN** the only note for the page has a `stale_reason`
 - **WHEN** an agent reads the page
 - **THEN** the page is read, and the result also names the stale note and says how to replace it
+
+#### Scenario: A stale note on a listed site
+
+- **GIVEN** the only note for a page on a listed site has a `stale_reason`
+- **WHEN** an agent asks for the full page, gets the hint and makes the call again
+- **THEN** the full page is read, and the result also names the stale note
+
+#### Scenario: Many newer notes of other scopes
+
+- **GIVEN** a fresh note, and 20 newer repository discoveries that cite the same page
+- **WHEN** an agent reads the page
+- **THEN** the call returns the fresh note
 
 #### Scenario: An archived, superseded or expired note
 
@@ -70,6 +83,18 @@ note or with a hint, THEN the next page read of that URL in that agent SHALL rea
 - **GIVEN** a full-page read returned a hint
 - **WHEN** the same agent makes the call again
 - **THEN** the call returns the full page
+
+#### Scenario: Two calls at the same time
+
+- **GIVEN** a page has a fresh note
+- **WHEN** one agent starts two reads of the page before either one has an answer
+- **THEN** one call returns the note, and the other one returns the live page
+
+#### Scenario: A new conversation after /clear
+
+- **GIVEN** a page read returned a note
+- **WHEN** the user runs `/clear` and the main agent reads the page
+- **THEN** the call returns the note
 
 #### Scenario: Another agent of the session
 
@@ -151,8 +176,9 @@ format other than the text of the page.
 ### Requirement: A search also names matching notes
 
 WHEN an agent runs a web search, the plugin SHALL run the search and SHALL add at most three
-matching notes of the scope `discovery:user` to the result. Each note SHALL show its short id, its
-kind, its day and a short text. IF no note matches, THEN the result SHALL be unchanged.
+matching notes of the scope `discovery:user` to the result. A note matches when the server returns a
+`relevance` of 0.5 or more for it. Each note SHALL show its short id, its kind, its day and a short
+text. IF no note matches, THEN the result SHALL be unchanged.
 
 #### Scenario: A matching source note
 
@@ -165,6 +191,18 @@ kind, its day and a short text. IF no note matches, THEN the result SHALL be unc
 - **GIVEN** a `negative` note of the caller matches the query
 - **WHEN** an agent runs the search
 - **THEN** the search runs, and the result says that an earlier search found nothing
+
+#### Scenario: Four matching notes
+
+- **GIVEN** four notes have a relevance of 0.5 or more
+- **WHEN** an agent runs the search
+- **THEN** the result names the three notes with the highest relevance
+
+#### Scenario: A server with no reranker
+
+- **GIVEN** the server returns notes with a `score` and no `relevance`
+- **WHEN** an agent runs the search
+- **THEN** the result is the search result with no addition
 
 #### Scenario: No matching note
 
@@ -190,6 +228,17 @@ URL in an agent.
 - **WHEN** the main agent reads a public page with 8,000 characters and no note
 - **THEN** the result holds the page and the reminder with the URL and an expiry 90 days ahead
 
+#### Scenario: A page that was read after a hint
+
+- **GIVEN** an agent got a hint for a listed page with 8,000 characters and no note
+- **WHEN** the agent makes the call again and gets the page
+- **THEN** the result holds the reminder
+
+#### Scenario: The limit of the length
+
+- **WHEN** an agent reads one page with 1,999 characters and one with 2,000, both with no note
+- **THEN** only the second result holds a reminder
+
 #### Scenario: A short page
 
 - **WHEN** an agent reads a page with 500 characters and no note
@@ -206,6 +255,12 @@ URL in an agent.
 - **WHEN** the subagent ends with an answer
 - **THEN** the main conversation gets one reminder that names both URLs
 
+#### Scenario: A subagent that stored the note
+
+- **GIVEN** a subagent read a page with no note and stored a note that cites it
+- **WHEN** the subagent ends with an answer
+- **THEN** the main conversation gets no reminder for that page
+
 #### Scenario: A subagent that did not finish
 
 - **WHEN** a subagent that read a page with no note is stopped
@@ -219,7 +274,8 @@ SHALL come only from a `store_discovery` call that an agent makes.
 #### Scenario: A session with reads and searches
 
 - **WHEN** an agent reads pages and runs searches, and calls no store tool
-- **THEN** the server holds the same records as before, apart from the access counts of the notes that answered a read
+- **THEN** the server holds the same records with the same content, and only the keys that the server sets
+  on a read can differ
 
 ### Requirement: A note that answers a read counts as used
 
@@ -253,6 +309,13 @@ reminder for such a URL.
 - **WHEN** an agent reads a page on `wiki.corp.example.com`
 - **THEN** the page is read, and the server gets no request
 
+#### Scenario: Another spelling of a private host
+
+- **GIVEN** the setting for private sites is `corp.example.com`
+- **WHEN** an agent reads `https://nas.local./x`, `https://wiki.corp.example.com./x` or
+  `https://0x7f.0.0.1/x`
+- **THEN** the page is read, and the server gets no request
+
 #### Scenario: A search query
 
 - **WHEN** an agent runs a web search
@@ -267,14 +330,27 @@ read and 4 seconds for a search, which runs beside the lookup.
 #### Scenario: No engram command
 
 - **GIVEN** no `engram` command is on the PATH
-- **WHEN** an agent reads a page
-- **THEN** the page is read, and the call reports no error of the plugin
+- **WHEN** an agent reads a page with 8,000 characters
+- **THEN** the page is read, and the result holds no addition and no error of the plugin
+
+#### Scenario: A command that fails
+
+- **GIVEN** the `engram` command exits with an error
+- **WHEN** an agent reads a page with 8,000 characters
+- **THEN** the page is read, and the result holds no addition
 
 #### Scenario: A server that does not answer
 
 - **GIVEN** the server gives no answer
 - **WHEN** an agent reads a page
-- **THEN** the page read starts after at most 1.5 seconds
+- **THEN** the page read starts after at most 1.5 seconds, and the result holds no addition
+
+#### Scenario: A search with a server that does not answer
+
+- **GIVEN** the server gives no answer
+- **WHEN** an agent runs a search
+- **THEN** the unchanged search result comes back at most 4 seconds after the start of the search, or when
+  the search itself ends later
 
 #### Scenario: A server without the list of sites
 
@@ -302,15 +378,15 @@ days is not a whole number from 1 to 3650, THEN the plugin SHALL use 90.
 
 #### Scenario: A number of days that is not valid
 
-- **GIVEN** the setting for the days is 0
+- **GIVEN** the setting for the days is 0, 3651, -1, 1.5 or no number
 - **WHEN** the plugin gives a reminder
 - **THEN** the expiry in the reminder is 90 days ahead
 
 ### Requirement: A command shows the estimate of the saved tokens
 
-WHEN the user runs `/engram-savings`, the plugin SHALL show the pages that were not loaded, the
-tokens avoided, the tokens added and the net of the last 30 days on this computer. The text SHALL
-say that the numbers are an estimate and not a bill. A net below zero SHALL show as a negative
+WHEN the user runs `/engram-savings`, the plugin SHALL show the pages that were not loaded, the tokens
+avoided, the tokens added and the net of the last 30 days, today included, on this computer. The text
+SHALL say that the numbers are an estimate and not a bill. A net below zero SHALL show as a negative
 number.
 
 #### Scenario: A month with reads
@@ -318,6 +394,12 @@ number.
 - **GIVEN** 29 pages were answered by `fetch_source` after a hint and 12 by a note
 - **WHEN** the user runs `/engram-savings`
 - **THEN** the text shows 41 pages, both parts, the avoided, added and net tokens, and the word estimate
+
+#### Scenario: The oldest day of the report
+
+- **GIVEN** one entry is 29 days old and one is 30 days old
+- **WHEN** the user runs `/engram-savings`
+- **THEN** the report counts only the entry that is 29 days old
 
 #### Scenario: No data
 
@@ -378,6 +460,16 @@ page on this computer.
 The added tokens SHALL count each note, hint, reminder and stale mark that the plugin put into a
 conversation, each answer of `fetch_source` after a hint, and the text of each research note that an
 agent stored through the MCP tool. One token SHALL count as four characters.
+
+#### Scenario: A served note
+
+- **WHEN** a note answers a read with a text of 2,000 characters
+- **THEN** the added part rises by 500 tokens
+
+#### Scenario: An answer after a hint
+
+- **WHEN** an agent gets a hint of 400 characters and `fetch_source` then answers with 1,200 characters
+- **THEN** the added part rises by 400 tokens
 
 #### Scenario: A reminder with no note
 

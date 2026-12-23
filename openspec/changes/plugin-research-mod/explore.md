@@ -53,6 +53,7 @@ If nothing is done: `fetch_source` and the research notes exist on the server, b
 | F18 | Firecrawl reports a page that answered 404 as a successful call with a long result, so the prototype asked for a note about an error page | the session of 2026-12-23 |
 | F19 | A mod has a key-value store that stays between sessions and that all sessions of the computer share, with a versioned write | `$.store` in the mod API types, 2.1.357 |
 | F20 | The server knows the length of the page text before the reduction, and does not return it | internal/server/fetch.go, `runFetch` |
+| F21 | Over four queries and two notes on the live server, the right note had a relevance of 0.96 or more and a wrong one of 0.03 or less. The raw score was 0.72 or more against up to 0.57 | `engram search-discovery`, 2026-12-23 |
 
 ## Assumptions
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-- `explore.md` holds the facts (F1 to F20) and the choices (C1 to C13). This file cites them by id.
+- `explore.md` holds the facts (F1 to F21) and the choices (C1 to C13). This file cites them by id.
 - The plugin in `skill/engram/` ships one command hook today. A mod is a TypeScript module that the
   key `modules` of the same `hooks.json` names. Claude Code runs it in a sandbox with no Node and no
   network. It reaches the outside only through the engine interface, written `$` below.
@@ -58,11 +58,13 @@ setups, a session can have no engram connection at the first call, and a subagen
 
 For each agent, the mod keeps one state for each public URL. On a page read it decides in this order:
 
-1. The URL already got a note or a hint in this agent: read the live page, with no lookup.
+1. The URL already got a note or a hint in this agent: read the live page, with no lookup. After a hint,
+   the result of the first lookup still applies, so the stale mark or the reminder follows as in step 4.
 2. There is a fresh note: return the note.
 3. The call is a full-page read, the host is on the list, the path does not end in `.pdf`, and the
    agent did not turn hints off for the host: return the hint.
-4. Read the live page. Then add the stale mark, or the reminder.
+4. Read the live page. If the lookup named a stale note, add the stale mark. If it found no note, add the
+   reminder. If it failed, add nothing, because the mod does not know whether a note exists.
 
 The lookup of the note and the list of sites start at the same time and share one limit of 1.5
 seconds. The mod marks the URL in the same step as the check, with no wait between them. So of two
@@ -71,6 +73,9 @@ calls at the same time, one gets the note and the other one gets the live page.
 A note and a hint are results and not refusals. F2 shows that an agent takes a result as the answer,
 while a refusal reads as an error to work around. The hint also tells an agent that has no
 `fetch_source` to make the same call again.
+
+`/clear` empties the conversation, so the mod then drops the states of the main agent. A compaction
+keeps them, because the summary can still hold what the note said.
 
 The repeat after a hint turns hints off for that host in that agent. The repeat after a note does not,
 because the agent asked for something that the note lacked, and not for each page of the site in full.
@@ -93,11 +98,14 @@ gave the server.
 
 ### D5: The public URL
 
-`publicUrl` in `notes.ts` returns the URL as a note cites it, or nothing. It lowers the case of the
-host, drops the fragment, and turns `http` into `https`. It returns nothing for a URL with a login, an
-IP address, a name with no dot, a name under `local`, `internal`, `lan` or `home.arpa`, a host on the
-private list or below one, and a query with a parameter whose name holds a word such as `token`,
-`secret`, `signature`, `key`, `password` or `auth`. Nothing means that the call runs untouched.
+`publicUrl` in `notes.ts` returns the URL as a note cites it, or nothing. It lowers the case of the host,
+drops one trailing dot of the host and the fragment, and turns `http` into `https`. Each rule below
+applies to the result. It returns nothing for a URL with a login, an IP address in any spelling (a host
+whose last label is a number, hexadecimal included, or that has brackets), a name with no dot, a name
+under `local`, `internal`, `lan` or `home.arpa`, a host on the private list or below one, and a query with
+a parameter whose name holds a word such as `token`, `secret`, `signature`, `key`, `password` or `auth`.
+Nothing means that the call runs untouched. An entry of the private list can have a leading `*.`, a scheme
+or a path, and only its host counts.
 
 It parses input from outside, so a property test covers it (I1).
 
@@ -106,8 +114,18 @@ It parses input from outside, so a property test covers it (I1).
 A note counts only with the kind `source`, the scope `discovery:user` and a citation that equals the
 URL. That scope is owner-only on the server, so no other caller can put a text in
 place of a page. Another caller can share a repository note, so the mod ignores that scope, also for
-the notes beside a search. The search lookup passes the scope `discovery:user`, and a note shows from a
-relevance of 0.5 up, the value of the prototype.
+the notes beside a search. The lookup by URL has no scope filter and returns the 8 newest discoveries, so
+the mod passes `--k=1000`, the maximum of the server, and filters the result.
+
+The search lookup passes the scope `discovery:user`. A note shows from a `relevance` of 0.5 up. The server
+returns that value only with `ENGRAM_SEARCH_RANKER=jev`, and without it the mod adds nothing to a search.
+On the live server on 2026-12-23, the right note had a relevance of 0.96 or more and a wrong one of 0.03
+or less. The raw `score` was 0.72 or more for the right note and up to 0.57 for a wrong one, over four
+queries and two notes. That gap is small, and it moves with the embedding model, so no limit on `score` is
+safe to ship (F21).
+
+The texts for the agent print the `notice` that the server returns with each external record, and the mod
+has no such sentence of its own.
 
 Recall already hides an archived, superseded or expired note, and the mod reads only through recall.
 
@@ -116,8 +134,8 @@ Recall already hides an archived, superseded or expired note, and the mod reads 
 After the mod picked a note, it runs `engram get <id>` with a limit of 1.5 seconds and ignores the
 result. `get_memory` raises the access count today (F15), so the server needs no new write.
 
-Alternative: count in the URL lookup. That lookup also runs for a stale note and for a repeated read, so
-the count then says nothing about use.
+Alternative: count in the URL lookup. That lookup also finds a stale note, which the mod does not serve,
+so the count then says nothing about use.
 
 ### D8: The reminder
 
@@ -126,12 +144,13 @@ expiry instant and what to leave out. The mod computes the instant, because an a
 wrong. The limit of 2,000 characters is the one of the prototype: a shorter page costs about as much as
 its note.
 
-These get no reminder: a call that failed, a result that says that the page answered with a status of
-400 or higher (F18), a URL that is not public, and a page with a note. A `fetch_source` answer brings
-no reminder, because it is cheap to ask again.
+These get no reminder: a call that failed, a result that says that the page answered with a status of 400
+or higher (F18), a URL that is not public, a page with a note, and a page whose lookup failed. A
+`fetch_source` answer brings no reminder, because it is cheap to ask again.
 
 A subagent can lack `store_discovery`, so its pages wait until it ends with an answer. The main
-conversation then gets one reminder for all of them.
+conversation then gets one reminder for all of them. A page that a `store_discovery` call of the subagent
+cites leaves the list.
 
 The server sets no expiry on its own. A note that a user asks for stays without one.
 
@@ -176,9 +195,10 @@ whether the page was loaded, and the credit. The rules are:
 - These count as added: each text that the mod adds, each `fetch_source` answer to a URL that got a
   hint, and the input of each `store_discovery` call with the kind `source` or `negative`.
 
-The report divides by four at the end and not for each event. P1 in `explore.md` gives the reason for
-these rules: a counter of another tool showed a gain while the bill went up. The text of the command
-says that it is an estimate, and it shows the number of pages of unknown size.
+The report covers today and the 29 days before it. It divides by four at the end and not for each event.
+P1 in `explore.md` gives the reason for these rules: a counter of another tool showed a gain while the
+bill went up. The text of the command says that it is an estimate, and it shows the number of pages of
+unknown size.
 
 The day entries live in `$.store`, one key for each local day. The mod writes with the version that it
 read, tries five times, and then drops the event. It removes days older than 31 days. The sizes live in
@@ -197,6 +217,8 @@ measurement and not a counter in a session. The follow-up in tasks.md decides on
 | `privateSites` | string, a comma list of hosts | empty |
 | `noteDays` | number | `90` |
 
+`noteDays` in `notes.ts` reads the number and returns 90 for a value that is not valid.
+
 With `researchNotes` off, `register` adds only the command, so old numbers stay readable. No field has a
 list of `options`, because an older Claude Code refuses it.
 
@@ -209,16 +231,18 @@ that already tracks its missing hooks: 1228 for Codex, 732 for OpenCode, 656 for
 
 ### D14: The guidance states the exception one way
 
-Every text says the same thing: an agent saves a research note about a public source with no question,
-and it proposes every other fact first. The places are the `discovering` and `curating-memory` skills,
-the text of the session hook, the capture paragraph of `CLAUDE.md` and the design intent in
-`openspec/config.yaml`. The exception covers `source` and `negative` notes in `discovery:user` about
-public sources. It does not cover a repository note, a `map`, a `fact`, a memory or a rule.
+Every text says the same thing: an agent saves a research note about a public source with no question, and
+it proposes every other fact first. The places are the `discovering` and `curating-memory` skills, the
+text of the session hook, the capture paragraph of `CLAUDE.md`, the section on memory capture of the
+plugin guide and the design intent in `openspec/config.yaml`. The exception covers `source` and `negative`
+notes in `discovery:user` about public sources. It does not cover a repository note, a `map`, a `fact`, a
+memory or a rule.
 
 ### D15: The tests run on a pinned Claude Code
 
 `tools/plugin-mod/` is a small pnpm package with `@anthropic-ai/claude-code`, `vitest` and `fast-check`.
-Its lockfile pins them, and Renovate sees them. The task `test:mod` and the new CI job `plugin-mod` run
+Its lockfile pins them, and Renovate sees them. It has no pnpm pin of its own: the CI job takes the one of
+`ui/package.json`, as the jobs of the console do. The task `test:mod` and the new CI job `plugin-mod` run
 `claude plugin validate`, `claude plugin test skill/engram` and the property tests. The first two need
 no login, as a run with an empty home showed on 2026-12-23.
 
@@ -277,17 +301,19 @@ Renovate rule groups that package into a weekly update.
 - The transport follows `skill/engram/hooks/session-start-memory-recall`, which runs `engram prime`.
 - The RPC follows `ListTags` in `proto/engram/v1/engram.proto` and `internal/server/connectapi.go`.
 - `cmd/engram/client_fetch_hosts.go` (new) follows `cmd/engram/client_tags.go`, and its test
-  `cmd/engram/client_fetch_hosts_test.go` (new) follows `cmd/engram/client_fetch_test.go`.
+  `cmd/engram/client_fetch_hosts_test.go` (new) follows `cmd/engram/client_fetch_test.go`. The message for a
+  fetch that is off moves from `cmd/engram/client_fetch.go` into one helper that both commands use.
 - The counters follow `RecordFetch` in `internal/telemetry/metrics.go`.
 - The registry change edits `internal/surfaces/clients.go`, and the conformance change edits
   `internal/setupgen/clients_conformance_test.go`.
-- `tools/plugin-mod/package.json` (new) and its lockfile follow `ui/package.json` for the pinned pnpm.
+- `tools/plugin-mod/package.json` (new) and its lockfile follow `ui/package.json`.
 - The property tests use the library `fast-check`, and no random input written by hand.
 
 ## Invariants
 
-- I1: For any string, `publicUrl` returns nothing, or an `https` URL with no login, no fragment, no IP
-  address as its host and no host on or below the private list, and a second pass returns the same URL.
+- I1: For any string, `publicUrl` returns nothing, or an `https` URL with no login, no fragment, no secret
+  parameter, no IP address or local name as its host and no host on or below the private list, and a second
+  pass returns the same URL. The test compares the host with the one that `URL` of Node reads.
   Enforced: `skill/engram/hooks/research/notes.ts`. Test: the property test `publicUrl` in
   `tools/plugin-mod/test/notes.property.test.ts` (new).
 - I2: After any sequence of notes, hints, fetch answers and live reads, a page that the agent loaded has
@@ -295,12 +321,16 @@ Renovate rule groups that package into a weekly update.
   `skill/engram/hooks/research/savings.ts`. Test: the property test `credit` in
   `tools/plugin-mod/test/savings.property.test.ts` (new).
 - I3: The mod runs only the commands `search-discovery`, `get` and `fetch-hosts`. Enforced:
-  `skill/engram/hooks/research/register.ts`. Test: each test in
-  `skill/engram/hooks/research/register.test.ts` answers `$.process.run` with a stand-in that fails on
-  every other command.
+  `skill/engram/hooks/research/register.ts`. Test: the stand-in for `$.process.run` in
+  `skill/engram/hooks/research/register.test.ts` records each list of arguments, and each test asserts at
+  its end that no other command is in the record.
 - I4: For any allowlist, `Hosts` returns each entry one time in order, and `Check` accepts each of them.
   Enforced: `internal/egress/target.go`. Test: `TestPropertyAllowlistHosts` in
   `internal/egress/target_test.go`.
+- I5: After a note or a hint for a URL, the next read of that URL in the same agent is live, also when two
+  calls wait for the lookup at the same time. Enforced: `skill/engram/hooks/research/register.ts`. Test: the
+  tests for the scenario "Two calls at the same time" and for two hints, in
+  `skill/engram/hooks/research/register.test.ts`.
 
 ## Not covered
 
@@ -316,5 +346,7 @@ Renovate rule groups that package into a weekly update.
 - A page behind a login that has a public URL. The mod cannot tell, so the reminder tells the agent to
   skip a private page.
 - Whether an agent follows the reminder. The follow-up measures it.
+- A server with `ENGRAM_USAGE_SIGNALS=false`. It counts no reads, so a served note does not count as used.
+- A server with no reranker. A search then names no notes, and the plugin guide says so.
 - Whether Codex runs the session hook of the combined plugin. It installs the plugin (F7), and the issue
   on Codex hooks (1228) already asks for that check.

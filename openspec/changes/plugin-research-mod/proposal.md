@@ -19,6 +19,7 @@ This change comes from #1095. A prototype of the client part ran in real session
   - When an agent asks Firecrawl or Exa for the full text of a page that the server can fetch, the
     call returns a short text that names `fetch_source`. The same call again reads the full page.
   - When a search matches research notes of the user, the result also names up to three of them.
+    This needs a server with the reranker on (`ENGRAM_SEARCH_RANKER=jev`).
   - After an agent read a page that has no note, one line asks it to save what it learned. The agent
     saves the note without a question to the user, and the note expires after 90 days.
 - A command, `/engram-savings`, shows an estimate of the tokens that the mod saved on this computer
@@ -33,7 +34,6 @@ This change comes from #1095. A prototype of the client part ran in real session
 - The guidance changes with the behavior. The `discovering` skill also triggers on web research. The
   memory contract, the plugin guide and the project context state that an agent saves a research note
   about a public source without a question. The rule for every other record stays as it is.
-- CI runs the tests of the mod with a pinned Claude Code.
 
 Out of scope:
 
@@ -72,7 +72,7 @@ Out of scope:
 - Console (`ui/`): deliberately unchanged, except the generated Connect client.
 - Helm chart: deliberately unchanged. No new server setting.
 - docs-site: affected. `guides/plugin.md`, `guides/configure.md`, `guides/cli.md`,
-  `guides/upgrade.md`, `reference/tools.md` and the generated `reference/clients.md`.
+  `guides/upgrade.md`, `reference/tools.md` and `reference/clients.md`, whose tables are generated.
 - engram skill and plugin: affected. The mod, its settings, the `discovering` and `curating-memory`
   skills and their vendored copies.
 - CI: a new job that installs a pinned Claude Code from npm and runs the tests of the mod.
