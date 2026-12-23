@@ -191,8 +191,14 @@ describe('a fresh note answers a page read', () => {
 
   scenario(
     'two fresh notes cite the page',
-    { notes: [NOTE, { ...NOTE, content: 'newer', created_at: '2026-12-22T00:00:00Z' }] },
-    async $ => expect(said(await webFetch($))).toContain('newer'),
+    // Two lookups find them, and the first one finds the older note.
+    {
+      notes: [
+        { ...NOTE, citations: cites('https://example.com/a') },
+        { ...NOTE, citations: cites('http://example.com/a'), content: 'newer', created_at: '2026-12-22T00:00:00Z' },
+      ],
+    },
+    async $ => expect(said(await webFetch($, 'http://example.com/a'))).toContain('newer'),
   )
 
   scenario(

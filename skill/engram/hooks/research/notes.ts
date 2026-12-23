@@ -246,7 +246,6 @@ export function parseHosts(stdout: string): Set<string> | undefined {
 const isStale = (n: Note): boolean => Boolean(n.stale_reason)
 const newestFirst = (a: Note, b: Note): number => Date.parse(b.created_at) - Date.parse(a.created_at)
 
-/** Whether the note is older than the setting `noteDays`. A note can have no expiry, or a later one. */
 /**
  * The spellings of a page URL that a note can cite: the public one, and the one
  * that the agent wrote. The server compares a citation byte for byte. A fragment
@@ -257,6 +256,7 @@ export function spellings(raw: unknown, url: string): string[] {
   return written === url || written.length > MAX_URL_CHARS ? [url] : [url, written]
 }
 
+/** Whether the note is older than the setting `noteDays`. A note can have no expiry, or a later one. */
 const isOld = (n: Note, now: number, days: number): boolean => !(now - Date.parse(n.created_at) <= days * DAY_MS)
 
 /** The newest source note that cites the page: a fresh one before a stale or an old one. */
