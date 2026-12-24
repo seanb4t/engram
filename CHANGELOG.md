@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/seanb4t/engram/compare/v0.37.0...v0.38.0) (2026-12-24)
+
+
+### Features
+
+* **plugin:** reuse research notes in Claude Code and estimate the saved tokens ([#1316](https://github.com/seanb4t/engram/issues/1316)) ([6740012](https://github.com/seanb4t/engram/commit/6740012080f59d72a10b6b3c069250c0aa328025))
+
 ## [0.37.0](https://github.com/seanb4t/engram/compare/v0.36.0...v0.37.0) (2026-12-22)
 
 
