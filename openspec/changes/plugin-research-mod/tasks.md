@@ -53,8 +53,8 @@ title as the name of its subtest.
 
 ## Post-merge
 
-- [ ] 7.1 After the release reaches the server, read the list of sites from it. Verify with `engram fetch-hosts --output json | jq -e '.enabled and (.hosts | length > 0)'`. Covers: A caller can read the list of sites that the server fetches
-- [ ] 7.2 After the release reaches the server, make one fetch and read the length. Verify with `engram fetch https://pkg.go.dev/net/http --question "What is the default client timeout?" --output json | jq -e '.source.text_chars > 0'`. Covers: A fetch reports the length of the page text
+- [x] 7.1 After the release reaches the server, read the list of sites from it. Verify with `engram fetch-hosts --output json | jq -e '.enabled and (.hosts | length > 0)'`. Covers: A caller can read the list of sites that the server fetches
+- [x] 7.2 After the release reaches the server, make one fetch and read the length. Verify with `engram fetch https://pkg.go.dev/net/http --question "What is the default client timeout?" --output json | jq -e '.source.text_chars > 0'`. Covers: A fetch reports the length of the page text
 
 ## Workflow follow-up
 

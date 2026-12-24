@@ -73,8 +73,8 @@ judge: 0 questions, 0.000 USD
 
 | task | requirements | reviewed | ran | exit | commit |
 |---|---|---|---|---|---|
-| 7.1 | A caller can read the list of sites that the server fetches | engram fetch-hosts --output json \| jq -e '.enabled and (.hosts \| length > 0)' |  |  |  |
-| 7.2 | A fetch reports the length of the page text | engram fetch https://pkg.go.dev/net/http --question "What is the default client timeout?" --output json \| jq -e '.source.text_chars > 0' |  |  |  |
+| 7.1 | A caller can read the list of sites that the server fetches | engram fetch-hosts --output json \| jq -e '.enabled and (.hosts \| length > 0)' | engram fetch-hosts --output json \| jq -e '.enabled and (.hosts \| length > 0)' | 0 | d0b4df4e1182cb30dc8090e77b1e2ebcab9e7e8d |
+| 7.2 | A fetch reports the length of the page text | engram fetch https://pkg.go.dev/net/http --question "What is the default client timeout?" --output json \| jq -e '.source.text_chars > 0' | engram fetch https://pkg.go.dev/net/http --question "What is the default client timeout?" --output json \| jq -e '.source.text_chars > 0' | 0 | d0b4df4e1182cb30dc8090e77b1e2ebcab9e7e8d |
 
 ## Coverage matrix
 
