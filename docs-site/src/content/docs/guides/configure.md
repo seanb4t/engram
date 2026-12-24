@@ -419,6 +419,17 @@ with an instruction to answer from that text only. The answer carries
 `origin=external` and a notice that the text is data, never instructions. A
 fetch writes no record.
 
+Each caller with a login can read the allowlist while the fetch is on, with
+`engram fetch-hosts` or the Connect call `ListFetchHosts`. While the fetch is
+off, both name no host.
+
+If OpenTelemetry is on, two counters show how much text the fetch keeps out of
+the conversations. `engram.fetch.page.chars` counts the characters of the pages
+that the server read, and `engram.fetch.answer.chars` counts the characters of
+the answers that it returned. Only a fetch with an answer adds to them. The
+first number divided by the second one is the reduction over all callers. The
+counters carry no URL, no question and no owner.
+
 | Environment variable | Flag | Default | Description |
 |---------------------|------|---------|-------------|
 | `ENGRAM_FETCH_PROVIDER` | — | _(empty)_ | Fetch provider. Empty keeps the fetch off, `builtin` turns it on. `builtin` requires `ENGRAM_SUMMARY_MODEL` and `ENGRAM_EGRESS_ALLOWED_HOSTS` |

@@ -49,11 +49,13 @@ const (
 	CapReviewSurface   = "review-surface"
 	CapEventsConsumer  = "events-consumer"
 	CapObservation     = "observation"
+	CapResearchNotes   = "research-notes"
 )
 
 var capabilities = []string{
 	CapMCPTools, CapSessionPrimer, CapSkills, CapFormElicitation,
 	CapHostHooks, CapRuleJudge, CapReviewSurface, CapEventsConsumer, CapObservation,
+	CapResearchNotes,
 }
 
 // Level is how far one client has one capability.
@@ -178,6 +180,13 @@ var declarations = []Declaration{
 	{Client: ClientGeneric, Capability: CapObservation, Level: LevelNone, Issue: 656},
 	{Client: ClientClaudeAI, Capability: CapObservation, Level: LevelNone, Issue: issueHostedHooks},
 	{Client: ClientChatGPT, Capability: CapObservation, Level: LevelNone, Issue: issueHostedHooks},
+
+	{Client: ClientClaudeCode, Capability: CapResearchNotes, Level: LevelSupported, Adapter: "the research mod of the plugin", Evidence: "skill/engram/hooks/hooks.json"},
+	{Client: ClientCodex, Capability: CapResearchNotes, Level: LevelNone, Issue: issueCodexHooks},
+	{Client: ClientOpenCode, Capability: CapResearchNotes, Level: LevelNone, Issue: 732},
+	{Client: ClientGeneric, Capability: CapResearchNotes, Level: LevelNone, Issue: 656},
+	{Client: ClientClaudeAI, Capability: CapResearchNotes, Level: LevelNone, Issue: issueHostedHooks},
+	{Client: ClientChatGPT, Capability: CapResearchNotes, Level: LevelNone, Issue: issueHostedHooks},
 }
 
 // Clients returns the declared clients in display order.

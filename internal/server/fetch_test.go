@@ -19,12 +19,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/metric/noop"
+	"go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
 	"github.com/seanb4t/engram/internal/config"
 	"github.com/seanb4t/engram/internal/egress"
 	"github.com/seanb4t/engram/internal/fetch"
 	"github.com/seanb4t/engram/internal/store"
 	"github.com/seanb4t/engram/internal/summarize"
+	"github.com/seanb4t/engram/internal/telemetry"
 )
 
 var fetchTime = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
@@ -457,4 +461,90 @@ func TestFetchAudit(t *testing.T) {
 // urlOfBytes returns an allowlisted https URL of exactly n bytes.
 func urlOfBytes(n int) string {
 	return docURL + strings.Repeat("a", n-len(docURL))
+}
+
+func TestFetchSourceTextChars(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		text      string
+		down      bool
+		want      int
+		failure   string
+		truncated bool
+	}{
+		{name: "A page within the bound", text: strings.Repeat("x", 8000), want: 8000},
+		{name: "A page over the bound", text: strings.Repeat("x", 100000), want: 100000, truncated: true},
+		{name: "A page of multi-byte characters", text: strings.Repeat("€", 500), want: 500},
+		{name: "A page whose reduction failed", text: strings.Repeat("x", 8000), down: true, want: 8000, failure: "reduce_failed"},
+		{name: "A page with no text", failure: "no_text"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newFetchRig(t, htmlPage(tc.text), "answer", 2000, 60000)
+			r.model.mu.Lock()
+			r.model.down = tc.down
+			r.model.mu.Unlock()
+			res := r.call(t, docURL, "q")
+			if res.Source.TextChars != tc.want || res.Failure != tc.failure || res.Truncated != tc.truncated {
+				t.Fatalf("text_chars=%d failure=%q truncated=%v, want %d %q %v",
+					res.Source.TextChars, res.Failure, res.Truncated, tc.want, tc.failure, tc.truncated)
+			}
+		})
+	}
+	t.Run("the MCP lane carries the field", func(t *testing.T) {
+		r := newFetchRig(t, htmlPage(strings.Repeat("x", 8000)), "answer", 2000, 60000)
+		out := callFetchTool(t, r.d, map[string]any{"url": docURL, "question": "q"})
+		src, _ := out["source"].(map[string]any)
+		if src["text_chars"] != float64(8000) {
+			t.Fatalf("source = %v, want text_chars 8000", src)
+		}
+	})
+}
+
+func TestFetchCharsCounted(t *testing.T) {
+	rdr := metric.NewManualReader()
+	telemetry.InitLayerMetrics(metric.NewMeterProvider(metric.WithReader(rdr)).Meter("test"))
+	t.Cleanup(func() { telemetry.InitLayerMetrics(noop.NewMeterProvider().Meter("test")) })
+	counts := func(t *testing.T) (page, answer int64) {
+		t.Helper()
+		var rm metricdata.ResourceMetrics
+		if err := rdr.Collect(t.Context(), &rm); err != nil {
+			t.Fatal(err)
+		}
+		for _, sm := range rm.ScopeMetrics {
+			for _, m := range sm.Metrics {
+				sum, ok := m.Data.(metricdata.Sum[int64])
+				if !ok || len(sum.DataPoints) != 1 {
+					continue
+				}
+				switch m.Name {
+				case "engram.fetch.page.chars":
+					page = sum.DataPoints[0].Value
+				case "engram.fetch.answer.chars":
+					answer = sum.DataPoints[0].Value
+				}
+			}
+		}
+		return page, answer
+	}
+
+	r := newFetchRig(t, htmlPage(strings.Repeat("x", 8000)), strings.Repeat("a", 300), 2000, 60000)
+	t.Run("A fetch with an answer", func(t *testing.T) {
+		page0, answer0 := counts(t)
+		r.call(t, docURL, "q")
+		if page, answer := counts(t); page-page0 != 8000 || answer-answer0 != 300 {
+			t.Fatalf("page rose by %d and answer by %d, want 8000 and 300", page-page0, answer-answer0)
+		}
+	})
+	t.Run("A failed reduction", func(t *testing.T) {
+		page0, answer0 := counts(t)
+		r.model.mu.Lock()
+		r.model.down = true
+		r.model.mu.Unlock()
+		if res := r.call(t, docURL, "q"); res.Failure != "reduce_failed" {
+			t.Fatalf("failure = %q", res.Failure)
+		}
+		if page, answer := counts(t); page != page0 || answer != answer0 {
+			t.Fatalf("page=%d answer=%d, want both unchanged at %d and %d", page, answer, page0, answer0)
+		}
+	})
 }

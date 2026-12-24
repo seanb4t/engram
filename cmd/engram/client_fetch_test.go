@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ func fetchAnswer() *engramv1.FetchSourceResponse {
 		Source: &engramv1.FetchedSource{
 			Url: "https://pkg.go.dev/net/http", FinalUrl: "https://pkg.go.dev/net/http", Status: 200, MediaClass: "html",
 			Etag: `"v1"`, ContentHash: "4f2c", FetchedAt: "2026-12-01T12:00:00Z",
+			TextChars: 8000,
 		},
 		Receipt: "v1.abc",
 	}
@@ -50,7 +52,7 @@ func TestClientFetch(t *testing.T) {
 		if got.GetUrl() != "https://pkg.go.dev/net/http" || got.GetQuestion() != "default client timeout" {
 			t.Errorf("request = %+v", got)
 		}
-		for _, want := range []string{"DefaultClient has no timeout.", "origin: external", "notice: " + fetchNoticeText, "status: 200", "content_hash: 4f2c", "receipt: v1.abc"} {
+		for _, want := range []string{"DefaultClient has no timeout.", "origin: external", "notice: " + fetchNoticeText, "status: 200", "content_hash: 4f2c", "text_chars: 8000", "receipt: v1.abc"} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("stdout lacks %q:\n%s", want, stdout)
 			}
@@ -90,6 +92,12 @@ func TestClientFetch(t *testing.T) {
 			t.Fatal(err)
 		}
 		doc := decodeJSONDoc(t, stdout)
+		var src struct {
+			TextChars int `json:"text_chars"`
+		}
+		if err := json.Unmarshal(doc["source"], &src); err != nil || src.TextChars != 8000 {
+			t.Errorf("source = %s (%v), want text_chars 8000", doc["source"], err)
+		}
 		if string(doc["origin"]) != `"external"` || string(doc["receipt"]) != `"v1.abc"` || doc["source"] == nil {
 			t.Fatalf("json = %s", stdout)
 		}

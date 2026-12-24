@@ -22,6 +22,9 @@ This change comes from #1095. A prototype of the client part ran in real session
     This needs a server with the reranker on (`ENGRAM_SEARCH_RANKER=jev`).
   - After an agent read a page that has no note, one line asks it to save what it learned. The agent
     saves the note without a question to the user, and the note expires after 90 days.
+- Two limits protect the user from a false note. The mod refuses a note that cites a page that Claude did
+  not read in the conversation, and it does not use a note that is older than the number of days in the
+  settings.
 - A command, `/engram-savings`, shows an estimate of the tokens that the mod saved on this computer
   in the last 30 days. The estimate subtracts everything that the mod added.
 - A new read tells a client which sites the server can fetch: `ListFetchHosts` on Connect and
@@ -29,7 +32,7 @@ This change comes from #1095. A prototype of the client part ran in real session
 - A fetch result gets the length of the page text, `text_chars`, and the server counts the length of
   each page that it read and of each answer that it returned.
 - The plugin gets three settings: one that turns the mod off, one for sites that the mod must never
-  look up, and one for the days until a note expires.
+  look up, and one for the days until a note expires and until the mod stops to use it.
 - The client capability registry gets the capability `research-notes`.
 - The guidance changes with the behavior. The `discovering` skill also triggers on web research. The
   memory contract, the plugin guide and the project context state that an agent saves a research note
@@ -68,7 +71,8 @@ Out of scope:
   site is not on the list from the error `field=url hint=enum`, which costs no fetch.
 - Connect proto: affected. The RPC `ListFetchHosts` and the field `FetchedSource.text_chars` are new.
 - CLI: affected. The command `engram fetch-hosts` is new, and `engram fetch` shows `text_chars`.
-  `engram setup` reports one capability more in its `capabilities` string.
+  `engram setup` reports one capability more in its `capabilities` string. Only one command at a time
+  refreshes a saved login, because the mod runs commands at the same time.
 - Console (`ui/`): deliberately unchanged, except the generated Connect client.
 - Helm chart: deliberately unchanged. No new server setting.
 - docs-site: affected. `guides/plugin.md`, `guides/configure.md`, `guides/cli.md`,

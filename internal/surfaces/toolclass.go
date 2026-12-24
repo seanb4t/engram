@@ -312,6 +312,12 @@ var operations = []Operation{
 		Class: Class{ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false},
 	},
 	{
+		// Reads the fetch allowlist of the server. Unlike fetch, it starts
+		// no outbound request.
+		MCPTool: "", CLICommand: "fetch-hosts",
+		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+	},
+	{
 		MCPTool: "", CLICommand: "version",
 		Class: Class{ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
 	},

@@ -1,8 +1,7 @@
 schema: spec-driven-reviewed
 created: 2026-12-23
 goal: >-
-  i want to know why discovery isn't used more, why we aren't capturing more info. there was a whole
-  discussion around exa, firecrawl, storing knowlefge to help on re-deriving token cost ... i say we
-  keep the mod and focus there first ... no asking, I think. why not just go for it and we can clean
-  up later? maybe a default 'confinence level' or some other indicator? ... we also need to see if we
-  can keep track of tokens saved
+  i want to know why discovery isn't used more, why we aren't capturing more info. there was a whole discussion around exa,
+  firecrawl, storing knowlefge to help on re-deriving token cost ... i say we keep the mod and focus there first ... no asking,
+  I think. why not just go for it and we can clean up later? maybe a default 'confinence level' or some other indicator? ...
+  we also need to see if we can keep track of tokens saved

@@ -252,6 +252,9 @@ func TestCSRFWriteProcedureAllowlist(t *testing.T) {
 		// Procedure, absent from csrfWriteProcedures and reachable without
 		// a CSRF token.
 		engramv1connect.EngramServiceUnderstandQueryProcedure,
+		// ListFetchHosts (change plugin-research-mod): a read Procedure that
+		// starts no outbound request.
+		engramv1connect.EngramServiceListFetchHostsProcedure,
 	}
 	for _, p := range readProcedures {
 		if csrfWriteProcedures[p] {
@@ -490,6 +493,16 @@ func TestReadRPCsCSRFExempt(t *testing.T) {
 				req := connect.NewRequest(&engramv1.UnderstandQueryRequest{Query: "two words"})
 				req.Header().Set("X-Test-Actor", "actor-A")
 				_, err := c.UnderstandQuery(ctx, req)
+				return err
+			},
+		},
+		{
+			name:      "ListFetchHosts",
+			procedure: engramv1connect.EngramServiceListFetchHostsProcedure,
+			call: func(ctx context.Context, c engramv1connect.EngramServiceClient) error {
+				req := connect.NewRequest(&engramv1.ListFetchHostsRequest{})
+				req.Header().Set("X-Test-Actor", "actor-A")
+				_, err := c.ListFetchHosts(ctx, req)
 				return err
 			},
 		},

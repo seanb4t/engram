@@ -1,4 +1,7 @@
 {
+  "modules": [
+    "./research/register.ts"
+  ],
   "hooks": {
     "SessionStart": [
       {

@@ -50,6 +50,7 @@ one predictable, migration-safe contract.
 | check engram's readiness with a TCP connect, or start engram before Qdrant is up | §28 |
 | call `store_rule` or `store_discovery` with an `id` to turn a record of another category into a rule or a discovery | §29 |
 | plan to run `engram scope move`, or treat exit `8` as meaning only a partial `engram setup` | §31 |
+| use the Claude Code plugin and read web pages or search the web with it | §32 |
 | only run `engram` interactively | nothing — no action |
 
 ### 1. Framework flag errors now exit 2, not 1
@@ -834,6 +835,48 @@ move with the two ids in the other order.
 
 **Who needs to act:** an operator who plans to move a repository, and anyone
 whose script treats exit `8` as meaning only a partial setup.
+
+### 32. The Claude Code plugin reuses research notes, and it is on by default
+
+The plugin now holds a mod that changes how Claude reads web pages and searches
+the web. It needs Claude Code 2.1.287 or later, and an older version ignores
+it. See [Research notes and saved tokens](/guides/plugin/#research-notes-and-saved-tokens).
+
+- A page read returns your stored research note about that page, if there is a
+  fresh one. The same call again reads the live page.
+- A read of a full page on a site that your server fetches first returns a
+  short text that names `fetch_source`. The same call again reads the page.
+- A web search also names your matching notes, if the server has the reranker.
+- A page with no note brings one reminder. Claude then saves a note in
+  `discovery:user` with no question to you.
+- The mod refuses a note that cites a page that Claude did not read in the same
+  conversation. It does not use a note that is older than `noteDays`, also when
+  you stored it with no expiry.
+
+The mod sends the URL of each page read that looks public and the query of each
+web search to your engram server. [What leaves the
+computer](/guides/plugin/#what-leaves-the-computer) lists the limits. To keep a
+site out, add it to `privateSites`. To turn the mod off, set `researchNotes` to
+off in the `/config` menu of Claude Code.
+
+Upgrade the server and the `engram` binary for the text that names
+`fetch_source`. With an older server or an older binary, the mod still reuses
+your notes and reminds Claude to save new ones, and it never names the tool.
+
+These names are new, and they stay from this release on:
+
+| Name | What it is |
+|---|---|
+| `ListFetchHosts` | A Connect read that returns whether the fetch is on and its hosts |
+| `engram fetch-hosts` | The CLI command for the same read |
+| `source.text_chars` | The length of the page text in a `fetch_source` result |
+| `research-notes` | A capability on the [client page](/reference/clients/) |
+| `researchNotes`, `privateSites`, `noteDays` | The settings of the plugin |
+| `/engram-savings` | The command that shows the estimate of the saved tokens |
+
+**Who needs to act:** a user of the plugin who does not want page URLs and
+search queries on the engram server, or who does not want notes saved with no
+question.
 
 ---
 

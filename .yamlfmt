@@ -19,3 +19,5 @@ exclude:
   - node_modules/ # never lint installed dep trees (top-level, if present)
   - ui/node_modules/ # pnpm writes .modules.yaml / .pnpm/lock.yaml that fail formatting
   - ui/pnpm-lock.yaml # generated lockfile (pnpm-owned; long dependency lines fail max_line_length)
+  - tools/plugin-mod/node_modules/ # as ui/node_modules/
+  - tools/plugin-mod/pnpm-lock.yaml # as ui/pnpm-lock.yaml

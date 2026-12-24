@@ -420,6 +420,23 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
       - run: cd ui && pnpm test
 
+  plugin-mod:
+    name: plugin mod
+    runs-on: ubuntu-latest
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          package_json_file: ui/package.json # holds the only pnpm pin
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: tools/plugin-mod/pnpm-lock.yaml
+      - run: cd tools/plugin-mod && pnpm install --frozen-lockfile
+      - run: cd tools/plugin-mod && pnpm test
+
   commit-lint:
     name: commit-lint
     if: github.event_name == 'pull_request'

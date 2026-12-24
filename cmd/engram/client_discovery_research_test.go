@@ -5,12 +5,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
 )
@@ -237,6 +239,56 @@ func TestCLIDiscoveryResearch(t *testing.T) {
 			if !strings.Contains(stdout, r.GetShortId()) {
 				t.Errorf("stdout = %q, want record %s", stdout, r.GetShortId())
 			}
+		}
+	})
+
+	// The mod of the Claude Code plugin runs this command and reads these keys
+	// (skill/engram/hooks/research/notes.ts, parseNotes). It hides a failure, so
+	// a renamed flag or key turns the reuse of notes off with no sign.
+	t.Run("The CLI answers the lookup of the plugin", func(t *testing.T) {
+		resetClientFlags(t)
+		resetResearchFlags(t, searchDiscoveryCmd)
+		note := &engramv1.Memory{
+			Id: "22222222-2222-2222-2222-222222222222", ShortId: "NOTE000001", Kind: "source", Scope: "discovery:user",
+			Content: "the cap is 40", Summary: "the cap", Notice: researchNotice, StaleReason: "changed",
+			CreatedAt: timestamppb.New(time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)),
+			Citations: []*engramv1.Citation{{Kind: "url", Ref: "https://example.com/a"}},
+		}
+		var got *engramv1.SearchDiscoveriesRequest
+		svc := &stubEngramService{searchDiscFn: func(_ context.Context, req *engramv1.SearchDiscoveriesRequest) (*engramv1.SearchDiscoveriesResponse, error) {
+			got = req
+			return &engramv1.SearchDiscoveriesResponse{Discoveries: []*engramv1.Memory{note}}, nil
+		}}
+		t.Setenv("ENGRAM_SERVER_URL", startStubServer(t, svc))
+		stdout, _, err := runClient(t, "search-discovery", "--url=https://example.com/a", "--k=1000", "--output=json")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got.GetUrl() != "https://example.com/a" || got.GetK() != 1000 {
+			t.Errorf("request = %+v, want the url and k=1000", got)
+		}
+		var out struct {
+			Discoveries []map[string]any `json:"discoveries"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &out); err != nil || len(out.Discoveries) != 1 {
+			t.Fatalf("stdout = %q, want one discovery (error %v)", stdout, err)
+		}
+		want := map[string]any{
+			"id": note.GetId(), "short_id": "NOTE000001", "kind": "source", "scope": "discovery:user",
+			"content": "the cap is 40", "summary": "the cap", "notice": researchNotice, "stale_reason": "changed",
+			"created_at": "2026-12-20T00:00:00Z",
+		}
+		for key, value := range want {
+			if out.Discoveries[0][key] != value {
+				t.Errorf("%s = %v, want %v", key, out.Discoveries[0][key], value)
+			}
+		}
+		citations, _ := out.Discoveries[0]["citations"].([]any)
+		if len(citations) != 1 {
+			t.Fatalf("citations = %v, want one", out.Discoveries[0]["citations"])
+		}
+		if c, _ := citations[0].(map[string]any); c["kind"] != "url" || c["ref"] != "https://example.com/a" {
+			t.Errorf("citation = %v, want its kind and ref", c)
 		}
 	})
 

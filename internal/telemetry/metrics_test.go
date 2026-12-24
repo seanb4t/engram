@@ -183,4 +183,32 @@ func TestRecordHelpersAreNilSafeWhenUninitialised(_ *testing.T) {
 	RecordStoreOp(context.Background(), "Search", time.Now(), nil)
 	RecordEmbed(context.Background(), time.Now(), nil)
 	RecordAuthVerify(context.Background(), time.Now(), errors.New("x"))
+	RecordFetchChars(context.Background(), 1, 1)
+}
+
+func TestRecordFetchChars(t *testing.T) {
+	rdr := metric.NewManualReader()
+	InitLayerMetrics(metric.NewMeterProvider(metric.WithReader(rdr)).Meter("test"))
+	t.Cleanup(func() { layer = nil })
+
+	RecordFetchChars(t.Context(), 8000, 300)
+	RecordFetchChars(t.Context(), 100, 20)
+
+	var rm metricdata.ResourceMetrics
+	if err := rdr.Collect(t.Context(), &rm); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok || len(sum.DataPoints) != 1 || sum.DataPoints[0].Attributes.Len() != 0 {
+				t.Fatalf("%s = %+v, want one data point with no attribute", m.Name, m.Data)
+			}
+			got[m.Name] = sum.DataPoints[0].Value
+		}
+	}
+	if len(got) != 2 || got["engram.fetch.page.chars"] != 8100 || got["engram.fetch.answer.chars"] != 320 {
+		t.Fatalf("counters = %v, want page 8100 and answer 320", got)
+	}
 }

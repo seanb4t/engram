@@ -17,6 +17,7 @@ proves for each client today.
 - `review-surface`: the client shows the memories that wait for a review.
 - `events-consumer`: the client receives an event when a memory becomes due.
 - `observation`: the client reports when the user corrects the agent.
+- `research-notes`: the client answers a page read from a stored research note, names `fetch_source` for the sites that the server fetches, and reminds the agent to save a new note. See [Research notes and saved tokens](/guides/plugin/#research-notes-and-saved-tokens).
 
 ## Levels
 
@@ -47,6 +48,7 @@ the MCP client.
 | `review-surface` | planned | planned | planned | planned | planned | planned |
 | `events-consumer` | planned | planned | planned | planned | planned | planned |
 | `observation` | planned | none | none | none | none | none |
+| `research-notes` | supported | none | none | none | none | none |
 
 ### Gaps
 
@@ -97,6 +99,11 @@ the MCP client.
 | `observation` | `generic` | none | Nothing | Not applicable | [#656](https://github.com/seanb4t/engram/issues/656) |
 | `observation` | `claude-ai` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
 | `observation` | `chatgpt` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
+| `research-notes` | `codex` | none | Nothing | Not applicable | [#1228](https://github.com/seanb4t/engram/issues/1228) |
+| `research-notes` | `opencode` | none | Nothing | Not applicable | [#732](https://github.com/seanb4t/engram/issues/732) |
+| `research-notes` | `generic` | none | Nothing | Not applicable | [#656](https://github.com/seanb4t/engram/issues/656) |
+| `research-notes` | `claude-ai` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
+| `research-notes` | `chatgpt` | none | Nothing | Not applicable | [#1230](https://github.com/seanb4t/engram/issues/1230) |
 <!-- engram:rule:end client-capabilities -->
 
 This page does not yet show how often the user corrects the agent in each

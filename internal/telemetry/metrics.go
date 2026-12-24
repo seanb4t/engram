@@ -62,6 +62,9 @@ type layerMetrics struct {
 	embedDur metric.Float64Histogram
 	authDur  metric.Float64Histogram
 	fetches  metric.Int64Counter
+
+	fetchPageChars   metric.Int64Counter
+	fetchAnswerChars metric.Int64Counter
 }
 
 // layer is nil until InitLayerMetrics runs (telemetry disabled => helpers no-op).
@@ -80,7 +83,14 @@ func InitLayerMetrics(m metric.Meter) {
 		metric.WithUnit("ms"), metric.WithDescription("token verification latency"))
 	fetches, _ := m.Int64Counter("engram.fetch.calls",
 		metric.WithUnit("{call}"), metric.WithDescription("fetch_source calls by outcome"))
-	layer = &layerMetrics{storeDur: storeDur, embedDur: embedDur, authDur: authDur, fetches: fetches}
+	fetchPageChars, _ := m.Int64Counter("engram.fetch.page.chars",
+		metric.WithUnit("{character}"), metric.WithDescription("characters of main text read by answered fetch_source calls"))
+	fetchAnswerChars, _ := m.Int64Counter("engram.fetch.answer.chars",
+		metric.WithUnit("{character}"), metric.WithDescription("characters of the answers that fetch_source returned"))
+	layer = &layerMetrics{
+		storeDur: storeDur, embedDur: embedDur, authDur: authDur, fetches: fetches,
+		fetchPageChars: fetchPageChars, fetchAnswerChars: fetchAnswerChars,
+	}
 }
 
 func outcomeOf(err error) string {
@@ -119,6 +129,17 @@ func RecordFetch(ctx context.Context, outcome string) {
 		return
 	}
 	layer.fetches.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome)))
+}
+
+// RecordFetchChars counts the main text of the page and the answer of one
+// answered fetch. The counters carry no host, because a host shows what a user
+// reads.
+func RecordFetchChars(ctx context.Context, page, answer int) {
+	if layer == nil {
+		return
+	}
+	layer.fetchPageChars.Add(ctx, int64(page))
+	layer.fetchAnswerChars.Add(ctx, int64(answer))
 }
 
 // RecordAuthVerify records one token verification's latency keyed by outcome.

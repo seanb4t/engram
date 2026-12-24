@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/seanb4t/engram/gen/go/engram/v1/engramv1connect"
 	"github.com/seanb4t/engram/internal/auth"
+	"github.com/seanb4t/engram/internal/config"
 
 	engramv1 "github.com/seanb4t/engram/gen/go/engram/v1"
 )
@@ -93,4 +95,59 @@ func TestFetchSourceConnect(t *testing.T) {
 			t.Fatalf("err = %v, want invalid_argument field=url hint=required", err)
 		}
 	})
+}
+
+func TestListFetchHosts(t *testing.T) {
+	// A caller with a session cookie and no CSRF token: the call is a read.
+	list := func(t *testing.T, cfg *config.Config, actor string) (*engramv1.ListFetchHostsResponse, error) {
+		t.Helper()
+		f, err := fetcherFromConfig(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := connect.NewRequest(&engramv1.ListFetchHostsRequest{})
+		if actor != "" {
+			req.Header().Set("X-Test-Actor", actor)
+		}
+		resp, err := mountFetchConnect(t, &deps{fetch: f}, csrfStubResolve).ListFetchHosts(t.Context(), req)
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg, nil
+	}
+	on := &config.Config{
+		Fetch:  config.FetchConfig{Provider: "builtin", MaxAnswerChars: "2000", ReduceInputChars: "1000", ReduceTimeout: "60s"},
+		Egress: config.EgressConfig{AllowedHosts: "pkg.go.dev,docs.rs", Timeout: "10s", MaxBytes: "2097152"},
+	}
+	on.Summarize.Model = "m"
+
+	t.Run("The fetch is on", func(t *testing.T) {
+		got, err := list(t, on, "actor-A")
+		if err != nil || !got.GetEnabled() || !slices.Equal(got.GetHosts(), []string{"docs.rs", "pkg.go.dev"}) {
+			t.Fatalf("got %v, %v; want enabled and docs.rs, pkg.go.dev", got, err)
+		}
+	})
+	t.Run("The fetch is off and the allowlist is set", func(t *testing.T) {
+		off := &config.Config{Egress: config.EgressConfig{AllowedHosts: "docs.rs", Timeout: "10s", MaxBytes: "2097152"}}
+		got, err := list(t, off, "actor-A")
+		if err != nil || got.GetEnabled() || len(got.GetHosts()) != 0 {
+			t.Fatalf("got %v, %v; want enabled=false and no host", got, err)
+		}
+	})
+	t.Run("No login on a server with a login", func(t *testing.T) {
+		got, err := list(t, on, "")
+		if connect.CodeOf(err) != connect.CodeUnauthenticated || strings.Contains(err.Error(), "docs.rs") {
+			t.Fatalf("got %v, %v; want unauthenticated and no host", got, err)
+		}
+	})
+}
+
+func TestFetchSourceTextCharsConnect(t *testing.T) {
+	const owner = "actor-A"
+	r := newFetchRig(t, htmlPage(strings.Repeat("x", 1500)), "answer", 2000, 1000)
+	resp, err := fetchOverConnect(t, mountFetchConnect(t, r.d, csrfStubResolve),
+		csrfHeaders{actor: owner, hasCookie: true, cookieValue: csrfTestToken(owner), hasHeader: true, headerValue: csrfTestToken(owner)})
+	if err != nil || !resp.GetTruncated() || resp.GetSource().GetTextChars() != 1500 {
+		t.Fatalf("got %v, %v; want truncated and text_chars 1500", resp, err)
+	}
 }

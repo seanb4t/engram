@@ -7,8 +7,11 @@ import (
 	"bytes"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
+
+	"pgregory.net/rapid"
 )
 
 func mustAllow(t *testing.T, list string) Allowlist {
@@ -178,4 +181,29 @@ func TestEgressAdmit(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPropertyAllowlistHosts holds that Hosts returns each entry of any
+// allowlist one time in order, and that Check accepts each of them.
+func TestPropertyAllowlistHosts(t *testing.T) {
+	host := rapid.StringMatching(`[a-z][a-z0-9]{0,8}(\.[a-z][a-z0-9]{0,8}){1,3}`)
+	rapid.Check(t, func(t *rapid.T) {
+		entries := rapid.SliceOf(host).Draw(t, "entries")
+		a, err := ParseAllowlist(strings.Join(entries, ","))
+		if err != nil {
+			t.Fatalf("ParseAllowlist(%q) = %v", entries, err)
+		}
+		want := slices.Clone(entries)
+		slices.Sort(want)
+		want = slices.Compact(want)
+		got := a.Hosts()
+		if !slices.Equal(got, want) {
+			t.Fatalf("Hosts() = %q, want %q", got, want)
+		}
+		for _, h := range got {
+			if err := a.Check(Target{Host: h}); err != nil {
+				t.Fatalf("Check(%q) = %v, want accepted", h, err)
+			}
+		}
+	})
 }

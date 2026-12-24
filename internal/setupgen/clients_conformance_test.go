@@ -20,8 +20,12 @@ import (
 // plans. It says nothing about what a client does with it.
 type shippedAdapters struct {
 	hookEvents []string
+	modules    []string
 	runtimes   []shippedRuntime
 }
+
+// researchMod is the module of the research notes, as hooks.json names it.
+const researchMod = "./research/register.ts"
 
 type shippedRuntime struct {
 	name      string
@@ -37,7 +41,8 @@ func readShippedAdapters(t *testing.T, root string) shippedAdapters {
 		t.Fatal(err)
 	}
 	var doc struct {
-		Hooks map[string][]struct {
+		Modules []string `json:"modules"`
+		Hooks   map[string][]struct {
 			Hooks []struct {
 				Command string `json:"command"`
 			} `json:"hooks"`
@@ -46,7 +51,7 @@ func readShippedAdapters(t *testing.T, root string) shippedAdapters {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	var a shippedAdapters
+	a := shippedAdapters{modules: doc.Modules}
 	for event, matchers := range doc.Hooks {
 		// An event that runs no command is not a shipped hook.
 		for _, m := range matchers {
@@ -97,6 +102,13 @@ func checkClientCapabilities(root string, table []surfaces.Declaration, a shippe
 			case surfaces.CapSkills:
 				if !claims || (d.Level == surfaces.LevelSupported && !shipsSkills) {
 					fail(d, "setup delivers the skills itself: %v", shipsSkills)
+				}
+			case surfaces.CapResearchNotes:
+				// Codex installs the same plugin and cannot run the module, so
+				// only Claude Code has the mod.
+				ships := rt.name == surfaces.ClientClaudeCode && slices.Contains(a.modules, researchMod)
+				if claims != ships {
+					fail(d, "the plugin names the mod: %v", ships)
 				}
 			case surfaces.CapSessionPrimer, surfaces.CapHostHooks:
 				ships := map[string]bool{
@@ -165,6 +177,10 @@ func TestClientCapabilityConformance(t *testing.T) {
 		}, []string{"claude-code", "session-primer"}},
 		{"Supported hook cell without a plugin", level("opencode", "session-primer", surfaces.LevelSupported), []string{"opencode", "session-primer"}},
 		{"Shipped adapter declared as none", level("codex", "session-primer", surfaces.LevelNone), []string{"codex", "session-primer"}},
+		{"Declared research notes without the mod", func(_ []surfaces.Declaration, a *shippedAdapters) {
+			a.modules = nil
+		}, []string{"claude-code", "research-notes"}},
+		{"The mod declared as none", level("claude-code", "research-notes", surfaces.LevelNone), []string{"claude-code", "research-notes"}},
 		{"Skills delivery agrees with setup", func(_ []surfaces.Declaration, a *shippedAdapters) {
 			for i := range a.runtimes {
 				if a.runtimes[i].name == "opencode" {
@@ -181,7 +197,11 @@ func TestClientCapabilityConformance(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			table := surfaces.Declarations()
-			a := shippedAdapters{hookEvents: slices.Clone(shipped.hookEvents), runtimes: slices.Clone(shipped.runtimes)}
+			a := shippedAdapters{
+				hookEvents: slices.Clone(shipped.hookEvents),
+				modules:    slices.Clone(shipped.modules),
+				runtimes:   slices.Clone(shipped.runtimes),
+			}
 			c.change(table, &a)
 			problems := checkClientCapabilities(root, table, a)
 			if len(problems) != 1 {

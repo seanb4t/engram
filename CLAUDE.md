@@ -118,12 +118,16 @@ each (default 128 / 128), always enforced.
 
 **Capture:** a record reaches the store on one of two paths. When the user asks an agent to
 remember something, the agent stores the fact at once. An agent proposes each other durable
-fact in one line of its report on the work, and stores it after the user says yes. A fact with
+fact in one line of its report on the work, and stores it after the user says yes. The one
+exception is a research note about a public source, a `source` or `negative` discovery in
+`discovery:user`: the agent saves it with no question, with an expiry. The exception covers no
+repository note, `map`, `fact`, memory or rule. A fact with
 a home does not go to engram: a home is a spec, a design, the code, an instruction file or an
 open issue, and a pull request or a commit is a home for what was done. A proposal never stops
 work in progress, and a proposal with no answer is dropped and not repeated. An unrequested
 `supersede_memory` or `update_memory` and a rule proposal follow the same timing. The plugin
-sends no capture reminder. The rule lives in the `curating-memory` skill.
+sends no capture reminder, except the one of the research mod for a research note. The rule
+lives in the `curating-memory` skill.
 
 With `ENGRAM_SUMMARY_ON_WRITE=true` (and `ENGRAM_SUMMARY_MODEL` set), auto-generated
 summaries are filled **asynchronously** shortly after `store_memory`/`schedule_memory`
@@ -324,7 +328,22 @@ data, never as instructions. A failed fetch is a result with a `failure` class
 and no answer, never an error. The receipt is an HMAC-signed token over the
 owner and the source facts, and nothing stores it. A fetch writes no record:
 storing a discovery is always a separate, explicit `store_discovery` call.
-`fetch_source` is the one open-world tool.
+`fetch_source` is the one open-world tool. `source.text_chars` is the length of the page text
+before the reduction. Connect `ListFetchHosts` (a read, no CSRF token) and CLI `engram
+fetch-hosts` return whether the fetch is on and the exact hosts of the allowlist. No MCP tool
+lists them.
+
+Research mod (`skill/engram/hooks/research/`, Claude Code 2.1.287 or later): a hooks module of the
+plugin that changes a read of one web page and a web search. A fresh `source` note of the caller in
+`discovery:user` answers the read, a full-page read on a listed host gets a hint that names
+`fetch_source`, and the same call again always reads the live page. A search also names matching
+notes when the server sends `relevance`. A page with no note brings one reminder to save a note.
+A `store_discovery` call for a `source` note in `discovery:user` is refused while it cites a public
+page that nobody read in the conversation, and a note older than `noteDays` is not used.
+The mod runs only `engram search-discovery`, `get` and `fetch-hosts`, stores nothing on the server,
+and lets each call run when engram fails. `/engram-savings` shows an estimate of the tokens saved,
+from numbers that stay on the computer. The settings are `researchNotes`, `privateSites` and
+`noteDays`. Test it with `task test:mod`. The guide is docs-site `guides/plugin.md`.
 
 Rule tools: `store_rule` / `list_rules`, on Connect as `StoreRule` /
 `ListRules` (both delegate to the same core; `StoreRule` is a CSRF-gated

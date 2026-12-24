@@ -37,7 +37,7 @@ A hint that only the core gives, or a bound that comes from configuration, still
 
 | Trigger | What runs |
 | --- | --- |
-| Every pull request and every push to `main` | `go test ./...` with each rapid test at its default count and each fuzz target on its committed inputs. `pnpm test` in `ui/` with each fast-check property at its default count. |
+| Every pull request and every push to `main` | `go test ./...` with each rapid test at its default count and each fuzz target on its committed inputs. `pnpm test` in `ui/` with each fast-check property at its default count. `task test:mod`, which runs the tests of the Claude Code plugin mod. |
 | Weekly, and on demand | The `deep-test` workflow. It runs `task test:deep:fuzz`, which fuzzes every target in turn, and `task test:deep:invariants`, which runs the `TestProperty` and `TestModel` tests at high counts. |
 | On demand, on your machine | `task test:deep` runs both deep stages. It needs Docker or `ENGRAM_QDRANT_TEST_ADDR` for Qdrant. |
 

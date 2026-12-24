@@ -924,6 +924,9 @@ message FetchedSource {
   string last_modified = 6;
   string content_hash = 7;
   string fetched_at = 8;
+  // text_chars is the number of characters of the main text of the page,
+  // before the cut that truncated reports. Zero when no text was extracted.
+  int32 text_chars = 9;
 }
 
 // FetchSourceResponse is the result of FetchSource. enabled is false while
@@ -940,6 +943,16 @@ message FetchSourceResponse {
   string failure = 6;
   FetchedSource source = 7;
   string receipt = 8;
+}
+
+message ListFetchHostsRequest {}
+
+// ListFetchHostsResponse names the sites that FetchSource can read. hosts is
+// sorted, and it is empty while enabled is false. A match is exact, so a
+// subdomain of a listed host is a different host.
+message ListFetchHostsResponse {
+  bool enabled = 1;
+  repeated string hosts = 2;
 }
 
 // --- due records ---
@@ -1032,6 +1045,8 @@ service EngramService {
   rpc UnderstandQuery(UnderstandQueryRequest) returns (UnderstandQueryResponse);
   // --- source fetch: a CSRF-gated call, because it starts an outbound request ---
   rpc FetchSource(FetchSourceRequest) returns (FetchSourceResponse);
+  // --- the sites of FetchSource: a read with no outbound request (Connect and CLI only, no MCP tool) ---
+  rpc ListFetchHosts(ListFetchHostsRequest) returns (ListFetchHostsResponse);
   // --- due records (server-worker-due-detection): ListDue is a read, MarkDue a CSRF-gated write ---
   rpc ListDue(ListDueRequest) returns (ListDueResponse);
   rpc MarkDue(MarkDueRequest) returns (MarkDueResponse);

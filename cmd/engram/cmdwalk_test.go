@@ -213,12 +213,13 @@ func TestOperatorCommands(t *testing.T) {
 // an rg-based literal count over the golden text would pass on two
 // offsetting errors; decoding the JSON and comparing sets cannot.
 // parityClientVerbs names the client-tier verbs change cli-parity added,
-// plus fetch from change discovery-engram-fetch: the set the --output and
+// plus fetch from change discovery-engram-fetch and fetch-hosts from change
+// plugin-research-mod: the set the --output and
 // --timeout gates below widen by.
 var parityClientVerbs = []string{
 	"related", "tags", "rules", "scheduled", "search-discovery",
 	"archive", "restore", "update", "set-visibility", "schedule", "supersede",
-	"store-discovery", "store-rule", "delete", "fetch",
+	"store-discovery", "store-rule", "delete", "fetch", "fetch-hosts",
 	"due", "due ack", "due snooze", "due done",
 }
 

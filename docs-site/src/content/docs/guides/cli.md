@@ -41,6 +41,7 @@ full UUID or a `short_id`.
 | `engram scheduled --scope <scope>` | `list_scheduled` | Your windowed records the recall gate is hiding; `--state scheduled \| expired \| all`, `--cross-spine`, `--cursor` |
 | `engram search-discovery --query <text> --scope discovery:...` or `engram search-discovery --url <url>` | `search_discovery` | Semantic search over the discovery pool, or a lookup by exact URL across every discovery scope you can read. Give `--query` or `--url`, not both |
 | `engram fetch <url> --question <text>` | `fetch_source` | Answer a question from one https page on the operator allowlist. The call writes nothing. See [Fetch a page](#fetch-a-page) |
+| `engram fetch-hosts` | none | The sites that `engram fetch` and `fetch_source` can read. See [Fetch a page](#fetch-a-page) |
 | `engram due` | `list_due` | Your due records across every scope you own, newest first; `--scope`, `--kind revealed \| expiring \| expired`, `--tag`, `--include-acknowledged`, `--cursor`. See [Due records](#due-records) |
 
 **Writes that preserve or reverse**
@@ -97,6 +98,13 @@ and the source facts that the server saw. The
 The command waits 90 seconds by default, because the server can spend up to
 70 seconds on one fetch with its default configuration. A `--timeout` flag or
 an `ENGRAM_TIMEOUT` value replaces this default.
+
+To see which sites the server can read, run `engram fetch-hosts`. It prints one
+host on each line, in alphabetical order. A match is exact, so a subdomain of a
+listed host is a different host. If the fetch is off, the command writes one
+line to stderr and nothing to stdout. With `--output json` it always writes one
+document: `enabled` is `false` and `hosts` is empty while the fetch is off. Both
+cases exit 0.
 
 A missing `--question` is a usage error, and the command sends no request. A
 host that is not on the allowlist fails with `field=url hint=enum` and exit
@@ -240,7 +248,8 @@ plain `http` only on a loopback host, such as a local test IdP.
 `~/.config/engram/credentials.json` when `XDG_CONFIG_HOME` is not set, on every
 platform. The file holds one login per server, and only you can read it.
 If other users can read the file, a client command refuses it, exits `2`, and
-names the `chmod` command that fixes it.
+names the `chmod` command that fixes it. The empty file `credentials.json.lock`
+beside it lets only one command at a time renew the login.
 
 **Log out.** `engram logout --server <url>` revokes the refresh token at the
 IdP, deletes the client that `engram login` registered (never a `--client-id`
