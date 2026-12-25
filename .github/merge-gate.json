@@ -1,0 +1,4 @@
+{
+  "bots": ["fzymgc-renovate[bot]", "fzy-release-please[bot]", "engram-ci-app[bot]"],
+  "all_checks": true
+}
