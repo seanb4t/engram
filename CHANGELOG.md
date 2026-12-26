@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.38.1](https://github.com/seanb4t/engram/compare/v0.38.0...v0.38.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#1312](https://github.com/seanb4t/engram/issues/1312)) ([d0b4df4](https://github.com/seanb4t/engram/commit/d0b4df4e1182cb30dc8090e77b1e2ebcab9e7e8d))
+* **deps:** update all non-major dependencies ([#1327](https://github.com/seanb4t/engram/issues/1327)) ([dea40e8](https://github.com/seanb4t/engram/commit/dea40e8521f3e971a0e71268c6a1537a3fd0a687))
+* **deps:** update module github.com/cenkalti/backoff/v7 to v7.0.5 ([#1329](https://github.com/seanb4t/engram/issues/1329)) ([0e27ad1](https://github.com/seanb4t/engram/commit/0e27ad1403101a691ebcb698582a08df2a6e562f))
+* **deps:** update module github.com/cenkalti/backoff/v7 to v7.1.0 ([#1332](https://github.com/seanb4t/engram/issues/1332)) ([bc30bdf](https://github.com/seanb4t/engram/commit/bc30bdf9a71a422e30e9cc5019b5a4425894ec0b))
+* **deps:** update module github.com/qdrant/go-client to v1.21.0 ([#1323](https://github.com/seanb4t/engram/issues/1323)) ([dbe6cce](https://github.com/seanb4t/engram/commit/dbe6cceaf301393bddf2e1afcbf8bc97600231b3))
+
 ## [0.38.0](https://github.com/seanb4t/engram/compare/v0.37.0...v0.38.0) (2026-12-24)
 
 
