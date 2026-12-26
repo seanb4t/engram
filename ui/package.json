@@ -12,7 +12,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --tsgo"
   },
   "devDependencies": {
-    "@lucide/svelte": "1.95.0",
+    "@lucide/svelte": "1.96.0",
     "@sveltejs/adapter-static": "4.0.2",
     "@sveltejs/kit": "3.5.3",
     "@sveltejs/ts-content-mapper": "0.2.2",
