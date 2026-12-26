@@ -8,7 +8,7 @@
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.353",
     "fast-check": "5.0.1",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }
