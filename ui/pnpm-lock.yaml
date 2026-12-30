@@ -183,7 +183,7 @@ importers:
         version: 3.12.4
       '@tanstack/svelte-query':
         specifier: ^6.1.34
-        version: 6.4.14(svelte@5.63.0)
+        version: 6.4.15(svelte@5.63.0)
       bits-ui:
         specifier: ^2.18.1
         version: 2.24.3(@internationalized/date@3.12.4)(@sveltejs/kit@3.5.3(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0)(vite@8.4.5(@types/node@26.0.0)(jiti@2.7.0)))(svelte@5.63.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.0.0)(jiti@2.7.0)))(svelte@5.63.0)
@@ -685,11 +685,11 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tanstack/query-core@5.108.11':
-    resolution: {integrity: sha512-+sNEl9tmsH9Zb2uQYH72ykLzINthofxFpaJP0F4vXpER7ok+EDXeJDq4bv50rMEpADd/RsTWuVkFecUOmnfbhQ==}
+  '@tanstack/query-core@5.109.0':
+    resolution: {integrity: sha512-D4HU6uqb2+PQfew0sr2nPJNrN3r10DNohrrlRoqaPXu8UznIt0VlIpfVRAlihfnmt3J0clIc/inD5qja5c2Weg==}
 
-  '@tanstack/svelte-query@6.4.14':
-    resolution: {integrity: sha512-nYUJ/A5RsilURZNOilIalJOiAad7HRVy55N9HRgNg9h0K/DNyf3HXhVNUJnTDeWT0ilWTM7Z3tVK6Xs4idDr3A==}
+  '@tanstack/svelte-query@6.4.15':
+    resolution: {integrity: sha512-e6Pn9/cH9IgBd7pTTwchcn7GmyQY6ItpldNsiOsgbk6UufL3oH0t+Hqb/HjIg9L2ZROhGfaHDRuF33Xb1rNvIQ==}
     peerDependencies:
       svelte: ^5.25.0
 
@@ -2006,11 +2006,11 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.4.5(@types/node@26.0.0)(jiti@2.7.0)
 
-  '@tanstack/query-core@5.108.11': {}
+  '@tanstack/query-core@5.109.0': {}
 
-  '@tanstack/svelte-query@6.4.14(svelte@5.63.0)':
+  '@tanstack/svelte-query@6.4.15(svelte@5.63.0)':
     dependencies:
-      '@tanstack/query-core': 5.108.11
+      '@tanstack/query-core': 5.109.0
       svelte: 5.63.0
 
   '@testing-library/dom@10.4.1':
